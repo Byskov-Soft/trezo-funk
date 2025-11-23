@@ -1,0 +1,23 @@
+# Development Dockerfile with hot reload using air
+FROM golang:1.25-alpine
+
+# Install air for hot reload and delve for debugging
+RUN go install github.com/air-verse/air@latest && \
+    go install github.com/go-delve/delve/cmd/dlv@latest
+
+# Set working directory
+WORKDIR /app
+
+# Copy go mod files
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Expose application and debugger ports
+EXPOSE 8080 2345
+
+# Run air for hot reload
+CMD ["air", "-c", ".air.toml"]
+

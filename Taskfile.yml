@@ -1,0 +1,37 @@
+version: "3"
+
+tasks:
+  default:
+    desc: List all available tasks
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the Go server binary
+    cmds:
+      - go build -o server ./cmd/server
+
+  run:
+    desc: Build and run the server locally
+    cmds:
+      - go run ./cmd/server/main.go
+
+  up:
+    desc: Start full docker-compose stack
+    cmds:
+      - docker-compose up -d
+
+  down:
+    desc: Stop docker-compose stack
+    cmds:
+      - docker-compose down
+
+  pg:up:
+    desc: Start only PostgreSQL service
+    cmds:
+      - docker-compose up -d trezo-funk-postgres
+
+  pg:down:
+    desc: Stop PostgreSQL service
+    cmds:
+      - docker-compose stop trezo-funk-postgres
