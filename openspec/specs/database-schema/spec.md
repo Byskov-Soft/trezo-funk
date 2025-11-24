@@ -73,3 +73,139 @@ The application SHALL automatically initialize the database schema on startup, c
 - **AND** existing tables and data remain unchanged
 - **AND** schema initialization completes successfully
 
+### Requirement: Function Upsert Operation
+
+The application SHALL provide a database function to insert or update a function and its environment variables atomically.
+
+#### Scenario: Insert new function
+
+- **WHEN** `UpsertFunction()` is called with a function name that does not exist in the database
+- **THEN** new function record is inserted into `function` table with:
+  - Provided name, description, and binary data
+  - Auto-generated `id` (SERIAL)
+  - `created_at` and `updated_at` timestamps set to current time
+- **AND** all provided environment variables are inserted into `environment` table
+- **AND** function ID is returned
+
+#### Scenario: Update existing function
+
+- **WHEN** `UpsertFunction()` is called with a function name that already exists in the database
+- **THEN** existing function record is updated with:
+  - New binary data
+  - New description (if provided)
+  - `updated_at` timestamp set to current time
+  - `created_at` timestamp unchanged
+  - Function `id` unchanged
+- **AND** all existing environment variables for the function are deleted
+- **AND** all new environment variables from the request are inserted
+- **AND** function ID is returned
+
+#### Scenario: Transactional consistency
+
+- **WHEN** `UpsertFunction()` is called
+- **THEN** all database operations (function insert/update, environment variable delete/insert) are executed within a single transaction
+- **AND** if any operation fails, all changes are rolled back
+- **AND** database remains in consistent state (no partial updates)
+
+#### Scenario: Environment variable replacement
+
+- **WHEN** `UpsertFunction()` updates an existing function
+- **THEN** all environment variables associated with the function are deleted before inserting new ones
+- **AND** foreign key constraint ensures environment variables are properly associated with function
+- **AND** unique constraint on (function_id, key) prevents duplicate environment variable keys per function
+
+#### Scenario: Empty environment variables
+
+- **WHEN** `UpsertFunction()` is called with an empty environment variables map
+- **THEN** function is inserted/updated successfully
+- **AND** if updating existing function, all old environment variables are deleted
+- **AND** no environment variable records are inserted
+
+#### Scenario: Error handling
+
+- **WHEN** `UpsertFunction()` encounters a database error
+- **THEN** transaction is rolled back
+- **AND** error is returned to caller
+- **AND** no partial changes are committed to database
+
+#### Scenario: Binary data storage
+
+- **WHEN** `UpsertFunction()` stores function binary data
+- **THEN** binary data is stored in `function.binary` BYTEA column
+- **AND** binary data is preserved exactly as provided (no encoding/decoding)
+- **AND** binary data can be retrieved unchanged
+
+### Requirement: Function Metadata Query
+
+The application SHALL provide a database function to retrieve function ID and updated_at timestamp by function name.
+
+#### Scenario: Retrieve function metadata by name
+
+- **WHEN** `GetFunctionMetadata(ctx, name)` is called with an existing function name
+- **THEN** function ID and updated_at timestamp are returned
+- **AND** error is nil
+
+#### Scenario: Function not found
+
+- **WHEN** `GetFunctionMetadata(ctx, name)` is called with a function name that doesn't exist
+- **THEN** error is returned indicating function not found (e.g., pgx.ErrNoRows)
+- **AND** no metadata is returned
+
+#### Scenario: Database error during metadata query
+
+- **WHEN** `GetFunctionMetadata(ctx, name)` is called
+- **AND** database connection or query fails
+- **THEN** error is returned with details about the failure
+
+### Requirement: Function Binary Query
+
+The application SHALL provide a database function to retrieve function binary data by function ID.
+
+#### Scenario: Retrieve binary by ID
+
+- **WHEN** `GetFunctionBinary(ctx, id)` is called with a valid function ID
+- **THEN** binary data (BYTEA) is returned
+- **AND** error is nil
+- **AND** binary data matches what was stored in the database
+
+#### Scenario: Function ID not found
+
+- **WHEN** `GetFunctionBinary(ctx, id)` is called with a non-existent function ID
+- **THEN** error is returned indicating function not found
+- **AND** no binary data is returned
+
+#### Scenario: Database error during binary query
+
+- **WHEN** `GetFunctionBinary(ctx, id)` is called
+- **AND** database connection or query fails
+- **THEN** error is returned with details about the failure
+
+### Requirement: Function Environment Variables Query
+
+The application SHALL provide a database function to retrieve all environment variables for a function by function ID.
+
+#### Scenario: Retrieve environment variables by function ID
+
+- **WHEN** `GetFunctionEnvVars(ctx, id)` is called with a valid function ID
+- **THEN** map of environment variable key-value pairs is returned
+- **AND** error is nil
+- **AND** all environment variables associated with the function are included
+
+#### Scenario: Function with no environment variables
+
+- **WHEN** `GetFunctionEnvVars(ctx, id)` is called with a function ID that has no environment variables
+- **THEN** empty map is returned
+- **AND** error is nil
+
+#### Scenario: Function ID not found
+
+- **WHEN** `GetFunctionEnvVars(ctx, id)` is called with a non-existent function ID
+- **THEN** error is returned indicating function not found
+- **AND** no environment variables are returned
+
+#### Scenario: Database error during environment variables query
+
+- **WHEN** `GetFunctionEnvVars(ctx, id)` is called
+- **AND** database connection or query fails
+- **THEN** error is returned with details about the failure
+

@@ -1,0 +1,79 @@
+package api
+
+import (
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+
+	"trezo-funk/internal/database"
+	"trezo-funk/internal/server/service/runner"
+
+	"github.com/go-chi/chi/v5"
+)
+
+const maxRequestSize = 100 * 1024 * 1024 // 100 MB
+
+// Funk executes a deployed function by name.
+// It handles HTTP request/response concerns and delegates execution to the runner.
+// POST /api/funk/{function-name}
+func Funk(db *database.DB) http.HandlerFunc {
+	functionRunner := runner.NewFunctionRunner(db)
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Limit request size
+		r.Body = http.MaxBytesReader(w, r.Body, maxRequestSize)
+
+		// Extract function name from URL path
+		functionName := chi.URLParam(r, "function-name")
+		if functionName == "" {
+			respondError(w, http.StatusBadRequest, "function name is required")
+			return
+		}
+
+		// Read and parse request body as JSON
+		requestBody, err := io.ReadAll(r.Body)
+		if err != nil {
+			log.Printf("Failed to read request body: %v", err)
+			respondError(w, http.StatusBadRequest, "failed to read request body")
+			return
+		}
+
+		// Parse JSON request body
+		var requestData map[string]any
+		if err := json.Unmarshal(requestBody, &requestData); err != nil {
+			log.Printf("Failed to parse request body as JSON: %v", err)
+			respondError(w, http.StatusBadRequest, "request body must be valid JSON")
+			return
+		}
+
+		// Execute function using the runner
+		result, err := functionRunner.Run(r.Context(), functionName, requestData)
+		if err != nil {
+			// Handle different types of execution errors
+			if execErr, ok := err.(*runner.ExecutionError); ok {
+				switch execErr.Type {
+				case "NotFound":
+					respondError(w, http.StatusNotFound, execErr.Message)
+				case "Validation":
+					respondError(w, http.StatusBadRequest, execErr.Message)
+				default:
+					log.Printf("Function execution error: %v", execErr)
+					respondError(w, http.StatusInternalServerError, execErr.Message)
+				}
+			} else {
+				log.Printf("Unexpected error during function execution: %v", err)
+				respondError(w, http.StatusInternalServerError, "internal server error")
+			}
+			return
+		}
+
+		// Return validated JSON output with proper Content-Type
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(result.Output))
+
+		// Defer cleanup of old binary files (keep only latest) after response is sent
+		go functionRunner.CleanupOldBinaries(result.Metadata.ID)
+	}
+}
