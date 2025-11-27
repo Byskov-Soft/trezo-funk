@@ -9,6 +9,8 @@ import (
 
 	"trezo-funk/internal/config"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -17,9 +19,22 @@ var (
 	ErrSchema     = errors.New("schema error")
 )
 
+// DBPool defines the interface for database pool operations.
+// This interface enables unit testing of DB methods with mocks by abstracting
+// the pool implementation. The concrete *pgxpool.Pool automatically implements
+// this interface, ensuring backward compatibility.
+type DBPool interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+	QueryRow(ctx context.Context, sql string, args ...interface{}) pgx.Row
+	Query(ctx context.Context, sql string, args ...interface{}) (pgx.Rows, error)
+	Exec(ctx context.Context, sql string, args ...interface{}) (pgconn.CommandTag, error)
+	Ping(ctx context.Context) error
+	Close()
+}
+
 // DB wraps the pgx connection pool
 type DB struct {
-	Pool *pgxpool.Pool
+	Pool DBPool
 }
 
 // New creates a new database connection pool with retry logic

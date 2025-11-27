@@ -16,6 +16,11 @@ tasks:
     cmds:
       - go run ./cmd/server/main.go
 
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./... -v
+
   up:
     desc: Start full docker-compose stack
     cmds:

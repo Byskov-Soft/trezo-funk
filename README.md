@@ -198,4 +198,4 @@ See the development guides for troubleshooting specific to your setup:
 
 ## License
 
-[Add your license here]
+MIT

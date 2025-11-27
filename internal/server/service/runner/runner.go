@@ -18,11 +18,11 @@ const funkCacheDir = "/tmp/trezo-funk"
 // FunctionRunner handles function execution logic including binary caching,
 // environment setup, process execution, and output validation.
 type FunctionRunner struct {
-	db *database.DB
+	db database.FunctionRepository
 }
 
 // NewFunctionRunner creates a new FunctionRunner instance.
-func NewFunctionRunner(db *database.DB) *FunctionRunner {
+func NewFunctionRunner(db database.FunctionRepository) *FunctionRunner {
 	return &FunctionRunner{db: db}
 }
 

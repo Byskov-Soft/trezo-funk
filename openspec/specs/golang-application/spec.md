@@ -69,21 +69,26 @@ The application SHALL load configuration from environment variables.
 - **AND** default values are provided (8080 for port, 0.0.0.0 for host)
 
 ### Requirement: Database Connection
+
 The application SHALL establish a PostgreSQL connection pool using pgx.
 
 #### Scenario: Connection pool initialization
+
 - **WHEN** application starts
 - **THEN** pgx connection pool is created with configured parameters
 - **AND** connection pool has minimum 2 and maximum 10 connections
 - **AND** connection health check is performed
+- **AND** `DB` struct uses `DBPool` interface for pool abstraction
 
 #### Scenario: Connection failure handling
+
 - **WHEN** database connection fails
 - **THEN** application retries with exponential backoff
 - **AND** clear error message is logged
 - **AND** application exits after max retries
 
 #### Scenario: Graceful shutdown
+
 - **WHEN** application receives shutdown signal
 - **THEN** database connection pool is closed gracefully
 - **AND** in-flight queries are allowed to complete
@@ -113,6 +118,7 @@ The application SHALL provide a function runner component that encapsulates func
 - **AND** runner component provides a method to execute functions by name
 - **AND** runner handles binary caching, environment variable setup, and process execution
 - **AND** runner validates function output as JSON
+- **AND** runner accepts database interface (`FunctionRepository`) in constructor
 
 #### Scenario: Runner handles binary caching
 
@@ -144,6 +150,15 @@ The application SHALL provide a function runner component that encapsulates func
 - **AND** errors can be mapped to appropriate HTTP status codes by handlers
 - **AND** error details are preserved for logging and debugging
 
+#### Scenario: Runner testability
+
+- **WHEN** function runner is tested
+- **THEN** runner can be tested independently of HTTP concerns
+- **AND** runner accepts `FunctionRepository` database interface for mocking
+- **AND** all business logic can be tested through unit tests with mock implementations
+- **AND** runner methods have clear inputs and outputs for testing
+- **AND** unit tests can use mock database interfaces without real database connections
+
 ### Requirement: Deployment Service Component
 
 The application SHALL provide a deployment service component that encapsulates deployment business logic, separating it from HTTP request handling concerns.
@@ -151,9 +166,9 @@ The application SHALL provide a deployment service component that encapsulates d
 #### Scenario: Service Structure
 
 - **WHEN** deployment service code is examined
-- **THEN** `internal/server/deployer/deployer.go` file exists
+- **THEN** `internal/server/service/deployer/deployer.go` file exists
 - **AND** service provides a `DeploymentService` struct
-- **AND** service accepts database connection in constructor
+- **AND** service accepts database interface (`FunctionUpserter`) in constructor
 - **AND** service provides a `Deploy` method for handling deployments
 
 #### Scenario: Service-Based Form Processing
@@ -192,9 +207,10 @@ The application SHALL provide a deployment service component that encapsulates d
 
 - **WHEN** deployment service is tested
 - **THEN** service can be tested independently of HTTP concerns
-- **AND** service accepts database interface for mocking
-- **AND** all business logic can be tested through unit tests
+- **AND** service accepts `FunctionUpserter` database interface for mocking
+- **AND** all business logic can be tested through unit tests with mock implementations
 - **AND** service methods have clear inputs and outputs for testing
+- **AND** unit tests can use mock database interfaces without real database connections
 
 ### Requirement: Service Layer Organization
 

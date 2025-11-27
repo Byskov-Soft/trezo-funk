@@ -1,0 +1,410 @@
+package config
+
+import (
+	"os"
+	"testing"
+	"time"
+)
+
+func TestLoad_AllEnvironmentVariablesSet(t *testing.T) {
+	// Set all environment variables
+	os.Setenv("SERVER_HOST", "127.0.0.1")
+	os.Setenv("SERVER_PORT", "9090")
+	os.Setenv("SERVER_READ_TIMEOUT", "30s")
+	os.Setenv("SERVER_WRITE_TIMEOUT", "30s")
+	os.Setenv("SERVER_IDLE_TIMEOUT", "120s")
+	os.Setenv("DB_HOST", "db.example.com")
+	os.Setenv("DB_PORT", "5433")
+	os.Setenv("DB_USER", "testuser")
+	os.Setenv("DB_PASSWORD", "testpass")
+	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DB_MAX_CONNS", "20")
+	os.Setenv("DB_MIN_CONNS", "5")
+	os.Setenv("DB_MAX_IDLE_TIME", "15m")
+
+	defer func() {
+		os.Unsetenv("SERVER_HOST")
+		os.Unsetenv("SERVER_PORT")
+		os.Unsetenv("SERVER_READ_TIMEOUT")
+		os.Unsetenv("SERVER_WRITE_TIMEOUT")
+		os.Unsetenv("SERVER_IDLE_TIMEOUT")
+		os.Unsetenv("DB_HOST")
+		os.Unsetenv("DB_PORT")
+		os.Unsetenv("DB_USER")
+		os.Unsetenv("DB_PASSWORD")
+		os.Unsetenv("DB_NAME")
+		os.Unsetenv("DB_MAX_CONNS")
+		os.Unsetenv("DB_MIN_CONNS")
+		os.Unsetenv("DB_MAX_IDLE_TIME")
+	}()
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	if cfg.Server.Host != "127.0.0.1" {
+		t.Errorf("Expected Server.Host to be '127.0.0.1', got '%s'", cfg.Server.Host)
+	}
+	if cfg.Server.Port != 9090 {
+		t.Errorf("Expected Server.Port to be 9090, got %d", cfg.Server.Port)
+	}
+	if cfg.Server.ReadTimeout != 30*time.Second {
+		t.Errorf("Expected Server.ReadTimeout to be 30s, got %v", cfg.Server.ReadTimeout)
+	}
+	if cfg.Database.Host != "db.example.com" {
+		t.Errorf("Expected Database.Host to be 'db.example.com', got '%s'", cfg.Database.Host)
+	}
+	if cfg.Database.Port != 5433 {
+		t.Errorf("Expected Database.Port to be 5433, got %d", cfg.Database.Port)
+	}
+	if cfg.Database.User != "testuser" {
+		t.Errorf("Expected Database.User to be 'testuser', got '%s'", cfg.Database.User)
+	}
+	if cfg.Database.Password != "testpass" {
+		t.Errorf("Expected Database.Password to be 'testpass', got '%s'", cfg.Database.Password)
+	}
+	if cfg.Database.Database != "testdb" {
+		t.Errorf("Expected Database.Database to be 'testdb', got '%s'", cfg.Database.Database)
+	}
+	if cfg.Database.MaxConns != 20 {
+		t.Errorf("Expected Database.MaxConns to be 20, got %d", cfg.Database.MaxConns)
+	}
+	if cfg.Database.MinConns != 5 {
+		t.Errorf("Expected Database.MinConns to be 5, got %d", cfg.Database.MinConns)
+	}
+	if cfg.Database.MaxIdleTime != 15*time.Minute {
+		t.Errorf("Expected Database.MaxIdleTime to be 15m, got %v", cfg.Database.MaxIdleTime)
+	}
+}
+
+func TestLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
+	// Clear all environment variables except required ones
+	os.Clearenv()
+	os.Setenv("DB_USER", "testuser")
+	os.Setenv("DB_PASSWORD", "testpass")
+	os.Setenv("DB_NAME", "testdb")
+
+	defer func() {
+		os.Clearenv()
+	}()
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	// Check defaults
+	if cfg.Server.Host != "0.0.0.0" {
+		t.Errorf("Expected Server.Host default to be '0.0.0.0', got '%s'", cfg.Server.Host)
+	}
+	if cfg.Server.Port != 8080 {
+		t.Errorf("Expected Server.Port default to be 8080, got %d", cfg.Server.Port)
+	}
+	if cfg.Server.ReadTimeout != 15*time.Second {
+		t.Errorf("Expected Server.ReadTimeout default to be 15s, got %v", cfg.Server.ReadTimeout)
+	}
+	if cfg.Server.WriteTimeout != 15*time.Second {
+		t.Errorf("Expected Server.WriteTimeout default to be 15s, got %v", cfg.Server.WriteTimeout)
+	}
+	if cfg.Server.IdleTimeout != 60*time.Second {
+		t.Errorf("Expected Server.IdleTimeout default to be 60s, got %v", cfg.Server.IdleTimeout)
+	}
+	if cfg.Database.Host != "localhost" {
+		t.Errorf("Expected Database.Host default to be 'localhost', got '%s'", cfg.Database.Host)
+	}
+	if cfg.Database.Port != 5432 {
+		t.Errorf("Expected Database.Port default to be 5432, got %d", cfg.Database.Port)
+	}
+	if cfg.Database.MaxConns != 10 {
+		t.Errorf("Expected Database.MaxConns default to be 10, got %d", cfg.Database.MaxConns)
+	}
+	if cfg.Database.MinConns != 2 {
+		t.Errorf("Expected Database.MinConns default to be 2, got %d", cfg.Database.MinConns)
+	}
+	if cfg.Database.MaxIdleTime != 10*time.Minute {
+		t.Errorf("Expected Database.MaxIdleTime default to be 10m, got %v", cfg.Database.MaxIdleTime)
+	}
+}
+
+func TestLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
+	os.Clearenv()
+	os.Setenv("DB_USER", "testuser")
+	os.Setenv("DB_PASSWORD", "testpass")
+	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("SERVER_PORT", "invalid")
+	os.Setenv("DB_PORT", "not-a-number")
+	os.Setenv("DB_MAX_CONNS", "abc")
+	os.Setenv("DB_MIN_CONNS", "xyz")
+
+	defer func() {
+		os.Clearenv()
+	}()
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	// Should use defaults for invalid integers
+	if cfg.Server.Port != 8080 {
+		t.Errorf("Expected Server.Port default to be 8080 for invalid value, got %d", cfg.Server.Port)
+	}
+	if cfg.Database.Port != 5432 {
+		t.Errorf("Expected Database.Port default to be 5432 for invalid value, got %d", cfg.Database.Port)
+	}
+	if cfg.Database.MaxConns != 10 {
+		t.Errorf("Expected Database.MaxConns default to be 10 for invalid value, got %d", cfg.Database.MaxConns)
+	}
+	if cfg.Database.MinConns != 2 {
+		t.Errorf("Expected Database.MinConns default to be 2 for invalid value, got %d", cfg.Database.MinConns)
+	}
+}
+
+func TestLoad_InvalidDurationValuesUsesDefaults(t *testing.T) {
+	os.Clearenv()
+	os.Setenv("DB_USER", "testuser")
+	os.Setenv("DB_PASSWORD", "testpass")
+	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("SERVER_READ_TIMEOUT", "invalid-duration")
+	os.Setenv("SERVER_WRITE_TIMEOUT", "not-a-duration")
+	os.Setenv("SERVER_IDLE_TIMEOUT", "bad")
+	os.Setenv("DB_MAX_IDLE_TIME", "xyz")
+
+	defer func() {
+		os.Clearenv()
+	}()
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	// Should use defaults for invalid durations
+	if cfg.Server.ReadTimeout != 15*time.Second {
+		t.Errorf("Expected Server.ReadTimeout default to be 15s for invalid value, got %v", cfg.Server.ReadTimeout)
+	}
+	if cfg.Server.WriteTimeout != 15*time.Second {
+		t.Errorf("Expected Server.WriteTimeout default to be 15s for invalid value, got %v", cfg.Server.WriteTimeout)
+	}
+	if cfg.Server.IdleTimeout != 60*time.Second {
+		t.Errorf("Expected Server.IdleTimeout default to be 60s for invalid value, got %v", cfg.Server.IdleTimeout)
+	}
+	if cfg.Database.MaxIdleTime != 10*time.Minute {
+		t.Errorf("Expected Database.MaxIdleTime default to be 10m for invalid value, got %v", cfg.Database.MaxIdleTime)
+	}
+}
+
+func TestValidate_AllRequiredFieldsPresent(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			User:     "testuser",
+			Password: "testpass",
+			Database: "testdb",
+		},
+	}
+
+	err := cfg.Validate()
+	if err != nil {
+		t.Errorf("Validate() should not return error when all required fields are present, got: %v", err)
+	}
+}
+
+func TestValidate_MissingDB_USER(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			Password: "testpass",
+			Database: "testdb",
+		},
+	}
+
+	err := cfg.Validate()
+	if err == nil {
+		t.Error("Validate() should return error when DB_USER is missing")
+	}
+	if err.Error() != "DB_USER is required" {
+		t.Errorf("Expected error message 'DB_USER is required', got: %v", err)
+	}
+}
+
+func TestValidate_MissingDB_PASSWORD(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			User:     "testuser",
+			Database: "testdb",
+		},
+	}
+
+	err := cfg.Validate()
+	if err == nil {
+		t.Error("Validate() should return error when DB_PASSWORD is missing")
+	}
+	if err.Error() != "DB_PASSWORD is required" {
+		t.Errorf("Expected error message 'DB_PASSWORD is required', got: %v", err)
+	}
+}
+
+func TestValidate_MissingDB_NAME(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			User:     "testuser",
+			Password: "testpass",
+		},
+	}
+
+	err := cfg.Validate()
+	if err == nil {
+		t.Error("Validate() should return error when DB_NAME is missing")
+	}
+	if err.Error() != "DB_NAME is required" {
+		t.Errorf("Expected error message 'DB_NAME is required', got: %v", err)
+	}
+}
+
+func TestGetEnvOrDefault(t *testing.T) {
+	tests := []struct {
+		name         string
+		envValue     string
+		defaultValue string
+		expected     string
+	}{
+		{
+			name:         "env var set",
+			envValue:     "custom-value",
+			defaultValue: "default",
+			expected:     "custom-value",
+		},
+		{
+			name:         "env var empty",
+			envValue:     "",
+			defaultValue: "default",
+			expected:     "default",
+		},
+		{
+			name:         "env var not set",
+			envValue:     "", // Not set
+			defaultValue: "default",
+			expected:     "default",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key := "TEST_ENV_VAR"
+			if tt.envValue != "" {
+				os.Setenv(key, tt.envValue)
+			} else {
+				os.Unsetenv(key)
+			}
+			defer os.Unsetenv(key)
+
+			result := getEnvOrDefault(key, tt.defaultValue)
+			if result != tt.expected {
+				t.Errorf("getEnvOrDefault() = %v, want %v", result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestGetEnvAsIntOrDefault(t *testing.T) {
+	tests := []struct {
+		name         string
+		envValue     string
+		defaultValue int
+		expected     int
+	}{
+		{
+			name:         "valid integer",
+			envValue:     "42",
+			defaultValue: 10,
+			expected:     42,
+		},
+		{
+			name:         "invalid integer",
+			envValue:     "not-a-number",
+			defaultValue: 10,
+			expected:     10,
+		},
+		{
+			name:         "empty string",
+			envValue:     "",
+			defaultValue: 10,
+			expected:     10,
+		},
+		{
+			name:         "env var not set",
+			envValue:     "", // Not set
+			defaultValue: 10,
+			expected:     10,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key := "TEST_INT_VAR"
+			if tt.envValue != "" {
+				os.Setenv(key, tt.envValue)
+			} else {
+				os.Unsetenv(key)
+			}
+			defer os.Unsetenv(key)
+
+			result := getEnvAsIntOrDefault(key, tt.defaultValue)
+			if result != tt.expected {
+				t.Errorf("getEnvAsIntOrDefault() = %v, want %v", result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestGetEnvAsDurationOrDefault(t *testing.T) {
+	tests := []struct {
+		name         string
+		envValue     string
+		defaultValue time.Duration
+		expected     time.Duration
+	}{
+		{
+			name:         "valid duration",
+			envValue:     "30s",
+			defaultValue: 10 * time.Second,
+			expected:     30 * time.Second,
+		},
+		{
+			name:         "invalid duration",
+			envValue:     "not-a-duration",
+			defaultValue: 10 * time.Second,
+			expected:     10 * time.Second,
+		},
+		{
+			name:         "empty string",
+			envValue:     "",
+			defaultValue: 10 * time.Second,
+			expected:     10 * time.Second,
+		},
+		{
+			name:         "env var not set",
+			envValue:     "", // Not set
+			defaultValue: 10 * time.Second,
+			expected:     10 * time.Second,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key := "TEST_DURATION_VAR"
+			if tt.envValue != "" {
+				os.Setenv(key, tt.envValue)
+			} else {
+				os.Unsetenv(key)
+			}
+			defer os.Unsetenv(key)
+
+			result := getEnvAsDurationOrDefault(key, tt.defaultValue)
+			if result != tt.expected {
+				t.Errorf("getEnvAsDurationOrDefault() = %v, want %v", result, tt.expected)
+			}
+		})
+	}
+}
+

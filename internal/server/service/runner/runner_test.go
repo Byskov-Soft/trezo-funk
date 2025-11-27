@@ -1,0 +1,201 @@
+package runner
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"trezo-funk/internal/database"
+)
+
+// mockFunctionRepository is a mock implementation of FunctionRepository for testing.
+type mockFunctionRepository struct {
+	getMetadataFunc func(ctx context.Context, name string) (*database.FunctionMetadata, error)
+	getBinaryFunc    func(ctx context.Context, id int) ([]byte, error)
+	getEnvVarsFunc   func(ctx context.Context, id int) (map[string]string, error)
+}
+
+func (m *mockFunctionRepository) GetFunctionMetadata(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+	if m.getMetadataFunc != nil {
+		return m.getMetadataFunc(ctx, name)
+	}
+	return nil, errors.New("mock not configured")
+}
+
+func (m *mockFunctionRepository) GetFunctionBinary(ctx context.Context, id int) ([]byte, error) {
+	if m.getBinaryFunc != nil {
+		return m.getBinaryFunc(ctx, id)
+	}
+	return nil, errors.New("mock not configured")
+}
+
+func (m *mockFunctionRepository) GetFunctionEnvVars(ctx context.Context, id int) (map[string]string, error) {
+	if m.getEnvVarsFunc != nil {
+		return m.getEnvVarsFunc(ctx, id)
+	}
+	return nil, errors.New("mock not configured")
+}
+
+func TestRun_Success(t *testing.T) {
+	// Create a simple test binary that outputs JSON
+	testBinary := createTestBinary(t, `#!/bin/sh
+echo '{"result":"success","input":"$1"}'
+`)
+	defer os.Remove(testBinary)
+
+	metadata := &database.FunctionMetadata{
+		ID:        1,
+		UpdatedAt: time.Now(),
+	}
+
+	mockDB := &mockFunctionRepository{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			if name != "test-function" {
+				t.Errorf("Expected name 'test-function', got '%s'", name)
+			}
+			return metadata, nil
+		},
+		getBinaryFunc: func(ctx context.Context, id int) ([]byte, error) {
+			if id != 1 {
+				t.Errorf("Expected ID 1, got %d", id)
+			}
+			return os.ReadFile(testBinary)
+		},
+		getEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"ENV_VAR": "test_value"}, nil
+		},
+	}
+
+	runner := NewFunctionRunner(mockDB)
+
+	requestData := map[string]interface{}{
+		"data": map[string]interface{}{
+			"key": "value",
+		},
+	}
+
+	result, err := runner.Run(context.Background(), "test-function", requestData)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if result == nil {
+		t.Fatal("Expected non-nil result")
+	}
+
+	// Verify output is valid JSON
+	var outputJSON map[string]interface{}
+	if err := json.Unmarshal([]byte(result.Output), &outputJSON); err != nil {
+		t.Errorf("Expected valid JSON output, got error: %v", err)
+	}
+}
+
+func TestRun_FunctionNotFound(t *testing.T) {
+	mockDB := &mockFunctionRepository{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return nil, errors.New("function not found: non-existent")
+		},
+	}
+
+	runner := NewFunctionRunner(mockDB)
+
+	requestData := map[string]interface{}{
+		"data": map[string]interface{}{"key": "value"},
+	}
+
+	result, err := runner.Run(context.Background(), "non-existent", requestData)
+	if err == nil {
+		t.Fatal("Expected error for non-existent function, got nil")
+	}
+	if result != nil {
+		t.Error("Expected nil result on error")
+	}
+
+	execErr, ok := err.(*ExecutionError)
+	if !ok {
+		t.Fatalf("Expected ExecutionError, got %T", err)
+	}
+	if execErr.Type != "NotFound" {
+		t.Errorf("Expected error type 'NotFound', got '%s'", execErr.Type)
+	}
+}
+
+func TestRun_MissingDataField(t *testing.T) {
+	mockDB := &mockFunctionRepository{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return &database.FunctionMetadata{
+				ID:        1,
+				UpdatedAt: time.Now(),
+			}, nil
+		},
+		getBinaryFunc: func(ctx context.Context, id int) ([]byte, error) {
+			return []byte("binary data"), nil
+		},
+	}
+
+	runner := NewFunctionRunner(mockDB)
+
+	// Request without "data" field
+	requestData := map[string]interface{}{
+		"other": "field",
+	}
+
+	result, err := runner.Run(context.Background(), "test-function", requestData)
+	if err == nil {
+		t.Fatal("Expected error for missing data field, got nil")
+	}
+	if result != nil {
+		t.Error("Expected nil result on error")
+	}
+
+	execErr, ok := err.(*ExecutionError)
+	if !ok {
+		t.Fatalf("Expected ExecutionError, got %T", err)
+	}
+	if execErr.Type != "Validation" {
+		t.Errorf("Expected error type 'Validation', got '%s'", execErr.Type)
+	}
+}
+
+func TestRun_DatabaseError(t *testing.T) {
+	mockDB := &mockFunctionRepository{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return nil, errors.New("database connection failed")
+		},
+	}
+
+	runner := NewFunctionRunner(mockDB)
+
+	requestData := map[string]interface{}{
+		"data": map[string]interface{}{"key": "value"},
+	}
+
+	result, err := runner.Run(context.Background(), "test-function", requestData)
+	if err == nil {
+		t.Fatal("Expected error for database failure, got nil")
+	}
+	if result != nil {
+		t.Error("Expected nil result on error")
+	}
+
+	execErr, ok := err.(*ExecutionError)
+	if !ok {
+		t.Fatalf("Expected ExecutionError, got %T", err)
+	}
+	if execErr.Type != "Database" {
+		t.Errorf("Expected error type 'Database', got '%s'", execErr.Type)
+	}
+}
+
+// createTestBinary creates a temporary executable file with the given content.
+func createTestBinary(t *testing.T, content string) string {
+	tmpFile := filepath.Join(t.TempDir(), "test-binary")
+	if err := os.WriteFile(tmpFile, []byte(content), 0755); err != nil {
+		t.Fatalf("Failed to create test binary: %v", err)
+	}
+	return tmpFile
+}
+

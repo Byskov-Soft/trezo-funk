@@ -55,12 +55,12 @@ func (e *DeploymentError) Error() string {
 
 // DeploymentService handles deployment business logic.
 type DeploymentService struct {
-	db        *database.DB
+	db        database.FunctionUpserter
 	validator *validator.Validate
 }
 
 // New creates a new DeploymentService.
-func New(db *database.DB) *DeploymentService {
+func New(db database.FunctionUpserter) *DeploymentService {
 	return &DeploymentService{
 		db:        db,
 		validator: validator.New(),
