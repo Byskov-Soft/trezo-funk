@@ -49,10 +49,12 @@ services:
       DB_NAME: test_db
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 8080
+      API_KEY: "${API_KEY}"
     ports:
       - "8081:8080" # Non-standard port for test server
     volumes:
       - test_binary:/app:ro # Mount the built binary
+      - /tmp/trezo-funk:/tmp/trezo-funk # Mount cache directory for e2e test verification
     command: ["/app/server"]
     # Healthcheck is optional for test environment
     # Tests can verify server health directly via HTTP requests

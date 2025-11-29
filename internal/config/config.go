@@ -13,6 +13,14 @@ import (
 type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
+	Auth     AuthConfig
+}
+
+// AuthConfig holds authentication and CORS configuration
+type AuthConfig struct {
+	APIKey             string
+	DisableAuth        bool
+	CORSAllowedOrigins []string
 }
 
 // ServerConfig holds HTTP server configuration
@@ -60,6 +68,11 @@ func Load() (*Config, error) {
 			MinConns:    getEnvAsIntOrDefault("DB_MIN_CONNS", 2),
 			MaxIdleTime: getEnvAsDurationOrDefault("DB_MAX_IDLE_TIME", 10*time.Minute),
 		},
+		Auth: AuthConfig{
+			APIKey:             os.Getenv("API_KEY"),
+			DisableAuth:        os.Getenv("DISABLE_AUTH") == "true",
+			CORSAllowedOrigins: parseCORSOrigins(os.Getenv("CORS_ALLOWED_ORIGINS")),
+		},
 	}
 
 	// Validate required fields
@@ -81,6 +94,17 @@ func (c *Config) Validate() error {
 	if c.Database.Database == "" {
 		return fmt.Errorf("DB_NAME is required")
 	}
+	
+	// Validate authentication configuration
+	if !c.Auth.DisableAuth {
+		if c.Auth.APIKey == "" {
+			return fmt.Errorf("API_KEY is required when DISABLE_AUTH is not set to 'true'")
+		}
+		if len(c.Auth.APIKey) < 32 {
+			return fmt.Errorf("API_KEY must be at least 32 characters long")
+		}
+	}
+	
 	return nil
 }
 
@@ -116,4 +140,66 @@ func getEnvAsDurationOrDefault(key string, defaultValue time.Duration) time.Dura
 		return defaultValue
 	}
 	return value
+}
+
+// parseCORSOrigins parses comma-separated CORS origins
+// Returns ["*"] if empty (allow all origins for development)
+func parseCORSOrigins(value string) []string {
+	if value == "" {
+		return []string{"*"}
+	}
+	
+	origins := []string{}
+	for _, origin := range splitAndTrim(value, ",") {
+		if origin != "" {
+			origins = append(origins, origin)
+		}
+	}
+	
+	if len(origins) == 0 {
+		return []string{"*"}
+	}
+	
+	return origins
+}
+
+// splitAndTrim splits a string by delimiter and trims whitespace from each part
+func splitAndTrim(s, delimiter string) []string {
+	if s == "" {
+		return []string{}
+	}
+	
+	parts := []string{}
+	for i := 0; i < len(s); {
+		// Find next delimiter
+		idx := i
+		for idx < len(s) && string(s[idx]) != delimiter {
+			idx++
+		}
+		
+		// Extract and trim part
+		part := s[i:idx]
+		// Manual trim
+		start := 0
+		end := len(part)
+		for start < end && (part[start] == ' ' || part[start] == '\t' || part[start] == '\n' || part[start] == '\r') {
+			start++
+		}
+		for end > start && (part[end-1] == ' ' || part[end-1] == '\t' || part[end-1] == '\n' || part[end-1] == '\r') {
+			end--
+		}
+		
+		if start < end {
+			parts = append(parts, part[start:end])
+		}
+		
+		// Move past delimiter
+		if idx < len(s) {
+			i = idx + 1
+		} else {
+			break
+		}
+	}
+	
+	return parts
 }

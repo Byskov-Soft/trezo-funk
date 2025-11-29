@@ -1,3 +1,7 @@
+// Mocking strategy:
+// - HTTP requests: Synthetic (using httptest for isolated HTTP testing)
+// - File operations: Real (actual file system operations for script execution)
+
 package api
 
 import (

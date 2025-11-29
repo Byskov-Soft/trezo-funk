@@ -1,3 +1,6 @@
+// Mocking strategy:
+// - All operations use real environment variables (no mocking needed)
+
 package config
 
 import (
@@ -21,6 +24,7 @@ func TestLoad_AllEnvironmentVariablesSet(t *testing.T) {
 	os.Setenv("DB_MAX_CONNS", "20")
 	os.Setenv("DB_MIN_CONNS", "5")
 	os.Setenv("DB_MAX_IDLE_TIME", "15m")
+	os.Setenv("DISABLE_AUTH", "true")
 
 	defer func() {
 		os.Unsetenv("SERVER_HOST")
@@ -84,6 +88,7 @@ func TestLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
 	os.Setenv("DB_USER", "testuser")
 	os.Setenv("DB_PASSWORD", "testpass")
 	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DISABLE_AUTH", "true")
 
 	defer func() {
 		os.Clearenv()
@@ -125,6 +130,12 @@ func TestLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
 	if cfg.Database.MaxIdleTime != 10*time.Minute {
 		t.Errorf("Expected Database.MaxIdleTime default to be 10m, got %v", cfg.Database.MaxIdleTime)
 	}
+	if !cfg.Auth.DisableAuth {
+		t.Errorf("Expected Auth.DisableAuth to be true, got false")
+	}
+	if len(cfg.Auth.CORSAllowedOrigins) != 1 || cfg.Auth.CORSAllowedOrigins[0] != "*" {
+		t.Errorf("Expected Auth.CORSAllowedOrigins default to be ['*'], got %v", cfg.Auth.CORSAllowedOrigins)
+	}
 }
 
 func TestLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
@@ -132,6 +143,7 @@ func TestLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
 	os.Setenv("DB_USER", "testuser")
 	os.Setenv("DB_PASSWORD", "testpass")
 	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DISABLE_AUTH", "true")
 	os.Setenv("SERVER_PORT", "invalid")
 	os.Setenv("DB_PORT", "not-a-number")
 	os.Setenv("DB_MAX_CONNS", "abc")
@@ -166,6 +178,7 @@ func TestLoad_InvalidDurationValuesUsesDefaults(t *testing.T) {
 	os.Setenv("DB_USER", "testuser")
 	os.Setenv("DB_PASSWORD", "testpass")
 	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DISABLE_AUTH", "true")
 	os.Setenv("SERVER_READ_TIMEOUT", "invalid-duration")
 	os.Setenv("SERVER_WRITE_TIMEOUT", "not-a-duration")
 	os.Setenv("SERVER_IDLE_TIMEOUT", "bad")
@@ -201,6 +214,9 @@ func TestValidate_AllRequiredFieldsPresent(t *testing.T) {
 			User:     "testuser",
 			Password: "testpass",
 			Database: "testdb",
+		},
+		Auth: AuthConfig{
+			DisableAuth: true,
 		},
 	}
 
@@ -405,6 +421,182 @@ func TestGetEnvAsDurationOrDefault(t *testing.T) {
 				t.Errorf("getEnvAsDurationOrDefault() = %v, want %v", result, tt.expected)
 			}
 		})
+	}
+}
+
+func TestValidate_APIKeyRequired_WhenAuthEnabled(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			User:     "testuser",
+			Password: "testpass",
+			Database: "testdb",
+		},
+		Auth: AuthConfig{
+			DisableAuth: false,
+			APIKey:      "",
+		},
+	}
+
+	err := cfg.Validate()
+	if err == nil {
+		t.Error("Validate() should return error when API_KEY is missing and auth is enabled")
+	}
+	if err.Error() != "API_KEY is required when DISABLE_AUTH is not set to 'true'" {
+		t.Errorf("Expected error about API_KEY required, got: %v", err)
+	}
+}
+
+func TestValidate_APIKeyMinimumLength(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			User:     "testuser",
+			Password: "testpass",
+			Database: "testdb",
+		},
+		Auth: AuthConfig{
+			DisableAuth: false,
+			APIKey:      "short",
+		},
+	}
+
+	err := cfg.Validate()
+	if err == nil {
+		t.Error("Validate() should return error when API_KEY is too short")
+	}
+	if err.Error() != "API_KEY must be at least 32 characters long" {
+		t.Errorf("Expected error about API_KEY length, got: %v", err)
+	}
+}
+
+func TestValidate_APIKeyNotRequired_WhenAuthDisabled(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			User:     "testuser",
+			Password: "testpass",
+			Database: "testdb",
+		},
+		Auth: AuthConfig{
+			DisableAuth: true,
+			APIKey:      "",
+		},
+	}
+
+	err := cfg.Validate()
+	if err != nil {
+		t.Errorf("Validate() should not return error when auth is disabled, got: %v", err)
+	}
+}
+
+func TestValidate_ValidAPIKey(t *testing.T) {
+	cfg := &Config{
+		Database: DatabaseConfig{
+			User:     "testuser",
+			Password: "testpass",
+			Database: "testdb",
+		},
+		Auth: AuthConfig{
+			DisableAuth: false,
+			APIKey:      "12345678901234567890123456789012", // 32 characters
+		},
+	}
+
+	err := cfg.Validate()
+	if err != nil {
+		t.Errorf("Validate() should not return error with valid API key, got: %v", err)
+	}
+}
+
+func TestLoad_DisableAuthExactMatch(t *testing.T) {
+	tests := []struct {
+		name        string
+		envValue    string
+		expected    bool
+	}{
+		{
+			name:     "exact true",
+			envValue: "true",
+			expected: true,
+		},
+		{
+			name:     "uppercase True",
+			envValue: "True",
+			expected: false,
+		},
+		{
+			name:     "uppercase TRUE",
+			envValue: "TRUE",
+			expected: false,
+		},
+		{
+			name:     "numeric 1",
+			envValue: "1",
+			expected: false,
+		},
+		{
+			name:     "yes",
+			envValue: "yes",
+			expected: false,
+		},
+		{
+			name:     "empty",
+			envValue: "",
+			expected: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			os.Clearenv()
+			os.Setenv("DB_USER", "testuser")
+			os.Setenv("DB_PASSWORD", "testpass")
+			os.Setenv("DB_NAME", "testdb")
+			if tt.envValue != "" {
+				os.Setenv("DISABLE_AUTH", tt.envValue)
+			}
+			if !tt.expected {
+				// Need valid API key when auth is enabled
+				os.Setenv("API_KEY", "12345678901234567890123456789012")
+			}
+
+			defer os.Clearenv()
+
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load() failed: %v", err)
+			}
+
+			if cfg.Auth.DisableAuth != tt.expected {
+				t.Errorf("Expected DisableAuth to be %v, got %v", tt.expected, cfg.Auth.DisableAuth)
+			}
+		})
+	}
+}
+
+func TestParseCORSOrigins_Default(t *testing.T) {
+	result := parseCORSOrigins("")
+	if len(result) != 1 || result[0] != "*" {
+		t.Errorf("Expected ['*'] for empty input, got %v", result)
+	}
+}
+
+func TestParseCORSOrigins_Single(t *testing.T) {
+	result := parseCORSOrigins("https://example.com")
+	if len(result) != 1 || result[0] != "https://example.com" {
+		t.Errorf("Expected ['https://example.com'], got %v", result)
+	}
+}
+
+func TestParseCORSOrigins_Multiple(t *testing.T) {
+	result := parseCORSOrigins("http://localhost:3000,https://example.com")
+	if len(result) != 2 || result[0] != "http://localhost:3000" || result[1] != "https://example.com" {
+		t.Errorf("Expected two origins, got %v", result)
+	}
+}
+
+func TestParseCORSOrigins_WithWhitespace(t *testing.T) {
+	result := parseCORSOrigins("  http://localhost:3000  ,  https://example.com  ")
+	if len(result) != 2 || result[0] != "http://localhost:3000" || result[1] != "https://example.com" {
+		t.Errorf("Expected trimmed origins, got %v", result)
 	}
 }
 

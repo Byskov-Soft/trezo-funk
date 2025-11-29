@@ -18,13 +18,15 @@ type Server struct {
 	router *chi.Mux
 	server *http.Server
 	db     *database.DB
+	cfg    *config.Config
 }
 
 // New creates a new HTTP server with Chi router
-func New(cfg config.ServerConfig, db *database.DB) *Server {
+func New(cfg *config.Config, db *database.DB) *Server {
 	s := &Server{
 		router: chi.NewRouter(),
 		db:     db,
+		cfg:    cfg,
 	}
 
 	// Configure middleware
@@ -37,13 +39,18 @@ func New(cfg config.ServerConfig, db *database.DB) *Server {
 	RegisterRoutes(s.router, s)
 
 	// Create HTTP server
-	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
+	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
 	s.server = &http.Server{
 		Addr:         addr,
 		Handler:      s.router,
-		ReadTimeout:  cfg.ReadTimeout,
-		WriteTimeout: cfg.WriteTimeout,
-		IdleTimeout:  cfg.IdleTimeout,
+		ReadTimeout:  cfg.Server.ReadTimeout,
+		WriteTimeout: cfg.Server.WriteTimeout,
+		IdleTimeout:  cfg.Server.IdleTimeout,
+	}
+
+	// Log warning if authentication is disabled
+	if cfg.Auth.DisableAuth {
+		log.Println("WARNING: Authentication is disabled (DISABLE_AUTH=true). This should only be used for testing.")
 	}
 
 	return s

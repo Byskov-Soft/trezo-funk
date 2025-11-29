@@ -16,3 +16,25 @@ Use `@/openspec/AGENTS.md` to learn:
 Keep this managed block so 'openspec update' can refresh the instructions.
 
 <!-- OPENSPEC:END -->
+
+## Testing
+
+This project uses shell scripts to orchestrate test environments. To run tests:
+
+```bash
+# Run component tests (requires Docker for database)
+./bin/test.sh
+
+# Run end-to-end tests (requires Docker for full stack)
+./bin/test-e2e.sh
+```
+
+These scripts handle the complete test lifecycle:
+- Starting test database and services via docker-compose-test.yml
+- Waiting for services to be ready
+- Running tests with proper environment configuration
+- Cleaning up containers and volumes
+
+**Important**: Tests use a hybrid approach - some components are real (like databases), others are mocked. Each test file has a comment at the top describing its mocking strategy.
+
+See `docs/testing.md` for detailed testing documentation, including mocking strategies and best practices.

@@ -49,163 +49,109 @@ The application SHALL have unit tests for configuration loading and validation.
 - **AND** `getEnvAsIntOrDefault()` is tested with valid, invalid, and missing values
 - **AND** `getEnvAsDurationOrDefault()` is tested with valid, invalid, and missing values
 
-### Requirement: Database Connection Unit Tests
-
-The application SHALL have unit tests for database connection management using mocks.
-
-#### Scenario: Connection pool creation tests
-
-- **WHEN** database connection tests are run
-- **THEN** `New()` is tested with valid configuration (mocked successful connection)
-- **AND** `New()` is tested with connection retry logic (mocked failures with eventual success)
-- **AND** `New()` is tested to return error after max retries (mocked persistent failures)
-- **AND** `New()` is tested with invalid connection string (returns error)
-
-#### Scenario: Connection and schema initialization tests
-
-- **WHEN** connection and schema initialization tests are run
-- **THEN** `ConnectAndInitializeSchema()` is tested with successful connection and schema init (mocked)
-- **AND** `ConnectAndInitializeSchema()` is tested with connection failure (returns connection error)
-- **AND** `ConnectAndInitializeSchema()` is tested with schema initialization failure (returns schema error)
-- **AND** `ConnectAndInitializeSchema()` closes connection pool on schema initialization failure
-
-#### Scenario: Connection health check tests
-
-- **WHEN** connection health check tests are run
-- **THEN** `Ping()` is tested with active connection (mocked, succeeds)
-- **AND** `Ping()` is tested with failed connection (mocked, returns error)
-
-#### Scenario: Connection cleanup tests
-
-- **WHEN** connection cleanup tests are run
-- **THEN** `Close()` is tested to properly close connection pool (mocked)
-- **AND** `Close()` is tested to handle nil pool gracefully (no panic)
-
-### Requirement: Database Schema Unit Tests
-
-The application SHALL have unit tests for database schema initialization using mocks.
-
-#### Scenario: Schema table creation tests
-
-- **WHEN** schema initialization tests are run
-- **THEN** `InitializeSchema()` is tested to create function table (mocked)
-- **AND** `InitializeSchema()` is tested to create environment table (mocked)
-- **AND** `InitializeSchema()` is tested to create all required indexes (mocked)
-
-#### Scenario: Schema idempotency tests
-
-- **WHEN** schema idempotency tests are run
-- **THEN** `InitializeSchema()` is tested to be idempotent (can run multiple times without error)
-
-#### Scenario: Schema error handling tests
-
-- **WHEN** schema error handling tests are run
-- **THEN** `InitializeSchema()` is tested to return error on table creation failure (mocked)
-- **AND** `InitializeSchema()` is tested to return error on index creation failure (mocked)
-
 ### Requirement: Unit Test Isolation
 
-Unit tests SHALL be isolated from external dependencies and integration test infrastructure.
+Unit tests SHALL be isolated from external dependencies where appropriate, with clear documentation of what is mocked and what is real.
 
 #### Scenario: No integration test dependencies
 
-- **WHEN** unit tests are examined
-- **THEN** unit tests do not require real database connections
-- **AND** unit tests do not include database setup/teardown logic
-- **AND** unit tests use mocks for database dependencies
-- **AND** unit tests can run without docker-compose or external services
-- **AND** service layer unit tests use database interfaces for dependency injection
+- **WHEN** tests are examined
+- **THEN** database package tests (`internal/database/*_test.go`) use real database connections
+- **AND** API handler tests use mocked database (via `pgxmock`) and real HTTP (via `httptest`)
+- **AND** service layer tests use mocked database interfaces and real file operations
+- **AND** all tests run via `test-integration.sh` which provides database infrastructure
 
 #### Scenario: Mock usage
 
-- **WHEN** database-related unit tests are examined
-- **THEN** database operations are mocked using pgxmock or similar
+- **WHEN** database-related tests are examined (excluding `internal/database` package)
+- **THEN** database operations are mocked using pgxmock
 - **AND** connection pool creation is mocked
 - **AND** SQL execution is mocked
 - **AND** no actual database queries are executed
 - **AND** service layer tests use mock implementations of database interfaces (`FunctionUpserter`, `FunctionRepository`)
 
-#### Scenario: Service layer unit testing
+#### Scenario: Service layer testing
 
-- **WHEN** service layer unit tests are examined
+- **WHEN** service layer tests are examined
 - **THEN** `DeploymentService` tests use mock `FunctionUpserter` implementations
 - **AND** `FunctionRunner` tests use mock `FunctionRepository` implementations
-- **AND** service tests do not require real database connections
+- **AND** service tests use real file system operations
 - **AND** service tests can verify business logic independently of database implementation
 
 ### Requirement: Database Query Layer Unit Tests
 
-The application SHALL have unit tests for database query operations using mocks.
+The application SHALL have tests for database query operations. Database package tests use real database connections, while other tests use mocks.
 
 #### Scenario: UpsertFunction insert tests
 
 - **WHEN** UpsertFunction tests are run
-- **THEN** `UpsertFunction()` is tested to insert new function successfully (mocked)
+- **THEN** `UpsertFunction()` is tested to insert new function successfully
 - **AND** `UpsertFunction()` is tested to return IsUpdate=false for new function
 - **AND** `UpsertFunction()` is tested to handle empty environment variables map correctly
-- **AND** tests exercise actual `DB.UpsertFunction()` method with mock pool (not just SQL patterns)
+- **AND** tests exercise actual `DB.UpsertFunction()` method (with real database for database package tests, with mock pool for other tests)
+- **AND** tests are located in `internal/database/query_test.go`
 
 #### Scenario: UpsertFunction update tests
 
 - **WHEN** UpsertFunction update tests are run
-- **THEN** `UpsertFunction()` is tested to update existing function with same name (mocked)
+- **THEN** `UpsertFunction()` is tested to update existing function with same name
 - **AND** `UpsertFunction()` is tested to return IsUpdate=true for existing function
 - **AND** `UpsertFunction()` is tested to replace all existing environment variables on update
-- **AND** tests exercise actual `DB.UpsertFunction()` method with mock pool (not just SQL patterns)
-
-#### Scenario: UpsertFunction environment variable tests
-
-- **WHEN** UpsertFunction environment variable tests are run
-- **THEN** `UpsertFunction()` is tested to insert environment variables correctly (mocked)
-- **AND** `UpsertFunction()` is tested to delete old environment variables before inserting new ones on update
-- **AND** `UpsertFunction()` is tested to handle multiple environment variables correctly
-- **AND** tests exercise actual `DB.UpsertFunction()` method with mock pool (not just SQL patterns)
+- **AND** tests exercise actual `DB.UpsertFunction()` method (with real database for database package tests, with mock pool for other tests)
+- **AND** tests are located in `internal/database/query_test.go`
 
 #### Scenario: UpsertFunction transaction tests
 
 - **WHEN** UpsertFunction transaction tests are run
-- **THEN** `UpsertFunction()` is tested to roll back transaction on any error (mocked)
-- **AND** `UpsertFunction()` is tested to commit transaction on success (mocked)
-- **AND** `UpsertFunction()` is tested to handle connection failures during transaction
-- **AND** tests exercise actual `DB.UpsertFunction()` method with mock pool to validate transaction logic
+- **THEN** `UpsertFunction()` is tested to handle empty environment variables correctly
+- **AND** `UpsertFunction()` is tested to verify transaction atomicity (function + environment variables)
+- **AND** tests verify all operations succeed or all fail together
+- **AND** tests are located in `internal/database/query_test.go`
 
 #### Scenario: GetFunctionMetadata tests
 
 - **WHEN** GetFunctionMetadata tests are run
-- **THEN** `GetFunctionMetadata()` is tested to return correct metadata for existing function (mocked)
+- **THEN** `GetFunctionMetadata()` is tested to retrieve metadata for existing function
 - **AND** `GetFunctionMetadata()` is tested to return error for non-existent function
-- **AND** `GetFunctionMetadata()` is tested to return error on query failure (mocked)
-- **AND** tests exercise actual `DB.GetFunctionMetadata()` method with mock pool (not just SQL patterns)
+- **AND** tests verify ID and UpdatedAt fields are returned correctly
+- **AND** tests are located in `internal/database/query_test.go`
 
 #### Scenario: GetFunctionBinary tests
 
 - **WHEN** GetFunctionBinary tests are run
-- **THEN** `GetFunctionBinary()` is tested to retrieve binary data correctly (mocked)
+- **THEN** `GetFunctionBinary()` is tested to retrieve binary for existing function
 - **AND** `GetFunctionBinary()` is tested to return error for non-existent function
-- **AND** `GetFunctionBinary()` is tested to return error on query failure (mocked)
-- **AND** tests exercise actual `DB.GetFunctionBinary()` method with mock pool (not just SQL patterns)
+- **AND** tests verify binary data is returned correctly
+- **AND** tests are located in `internal/database/query_test.go`
 
 #### Scenario: GetFunctionEnvVars tests
 
 - **WHEN** GetFunctionEnvVars tests are run
-- **THEN** `GetFunctionEnvVars()` is tested to return all environment variables (mocked)
-- **AND** `GetFunctionEnvVars()` is tested to return empty map when no env vars exist
-- **AND** `GetFunctionEnvVars()` is tested to return error on query failure (mocked)
-- **AND** tests exercise actual `DB.GetFunctionEnvVars()` method with mock pool (not just SQL patterns)
+- **THEN** `GetFunctionEnvVars()` is tested to retrieve multiple environment variables
+- **AND** `GetFunctionEnvVars()` is tested to return empty map when no variables exist
+- **AND** tests verify all key-value pairs are returned correctly
+- **AND** tests are located in `internal/database/query_test.go`
 
-#### Scenario: Query layer test isolation
+#### Scenario: DeleteFunction tests
 
-- **WHEN** query layer unit tests are examined
-- **THEN** tests use pgxmock for mocking database operations
-- **AND** tests do not require real database connections
-- **AND** tests follow table-driven test patterns where appropriate
-- **AND** tests use subtests for better organization
-- **AND** tests can exercise actual `DB` methods through `DBPool` interface with mocks
-- **AND** both SQL pattern tests and method-level tests are present (complementary approaches)
+- **WHEN** DeleteFunction tests are run
+- **THEN** `DeleteFunction()` is tested to delete existing function and return its ID
+- **AND** `DeleteFunction()` is tested to return 0 for non-existent function (idempotent)
+- **AND** `DeleteFunction()` is tested to verify CASCADE deletion of environment variables
+- **AND** `DeleteFunction()` is tested to verify only specified function is deleted when multiple exist
+- **AND** tests are located in `internal/database/query_test.go`
+
+#### Scenario: Database integration tests
+
+- **WHEN** database integration tests are run
+- **THEN** tests verify foreign key CASCADE delete behavior
+- **AND** tests verify data consistency across function and environment tables
+- **AND** tests use real database connections via test-integration.sh
+- **AND** tests are located in `internal/database/query_test.go`
 
 ### Requirement: API Handler Unit Tests
 
-The application SHALL have unit tests for all HTTP API handlers that validate HTTP request/response behavior, status codes, headers, and error handling.
+The application SHALL have tests for all HTTP API handlers that validate HTTP request/response behavior, status codes, headers, and error handling.
 
 #### Scenario: Health handler tests
 
@@ -256,12 +202,493 @@ The application SHALL have unit tests for all HTTP API handlers that validate HT
 #### Scenario: API handler test infrastructure
 
 - **WHEN** API handler tests are examined
-- **THEN** tests use httptest package for HTTP request/response testing
-- **AND** tests mock service layer dependencies using interfaces (deployer, runner)
+- **THEN** tests use httptest package for HTTP request/response testing (real HTTP, not mocked)
+- **AND** tests mock database dependencies using pgxmock
 - **AND** tests validate HTTP status codes match expected values
 - **AND** tests validate Content-Type headers are set correctly
 - **AND** tests validate response body format (JSON structure, error messages)
 - **AND** tests validate error response mapping (service errors to HTTP status codes)
 - **AND** tests follow table-driven test patterns where appropriate
 - **AND** tests use subtests for better organization
+
+### Requirement: Integration Test Infrastructure
+
+The system SHALL provide integration testing infrastructure for testing database code against a real PostgreSQL instance.
+
+#### Scenario: Running integration tests for database code
+
+- **WHEN** developer runs test command
+- **THEN** system starts PostgreSQL using `docker-compose-test.yml`
+- **AND** system waits for database healthcheck to pass
+- **AND** system creates fresh database schema for tests
+- **AND** system runs all Go tests against real database
+- **AND** system tears down test environment after completion
+
+#### Scenario: Database setup and teardown
+
+- **WHEN** tests start
+- **THEN** system creates clean database schema using `InitializeSchema()`
+- **AND** system ensures test data isolation between test runs
+- **WHEN** tests complete
+- **THEN** orchestration script stops containers with `docker-compose -f docker-compose-test.yml down`
+- **AND** orchestration script removes volumes with `docker volume rm trezo-funk_postgres_test_data`
+
+### Requirement: Integration Test Orchestration
+
+The system SHALL provide orchestration scripts for managing test environment lifecycle using Docker commands.
+
+#### Scenario: Test environment management
+
+- **WHEN** test script starts
+- **THEN** script in `/bin/test-integration.sh` starts test environment
+- **AND** script handles container startup with healthcheck validation
+- **AND** script provides cleanup on exit (trap signals)
+- **WHEN** test script finishes
+- **THEN** script removes containers and volumes to ensure clean state
+
+### Requirement: Integration Test File Organization
+
+The system SHALL organize test files following Go conventions without build tag separation.
+
+#### Scenario: Test file structure
+
+- **WHEN** tests are organized
+- **THEN** test files are placed alongside source files with `_test.go` suffix (no `_integration` suffix)
+- **AND** test files do not use `//go:build integration` build tags
+- **AND** test data files are placed in `testdata/` directories within packages
+- **AND** setup files for database operations are in `testdata/` with `.sql` extension
+
+#### Scenario: Test data management
+
+- **WHEN** tests require test data
+- **THEN** test data files are stored in `testdata/` directories
+- **AND** database schema files use `.sql` extension in `testdata/`
+- **AND** test data is isolated between test runs using transactions or cleanup
+
+#### Scenario: Test orchestration
+
+- **WHEN** tests are executed
+- **THEN** orchestration scripts are located in `/bin/` directory
+- **AND** Taskfile provides single `test` command to trigger test runner
+- **AND** test environment is isolated from development database
+
+### Requirement: Integration Test Extensibility
+
+The integration test infrastructure SHALL support extending tests to new modules without major changes.
+
+#### Scenario: Adding integration tests for new modules
+
+- **WHEN** new module requires integration testing
+- **THEN** integration test runner supports running tests for other modules
+- **AND** orchestration logic remains unchanged
+- **AND** documentation guides contributors on adding new integration tests
+
+### Requirement: Integration Test Documentation
+
+The integration test workflow SHALL be documented for contributors.
+
+#### Scenario: Understanding integration test setup
+
+- **WHEN** contributor needs to run integration tests
+- **THEN** documentation explains test environment setup
+- **AND** documentation explains database create/teardown requirements
+- **AND** documentation provides examples for adding new integration tests
+
+### Requirement: Initial Integration Test Scope
+
+The initial implementation SHALL focus on integration testing for the database connection and schema initialization layer.
+
+#### Scenario: Database connection integration tests
+
+- **WHEN** initial integration tests are implemented
+- **THEN** tests focus on `internal/database/database.go` connection functionality
+- **AND** tests validate real PostgreSQL connection using `New()` function
+- **AND** tests verify `ConnectAndInitializeSchema()` with real database
+- **AND** tests validate `Ping()` healthcheck functionality
+- **AND** tests ensure proper connection cleanup with `Close()`
+
+#### Scenario: Database schema integration tests
+
+- **WHEN** initial integration tests are implemented
+- **THEN** tests focus on `internal/database/schema.go` schema functionality
+- **AND** tests validate `InitializeSchema()` creates tables correctly
+- **AND** tests verify schema idempotency (can run multiple times)
+- **AND** tests confirm table creation matches expected structure
+- **AND** tests use real database to verify SQL execution
+
+### Requirement: Database Query Operation Integration Tests
+
+The system SHALL provide integration tests for database query operations that validate query execution against a real PostgreSQL database.
+
+#### Scenario: UpsertFunction integration tests
+
+- **WHEN** integration tests for `UpsertFunction()` are implemented
+- **THEN** tests validate inserting new function with environment variables against real database
+- **AND** tests validate updating existing function (replacing binary, description, and environment variables)
+- **AND** tests validate transaction rollback behavior when errors occur
+- **AND** tests validate handling of empty environment variables map
+- **AND** tests verify foreign key constraints between function and environment tables
+
+#### Scenario: GetFunctionMetadata integration tests
+
+- **WHEN** integration tests for `GetFunctionMetadata()` are implemented
+- **THEN** tests validate retrieving metadata for existing function against real database
+- **AND** tests validate error handling for non-existent function
+- **AND** tests verify returned metadata (ID, updated_at) matches database state
+
+#### Scenario: GetFunctionBinary integration tests
+
+- **WHEN** integration tests for `GetFunctionBinary()` are implemented
+- **THEN** tests validate retrieving binary data for existing function against real database
+- **AND** tests validate error handling for non-existent function
+- **AND** tests verify returned binary data matches stored data
+
+#### Scenario: GetFunctionEnvVars integration tests
+
+- **WHEN** integration tests for `GetFunctionEnvVars()` are implemented
+- **THEN** tests validate retrieving multiple environment variables for function against real database
+- **AND** tests validate returning empty map when no environment variables exist
+- **AND** tests verify returned environment variables match stored data
+
+#### Scenario: Transaction and data consistency validation
+
+- **WHEN** integration tests for query operations are implemented
+- **THEN** tests validate transaction atomicity (all operations succeed or all fail)
+- **AND** tests validate data consistency across related tables (function and environment)
+- **AND** tests validate foreign key CASCADE delete behavior
+- **AND** tests use database transactions for test data isolation
+
+### Requirement: Unified Test Execution
+
+The system SHALL provide a single test execution path that runs all tests against a real database infrastructure.
+
+#### Scenario: Running all tests
+
+- **WHEN** developer runs test command
+- **THEN** Taskfile provides single `test` task
+- **AND** `test` task executes `./bin/test-integration.sh`
+- **AND** all tests run against real PostgreSQL instance provided by test infrastructure
+- **AND** no separate unit test command exists
+
+#### Scenario: Test command consistency
+
+- **WHEN** developer examines Taskfile
+- **THEN** only `test` task exists (no `test:integration` task)
+- **AND** `test` task always requires database infrastructure
+- **AND** test execution is consistent across all test files
+
+### Requirement: Test Mocking Documentation
+
+All test files SHALL include documentation comments at the top explaining what dependencies are mocked and what are real.
+
+#### Scenario: Database package test documentation
+
+- **WHEN** database package test files are examined (`internal/database/*_test.go`)
+- **THEN** files include comment documenting real database usage
+- **AND** comment explains that database connections are real (not mocked)
+- **AND** comment explains that tests require database infrastructure via `test-integration.sh`
+
+#### Scenario: API handler test documentation
+
+- **WHEN** API handler test files are examined (`internal/server/api/*_test.go`)
+- **THEN** files include comment documenting mocking strategy
+- **AND** comment explains that database is mocked (using `pgxmock`)
+- **AND** comment explains that HTTP is real (using `httptest` for isolated HTTP testing)
+- **AND** comment explains that file operations are real (when applicable)
+
+#### Scenario: Service layer test documentation
+
+- **WHEN** service layer test files are examined (`internal/server/service/*/*_test.go`)
+- **THEN** files include comment documenting mocking strategy
+- **AND** comment explains that database is mocked (using mock interfaces)
+- **AND** comment explains that file operations are real
+- **AND** comment explains that HTTP requests are mocked (when applicable)
+
+#### Scenario: Configuration test documentation
+
+- **WHEN** configuration test files are examined (`internal/config/*_test.go`)
+- **THEN** files include comment documenting that no mocking is needed
+- **AND** comment explains that tests are pure unit tests with no external dependencies
+
+### Requirement: Deletion Handler Tests with Real Filesystem
+
+The application SHALL provide unit tests for the deletion HTTP handler that use real filesystem operations while mocking database and HTTP layers.
+
+#### Scenario: Test structure follows funk_test.go pattern
+
+- **WHEN** deletion handler tests are implemented
+- **THEN** tests use httptest for HTTP request/response testing
+- **AND** tests use pgxmock for database mocking
+- **AND** tests use real temporary files and directories for filesystem operations
+- **AND** tests follow the same mocking strategy as funk_test.go
+
+#### Scenario: Test successful deletion with real file cleanup
+
+- **WHEN** testing successful function deletion
+- **THEN** test creates real temporary binary and JSON files in test directory
+- **AND** test mocks database to return function ID and successful deletion
+- **AND** test verifies files are actually deleted from filesystem
+- **AND** test uses t.TempDir() for automatic cleanup
+- **AND** test returns 200 OK with empty body
+
+#### Scenario: Test idempotent deletion behavior
+
+- **WHEN** testing deletion of non-existent function
+- **THEN** test mocks database to indicate function doesn't exist
+- **AND** test verifies no filesystem operations are attempted
+- **AND** test returns 200 OK with empty body
+- **AND** test verifies idempotent behavior
+
+#### Scenario: Test filesystem cleanup with multiple files
+
+- **WHEN** testing deletion with multiple cached files
+- **THEN** test creates multiple binary files matching pattern `/tmp/trezo-funk/<id>-*`
+- **AND** test creates multiple JSON files matching pattern `/tmp/trezo-funk/<id>-*.json`
+- **AND** test mocks database to return function ID
+- **AND** test verifies all matching files are deleted
+- **AND** test verifies files for other function IDs are not affected
+
+#### Scenario: Test filesystem cleanup failure handling
+
+- **WHEN** testing deletion with filesystem cleanup failure
+- **THEN** test mocks database to succeed
+- **AND** test simulates filesystem error (e.g., permission denied)
+- **AND** test verifies 200 OK is still returned
+- **AND** test verifies error is logged but doesn't fail request
+
+#### Scenario: Test database error handling
+
+- **WHEN** testing deletion with database error
+- **THEN** test mocks database to return error
+- **AND** test verifies 500 Internal Server Error is returned
+- **AND** test verifies error response contains JSON error message
+- **AND** test verifies no filesystem cleanup is attempted
+
+#### Scenario: Test function name extraction from URL
+
+- **WHEN** testing DELETE request to `/api/funk/<function-name>`
+- **THEN** test uses chi.RouteContext to set URL parameter
+- **AND** test verifies function name is correctly extracted
+- **AND** test verifies empty function name returns 400 Bad Request
+
+#### Scenario: Test Content-Type header
+
+- **WHEN** testing error responses
+- **THEN** test verifies Content-Type is application/json
+- **AND** test verifies error response body is valid JSON
+- **AND** test verifies error response contains error message field
+
+### Requirement: Deletion Service Tests
+
+The application SHALL provide unit tests for the deletion service that verify business logic with mocked database.
+
+#### Scenario: Service unit tests with mocked database
+
+- **WHEN** deletion service tests are implemented
+- **THEN** tests mock FunctionDeleter interface
+- **AND** tests verify service calls database with correct parameters
+- **AND** tests verify service returns structured results
+- **AND** tests verify error handling and propagation
+
+#### Scenario: Filesystem cleanup logic tests
+
+- **WHEN** testing filesystem cleanup in service
+- **THEN** tests use real temporary files to verify cleanup logic
+- **AND** tests verify glob pattern matching works correctly
+- **AND** tests verify only files for specified function ID are deleted
+- **AND** tests verify cleanup handles missing files gracefully
+
+### Requirement: Database Deletion Tests
+
+The application SHALL provide tests for the DeleteFunction database operation following existing test patterns.
+
+#### Scenario: Unit tests with pgxmock
+
+- **WHEN** DeleteFunction unit tests are implemented
+- **THEN** tests use pgxmock to mock database queries
+- **AND** tests verify correct SQL statements are executed
+- **AND** tests verify function ID is returned
+- **AND** tests verify error handling
+
+#### Scenario: Integration tests with real database
+
+- **WHEN** DeleteFunction integration tests are implemented
+- **THEN** tests use real PostgreSQL database
+- **AND** tests verify CASCADE delete of environment variables
+- **AND** tests verify transactional behavior
+- **AND** tests verify idempotent deletion (deleting non-existent function)
+- **AND** tests follow patterns from query_test.go
+
+### Requirement: Query Package Test Organization
+
+The application SHALL organize database query tests in the query package with clear documentation of test dependencies.
+
+#### Scenario: Query test file location
+
+- **WHEN** query test files are examined
+- **THEN** query integration tests are located in `internal/database/query_test.go`
+- **AND** tests use package `query` declaration
+- **AND** tests import parent `database` package for DB type and test helpers
+- **AND** tests follow same patterns as original query_test.go
+
+#### Scenario: Query test imports
+
+- **WHEN** query test imports are examined
+- **THEN** tests import `trezo-funk/internal/database` for DB type and connection setup
+- **AND** tests import standard library packages (context, testing, time)
+- **AND** tests use `setupTestDB()` helper from database package or define locally
+- **AND** tests maintain same mocking strategy documentation as before refactoring
+
+### Requirement: End-to-End Test Infrastructure
+
+The system SHALL provide end-to-end testing infrastructure that validates the complete system (database + server) by making real HTTP requests to a running server instance.
+
+#### Scenario: E2E test orchestration script
+
+- **WHEN** e2e tests are executed
+- **THEN** script `bin/test-e2e.sh` starts all services from `docker-compose-test.yml` (database, builder, server)
+- **AND** script waits for database healthcheck to pass
+- **AND** script waits for server to be ready (checks `/health` endpoint)
+- **AND** script sets environment variables for tests (DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME)
+- **AND** script runs e2e tests with `go test` command
+- **AND** script cleans up containers and volumes on exit (handles EXIT, INT, TERM signals)
+
+#### Scenario: E2E test environment setup
+
+- **WHEN** e2e test script starts
+- **THEN** test database service (`trezo-funk-postgres-test`) is started
+- **AND** test builder service (`trezo-funk-test-builder`) builds server binary
+- **AND** test server service (`trezo-funk-test-server`) runs on port 8081
+- **AND** all services are connected via test network
+- **AND** server connects to test database using environment variables
+
+#### Scenario: E2E test file organization
+
+- **WHEN** e2e test files are examined
+- **THEN** e2e tests are located in `e2e-tests/` directory at project root
+- **AND** test files follow Go conventions (`*_test.go` suffix)
+- **AND** test functions use `TestXxx` naming pattern
+- **AND** tests make real HTTP requests to `http://localhost:8081`
+- **AND** tests use real database connections for verification
+
+### Requirement: Deploy Endpoint E2E Test
+
+The system SHALL provide an end-to-end test for the deploy endpoint that validates the complete request flow from HTTP request through database storage to HTTP response.
+
+#### Scenario: Deploy new function e2e test
+
+- **WHEN** e2e test for deploy endpoint is executed
+- **THEN** test makes real HTTP POST request to `http://localhost:8081/api/deploy`
+- **AND** test creates multipart form with function name, description, binary file, and environment variables
+- **AND** test verifies response status is 201 Created
+- **AND** test verifies response Content-Type is application/json
+- **AND** test verifies response JSON contains function metadata (id, name, description, created_at, updated_at, is_update=false)
+- **AND** test queries database directly to verify function is stored with correct name and description
+- **AND** test queries database to verify binary data is stored correctly
+- **AND** test queries database to verify environment variables are stored correctly
+
+#### Scenario: Deploy update function e2e test
+
+- **WHEN** e2e test deploys function with same name twice
+- **THEN** first deployment returns 201 Created with is_update=false
+- **AND** second deployment returns 200 OK with is_update=true
+- **AND** test verifies updated_at timestamp changes on second deployment
+- **AND** test verifies function binary is replaced in database
+- **AND** test verifies environment variables are replaced (old vars removed, new vars added)
+
+#### Scenario: E2E test cleanup
+
+- **WHEN** e2e test script completes (success or failure)
+- **THEN** script stops all containers with `docker-compose -f docker-compose-test.yml down`
+- **AND** script removes test volume `trezo-funk_postgres_test_data`
+- **AND** script ensures clean state for next test run
+
+### Requirement: Funk Execution Endpoint E2E Test
+
+The system SHALL provide an end-to-end test for the funk execution endpoint that validates the complete request flow from HTTP request through function execution to HTTP response, including verification that both environment variables and input payload are correctly passed to and read by the function.
+
+#### Scenario: Successful function execution with env vars and payload
+
+- **WHEN** e2e test for funk execution endpoint is executed
+- **THEN** test deploys a function with environment variables via `POST /api/deploy`
+- **AND** test makes real HTTP POST request to `http://localhost:8081/api/funk/<function-name>` with JSON body containing "data" field
+- **AND** test verifies response status is 200 OK
+- **AND** test verifies response Content-Type is application/json
+- **AND** test verifies response JSON is valid JSON
+- **AND** test verifies response JSON contains environment variables that were set during deployment
+- **AND** test verifies response JSON contains input payload data from request body
+- **AND** test verifies function binary was executed with correct environment variables
+- **AND** test verifies function received input payload via JSON file argument
+
+#### Scenario: Function not found e2e test
+
+- **WHEN** e2e test executes function that doesn't exist
+- **THEN** test makes real HTTP POST request to `http://localhost:8081/api/funk/<non-existent-function>`
+- **AND** test verifies response status is 404 Not Found
+- **AND** test verifies response Content-Type is application/json
+- **AND** test verifies response JSON contains error message indicating function not found
+
+#### Scenario: Missing data field e2e test
+
+- **WHEN** e2e test executes function with request body missing "data" field
+- **THEN** test makes real HTTP POST request to `http://localhost:8081/api/funk/<function-name>` with JSON body without "data" field
+- **AND** test verifies response status is 400 Bad Request
+- **AND** test verifies response Content-Type is application/json
+- **AND** test verifies response JSON contains error message indicating "data" field is required
+
+#### Scenario: Invalid JSON request body e2e test
+
+- **WHEN** e2e test executes function with invalid JSON request body
+- **THEN** test makes real HTTP POST request to `http://localhost:8081/api/funk/<function-name>` with invalid JSON
+- **AND** test verifies response status is 400 Bad Request
+- **AND** test verifies response Content-Type is application/json
+- **AND** test verifies response JSON contains error message indicating request body must be valid JSON
+
+#### Scenario: Binary caching e2e test
+
+- **WHEN** e2e test executes function twice
+- **THEN** test deploys function via `POST /api/deploy`
+- **AND** test makes first HTTP POST request to `http://localhost:8081/api/funk/<function-name>`
+- **AND** test verifies first execution succeeds
+- **AND** test makes second HTTP POST request to same function
+- **AND** test verifies second execution succeeds
+- **AND** test verifies binary file exists in `/tmp/trezo-funk/` directory
+- **AND** test verifies binary is reused (not re-fetched from database) on second execution
+
+### Requirement: Function Deletion Endpoint E2E Test
+
+The system SHALL provide an end-to-end test for the function deletion endpoint that validates the complete deletion flow from HTTP request through database deletion and filesystem cleanup to HTTP response.
+
+#### Scenario: Successful function deletion e2e test
+
+- **WHEN** e2e test for deletion endpoint is executed
+- **THEN** test deploys a function with environment variables via `POST /api/deploy`
+- **AND** test creates cached binary files in `/tmp/trezo-funk/` directory (by executing function or manually creating files)
+- **AND** test creates cached JSON files in `/tmp/trezo-funk/` directory
+- **AND** test makes real HTTP DELETE request to `http://localhost:8081/api/funk/<function-name>`
+- **AND** test verifies response status is 200 OK
+- **AND** test verifies response body is empty
+- **AND** test queries database directly to verify function record is deleted
+- **AND** test queries database directly to verify environment variables are deleted (CASCADE)
+- **AND** test verifies cached binary files are deleted from filesystem
+- **AND** test verifies cached JSON files are deleted from filesystem
+
+#### Scenario: Idempotent deletion e2e test
+
+- **WHEN** e2e test deletes non-existent function
+- **THEN** test makes real HTTP DELETE request to `http://localhost:8081/api/funk/<non-existent-function>`
+- **AND** test verifies response status is 200 OK
+- **AND** test verifies response body is empty
+- **AND** test verifies no error is returned
+
+#### Scenario: Deletion with multiple cached files e2e test
+
+- **WHEN** e2e test deletes function with multiple cached files
+- **THEN** test deploys function via `POST /api/deploy`
+- **AND** test creates multiple binary files matching pattern `/tmp/trezo-funk/<id>-*`
+- **AND** test creates multiple JSON files matching pattern `/tmp/trezo-funk/<id>-*.json`
+- **AND** test makes real HTTP DELETE request to `http://localhost:8081/api/funk/<function-name>`
+- **AND** test verifies all matching binary files are deleted
+- **AND** test verifies all matching JSON files are deleted
+- **AND** test verifies files for other function IDs are not affected
 

@@ -1,3 +1,7 @@
+// Mocking strategy:
+// - HTTP requests: Synthetic (using httptest for isolated HTTP testing)
+// - Database: Mocked (using pgxmock)
+
 package api
 
 import (

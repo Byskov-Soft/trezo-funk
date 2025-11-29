@@ -74,13 +74,43 @@ trezo-funk/
 └── README.md                    # This file
 ```
 
+## Authentication
+
+Trezo Funk uses API key authentication to protect all API endpoints (except `/health`). Requests must include an `Authorization` header with a Bearer token.
+
+### Generating an API Key
+
+```bash
+# Generate a secure 64-character API key
+openssl rand -hex 32
+```
+
+### Using the API Key
+
+Include the API key in the `Authorization` header of all requests to protected endpoints:
+
+```bash
+curl -H "Authorization: Bearer your-api-key-here" \
+  http://localhost:8080/api/test
+```
+
+### Disabling Authentication (Testing Only)
+
+For testing environments, authentication can be disabled:
+
+```bash
+export DISABLE_AUTH=true
+```
+
+**⚠️ WARNING**: Never use `DISABLE_AUTH=true` in production. This completely bypasses authentication and allows unrestricted access to all endpoints.
+
 ## API Endpoints
 
 ### Health Check
 
 **GET** `/health`
 
-Returns the health status of the application and database connection.
+Returns the health status of the application and database connection. **No authentication required.**
 
 **Response:**
 
@@ -95,6 +125,20 @@ Returns the health status of the application and database connection.
 
 - `200 OK`: Service is healthy
 - Database status will be "connected" or "disconnected"
+
+### All Other Endpoints
+
+All endpoints under `/api/*` require authentication. Include the `Authorization: Bearer <api-key>` header in all requests.
+
+**Authentication Failure Response:**
+
+```json
+{
+  "error": "unauthorized"
+}
+```
+
+**Status Code:** `401 Unauthorized`
 
 ## Environment Variables
 
@@ -120,6 +164,43 @@ Returns the health status of the application and database connection.
 | `SERVER_READ_TIMEOUT`  | Request read timeout    | `15s`     |
 | `SERVER_WRITE_TIMEOUT` | Response write timeout  | `15s`     |
 | `SERVER_IDLE_TIMEOUT`  | Keep-alive idle timeout | `60s`     |
+
+### Authentication Configuration
+
+| Variable               | Description                                  | Default |
+| ---------------------- | -------------------------------------------- | ------- |
+| `API_KEY`              | API key for authentication (min 32 chars)    | _required (unless DISABLE_AUTH=true)_ |
+| `DISABLE_AUTH`         | Disable authentication (testing only)        | `false` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins | `*`     |
+
+**Security Notes:**
+
+- `API_KEY` must be at least 32 characters long
+- Generate with: `openssl rand -hex 32`
+- `DISABLE_AUTH` only accepts exact string `"true"` (case-sensitive)
+- Never use `DISABLE_AUTH=true` in production
+- `CORS_ALLOWED_ORIGINS` defaults to `*` (allow all) for development
+- In production, set `CORS_ALLOWED_ORIGINS` to your frontend domain(s)
+
+## Testing
+
+The project uses a pragmatic testing approach with hybrid tests (mixing real and mocked components) and end-to-end tests.
+
+### Running Tests
+
+```bash
+# Run component tests (requires Docker for database)
+./bin/test.sh
+
+# Run E2E tests (requires Docker for full stack)
+./bin/test-e2e.sh
+
+# Or use Task commands (if installed)
+task test        # Component tests
+task test:e2e    # E2E tests
+```
+
+Each test file includes a comment describing its mocking strategy (what's real vs. mocked). For detailed testing information, see **[Testing Guide](docs/testing.md)**.
 
 ## Development
 

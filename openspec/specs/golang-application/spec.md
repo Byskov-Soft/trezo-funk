@@ -18,30 +18,35 @@ The project SHALL use Go modules for dependency management with Go 1.25.
 - **AND** godotenv is declared as a dependency
 
 ### Requirement: Project Structure
+
 The project SHALL follow standard Go project layout conventions.
 
 #### Scenario: Directory structure
+
 - **WHEN** project root is examined
 - **THEN** cmd/server/ directory exists for application entry point
 - **AND** internal/ directory exists for private application code
 - **AND** internal/server/ exists for HTTP server logic
-- **AND** internal/database/ exists for database connection logic
+- **AND** internal/database/ exists for database connection logic and query operations
 - **AND** internal/config/ exists for configuration management
 - **AND** internal/server/router.go exists for route registration logic
 - **AND** internal/server/handlers/ exists for HTTP handler functions
 
 #### Scenario: Entry point
+
 - **WHEN** application is started
 - **THEN** cmd/server/main.go is the entry point
 - **AND** main.go initializes configuration, database, and HTTP server
 
 #### Scenario: Route registration organization
+
 - **WHEN** route registration code is examined
 - **THEN** route registration logic is located in internal/server/router.go
 - **AND** router.go imports the handlers package
 - **AND** router.go registers routes by calling handler functions with server instance (e.g., `router.Get("/health", handlers.Health(s))`)
 
 #### Scenario: Handler package organization
+
 - **WHEN** handler code is examined
 - **THEN** handlers are organized in internal/server/handlers/ package
 - **AND** each HTTP handler is a function that takes `*server.Server` and returns `http.HandlerFunc`
@@ -234,4 +239,74 @@ The application SHALL organize business logic services in a dedicated service di
 - **WHEN** function runner code is examined
 - **THEN** function runner service exists in internal/server/service/runner/
 - **AND** service provides function execution logic separate from HTTP concerns
+
+### Requirement: Deletion Service Layer
+
+The application SHALL provide a deletion service that handles function removal including database operations and filesystem cleanup.
+
+#### Scenario: Service-based deletion
+
+- **WHEN** deletion service is invoked with a function name
+- **THEN** service queries database to get function ID
+- **AND** service deletes function from database
+- **AND** service performs filesystem cleanup using function ID
+- **AND** service returns structured result indicating success or failure
+
+#### Scenario: Filesystem cleanup by function ID
+
+- **WHEN** deletion service performs filesystem cleanup
+- **THEN** service uses glob pattern `/tmp/trezo-funk/<id>-*` to find all files
+- **AND** service deletes all matching files (binaries and JSON payloads)
+- **AND** service ensures only files for the specified function ID are deleted
+- **AND** filesystem cleanup errors are logged but don't fail the deletion
+
+#### Scenario: Deletion service interface
+
+- **WHEN** deletion service is implemented
+- **THEN** service defines `FunctionDeleter` interface for database operations
+- **AND** service can be unit tested with mocked database
+- **AND** service follows same architectural patterns as deployer and runner services
+
+#### Scenario: Idempotent service behavior
+
+- **WHEN** deletion service is called for non-existent function
+- **THEN** service returns success result
+- **AND** no error is propagated to caller
+- **AND** filesystem cleanup is skipped (no function ID available)
+
+### Requirement: Database Query Layer Organization
+
+The application SHALL organize database query operations in separate files within the database package, with one query per file.
+
+#### Scenario: Query file structure
+
+- **WHEN** database query code is examined
+- **THEN** each database query operation is in its own file with `query-` prefix in `internal/database/` package
+- **AND** `query-upsert.go` contains UpsertFunction implementation and FunctionUpserter interface
+- **AND** `query-metadata.go` contains GetFunctionMetadata implementation and FunctionMetadataGetter interface
+- **AND** `query-binary.go` contains GetFunctionBinary implementation and FunctionBinaryGetter interface
+- **AND** `query-envvars.go` contains GetFunctionEnvVars implementation and FunctionEnvVarsGetter interface
+- **AND** `query-delete.go` contains DeleteFunction implementation and FunctionDeleter interface
+
+#### Scenario: Query shared types organization
+
+- **WHEN** query shared types are examined
+- **THEN** `types.go` contains shared result types (FunctionResult, FunctionMetadata)
+- **AND** `interfaces.go` contains composite interfaces (FunctionRepository)
+- **AND** all query methods are receivers on `*DB` within the database package
+
+#### Scenario: Query layer imports
+
+- **WHEN** service layer imports are examined
+- **THEN** services import `trezo-funk/internal/database` for all database types
+- **AND** query interfaces (FunctionUpserter, FunctionRepository, etc.) are available from database package
+- **AND** query result types (FunctionResult, FunctionMetadata) are available from database package
+- **AND** DB connection type is also available from database package
+
+#### Scenario: Query method receivers
+
+- **WHEN** query method implementations are examined
+- **THEN** all query methods are defined as receivers on `*database.DB`
+- **AND** query files import parent database package to access DB type
+- **AND** no new database wrapper types are introduced
 

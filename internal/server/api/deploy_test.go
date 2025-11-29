@@ -1,3 +1,8 @@
+// Mocking strategy:
+// - HTTP requests: Synthetic (using httptest for isolated HTTP testing)
+// - Database: Mocked (using pgxmock)
+// - File operations: Real (multipart form file handling)
+
 package api
 
 import (

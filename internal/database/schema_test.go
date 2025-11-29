@@ -1,161 +1,172 @@
+// Mocking strategy:
+// - Database: Real (using actual PostgreSQL connection via test-integration.sh)
+
 package database
 
 import (
 	"context"
-	"errors"
-	"strings"
 	"testing"
-
-	"github.com/pashagolub/pgxmock/v3"
 )
 
-// testDBWithMock creates a test DB instance that can work with pgxmock
-// Now that DB.Pool uses the DBPool interface, we can inject mocks directly.
-// This helper can be used to test InitializeSchema with mocks.
-func testDBWithMock(t *testing.T) (pgxmock.PgxPoolIface, *DB) {
-	mock, err := pgxmock.NewPool()
-	if err != nil {
-		t.Fatalf("Failed to create mock pool: %v", err)
-	}
-
-	// Create a DB instance with the mock pool (mock implements DBPool interface)
-	db := &DB{Pool: mock}
-	
-	return mock, db
-}
-
-func TestInitializeSchema_CreatesFunctionTable(t *testing.T) {
-	mock, err := pgxmock.NewPool()
-	if err != nil {
-		t.Fatalf("Failed to create mock pool: %v", err)
-	}
-	defer mock.Close()
-
-	// Verify the SQL contains the expected table creation
-	// We test by setting up expectations and verifying the SQL structure
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS function").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS environment").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
-	mock.ExpectExec("CREATE INDEX IF NOT EXISTS").
-		WillReturnResult(pgxmock.NewResult("CREATE INDEX", 0)).
-		Times(4)
-
-	// Test that InitializeSchema would call these queries
-	// This test verifies the SQL structure and expectations
-	// For full method-level testing, use testDBWithMock() to create a DB instance with the mock
-	_ = mock
-}
-
-func TestInitializeSchema_CreatesEnvironmentTable(t *testing.T) {
-	mock, err := pgxmock.NewPool()
-	if err != nil {
-		t.Fatalf("Failed to create mock pool: %v", err)
-	}
-	defer mock.Close()
-
-	// Verify environment table creation SQL
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS function").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS environment").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
-	mock.ExpectExec("CREATE INDEX IF NOT EXISTS").
-		WillReturnResult(pgxmock.NewResult("CREATE INDEX", 0)).
-		Times(4)
-
-	_ = mock
-}
-
-func TestInitializeSchema_CreatesAllIndexes(t *testing.T) {
-	mock, err := pgxmock.NewPool()
-	if err != nil {
-		t.Fatalf("Failed to create mock pool: %v", err)
-	}
-	defer mock.Close()
-
-	// Verify all 4 indexes are created
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS function").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS environment").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
-	mock.ExpectExec("CREATE INDEX IF NOT EXISTS").
-		WillReturnResult(pgxmock.NewResult("CREATE INDEX", 0)).
-		Times(4) // Four indexes
-
-	_ = mock
-}
-
-func TestInitializeSchema_IsIdempotent(t *testing.T) {
-	// Test that InitializeSchema uses "IF NOT EXISTS" which makes it idempotent
-	// Verify the SQL contains IF NOT EXISTS clauses
-	schemaSQL := `
-	CREATE TABLE IF NOT EXISTS function (
-		id SERIAL PRIMARY KEY,
-		created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-		updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-		name TEXT NOT NULL,
-		description TEXT,
-		"binary" BYTEA
-	);`
-
-	if !strings.Contains(schemaSQL, "IF NOT EXISTS") {
-		t.Error("Schema SQL should contain IF NOT EXISTS for idempotency")
-	}
-
-	envSQL := `
-	CREATE TABLE IF NOT EXISTS environment (
-		id SERIAL PRIMARY KEY,
-		function_id INTEGER NOT NULL REFERENCES function(id) ON DELETE CASCADE,
-		key TEXT NOT NULL,
-		value TEXT NOT NULL
-	);`
-
-	if !strings.Contains(envSQL, "IF NOT EXISTS") {
-		t.Error("Environment table SQL should contain IF NOT EXISTS for idempotency")
-	}
-}
-
-func TestInitializeSchema_ReturnsErrorOnTableCreationFailure(t *testing.T) {
-	mock, err := pgxmock.NewPool()
-	if err != nil {
-		t.Fatalf("Failed to create mock pool: %v", err)
-	}
-	defer mock.Close()
-
-	// Mock function table creation to fail
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS function").
-		WillReturnError(errors.New("database error: permission denied"))
-
-	// Verify error handling - test that InitializeSchema would return this error
-	// For full method-level testing, use testDBWithMock() to create a DB instance with the mock
+func TestInitializeSchema_CreatesTablesInRealDatabase(t *testing.T) {
 	ctx := context.Background()
-	_, execErr := mock.Exec(ctx, "CREATE TABLE IF NOT EXISTS function")
-	if execErr == nil {
-		t.Error("Expected error for table creation failure")
-	}
-}
+	cfg := GetTestConfig(t)
 
-func TestInitializeSchema_ReturnsErrorOnIndexCreationFailure(t *testing.T) {
-	mock, err := pgxmock.NewPool()
+	// Create connection
+	db, err := New(ctx, cfg)
 	if err != nil {
-		t.Fatalf("Failed to create mock pool: %v", err)
+		t.Fatalf("Failed to connect to database: %v", err)
 	}
-	defer mock.Close()
+	defer db.Close()
 
-	// Mock successful table creation
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS function").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS environment").
-		WillReturnResult(pgxmock.NewResult("CREATE", 0))
+	// Initialize schema
+	if err := InitializeSchema(ctx, db); err != nil {
+		t.Fatalf("Failed to initialize schema: %v", err)
+	}
 
-	// Mock index creation to fail
-	mock.ExpectExec("CREATE INDEX IF NOT EXISTS").
-		WillReturnError(errors.New("index creation failed"))
+	// Verify function table exists
+	var functionTableExists bool
+	err = db.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT FROM information_schema.tables 
+			WHERE table_schema = 'public' 
+			AND table_name = 'function'
+		)
+	`).Scan(&functionTableExists)
+	if err != nil {
+		t.Fatalf("Failed to check function table existence: %v", err)
+	}
+	if !functionTableExists {
+		t.Error("Function table was not created")
+	}
 
-	// Verify error handling
-	ctx := context.Background()
-	_, execErr := mock.Exec(ctx, "CREATE INDEX IF NOT EXISTS")
-	if execErr == nil {
-		t.Error("Expected error for index creation failure")
+	// Verify environment table exists
+	var environmentTableExists bool
+	err = db.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT FROM information_schema.tables 
+			WHERE table_schema = 'public' 
+			AND table_name = 'environment'
+		)
+	`).Scan(&environmentTableExists)
+	if err != nil {
+		t.Fatalf("Failed to check environment table existence: %v", err)
+	}
+	if !environmentTableExists {
+		t.Error("Environment table was not created")
 	}
 }
+
+func TestInitializeSchema_IsIdempotent_RealDatabase(t *testing.T) {
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	// Create connection
+	db, err := New(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to connect to database: %v", err)
+	}
+	defer db.Close()
+
+	// Initialize schema first time
+	if err := InitializeSchema(ctx, db); err != nil {
+		t.Fatalf("Failed to initialize schema (first time): %v", err)
+	}
+
+	// Initialize schema second time (should not error)
+	if err := InitializeSchema(ctx, db); err != nil {
+		t.Fatalf("Failed to initialize schema (second time): %v", err)
+	}
+
+	// Verify tables still exist
+	var functionTableExists bool
+	err = db.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT FROM information_schema.tables 
+			WHERE table_schema = 'public' 
+			AND table_name = 'function'
+		)
+	`).Scan(&functionTableExists)
+	if err != nil {
+		t.Fatalf("Failed to check function table existence: %v", err)
+	}
+	if !functionTableExists {
+		t.Error("Function table should still exist after second initialization")
+	}
+}
+
+func TestInitializeSchema_CreatesCorrectTableStructure(t *testing.T) {
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	// Create connection and initialize schema
+	db, err := ConnectAndInitializeSchema(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to connect and initialize schema: %v", err)
+	}
+	defer db.Close()
+
+	// Verify function table structure
+	var columnCount int
+	err = db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*) 
+		FROM information_schema.columns 
+		WHERE table_schema = 'public' 
+		AND table_name = 'function'
+	`).Scan(&columnCount)
+	if err != nil {
+		t.Fatalf("Failed to check function table columns: %v", err)
+	}
+	// Expected columns: id, created_at, updated_at, name, description, binary
+	if columnCount < 6 {
+		t.Errorf("Function table should have at least 6 columns, got %d", columnCount)
+	}
+
+	// Verify environment table structure
+	err = db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*) 
+		FROM information_schema.columns 
+		WHERE table_schema = 'public' 
+		AND table_name = 'environment'
+	`).Scan(&columnCount)
+	if err != nil {
+		t.Fatalf("Failed to check environment table columns: %v", err)
+	}
+	// Expected columns: id, function_id, key, value
+	if columnCount < 4 {
+		t.Errorf("Environment table should have at least 4 columns, got %d", columnCount)
+	}
+}
+
+func TestInitializeSchema_CreatesIndexes(t *testing.T) {
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	// Create connection and initialize schema
+	db, err := ConnectAndInitializeSchema(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to connect and initialize schema: %v", err)
+	}
+	defer db.Close()
+
+	// Verify indexes exist
+	var indexCount int
+	err = db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*) 
+		FROM pg_indexes 
+		WHERE schemaname = 'public' 
+		AND (
+			indexname LIKE 'idx_environment%' 
+			OR indexname LIKE 'idx_function%'
+		)
+	`).Scan(&indexCount)
+	if err != nil {
+		t.Fatalf("Failed to check indexes: %v", err)
+	}
+	// Expected indexes: idx_environment_function_id, idx_environment_key, 
+	// idx_environment_function_key, idx_function_name
+	if indexCount < 4 {
+		t.Errorf("Expected at least 4 indexes, got %d", indexCount)
+	}
+}
+

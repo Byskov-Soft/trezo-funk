@@ -1,0 +1,423 @@
+## ADDED Requirements
+
+### Requirement: API Key Authentication Middleware
+
+The application SHALL provide authentication middleware to protect API endpoints with API key validation.
+
+#### Scenario: Successful authentication
+
+- **WHEN** request includes `Authorization: Bearer <valid-key>` header
+- **AND** provided key matches configured `API_KEY`
+- **AND** authentication is enabled (`DISABLE_AUTH` is not `"true"`)
+- **THEN** request is allowed to proceed to handler
+- **AND** response is generated normally
+
+#### Scenario: Missing authorization header
+
+- **WHEN** request to protected endpoint does not include `Authorization` header
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+- **AND** handler is not invoked
+
+#### Scenario: Invalid authorization format
+
+- **WHEN** request includes `Authorization` header without `Bearer ` prefix
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+- **AND** handler is not invoked
+
+#### Scenario: Incorrect API key
+
+- **WHEN** request includes `Authorization: Bearer <invalid-key>` header
+- **AND** provided key does not match configured `API_KEY`
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+- **AND** handler is not invoked
+
+#### Scenario: Authentication disabled
+
+- **WHEN** request to protected endpoint is made
+- **AND** `DISABLE_AUTH` is set to `"true"`
+- **THEN** request is allowed to proceed without `Authorization` header
+- **AND** API key validation is skipped
+- **AND** handler is invoked normally
+
+#### Scenario: Case-sensitive Bearer prefix
+
+- **WHEN** request includes `Authorization` header with incorrect case (e.g., `bearer`, `BEARER`)
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+
+#### Scenario: Timing-safe comparison
+
+- **WHEN** API key is validated
+- **THEN** comparison uses constant-time algorithm to prevent timing attacks
+- **AND** validation time is independent of where keys differ
+
+### Requirement: Protected Endpoints
+
+The application SHALL protect all API endpoints (except health check) with authentication middleware.
+
+#### Scenario: Protected endpoints list
+
+- **WHEN** application routes are configured
+- **THEN** following endpoints require authentication:
+  - `GET /api/test`
+  - `POST /api/deploy`
+  - `POST /api/funk/{function-name}`
+  - `DELETE /api/funk/{function-name}`
+- **AND** authentication middleware is applied to all `/api/*` routes
+
+#### Scenario: Public health endpoint
+
+- **WHEN** request is made to `GET /health`
+- **THEN** no authentication is required
+- **AND** request succeeds without `Authorization` header
+- **AND** health check response is returned normally
+
+#### Scenario: Authentication failure does not expose endpoint details
+
+- **WHEN** request to protected endpoint fails authentication
+- **THEN** response does not indicate whether endpoint exists
+- **AND** response does not indicate reason for failure (missing vs invalid key)
+- **AND** generic `{"error": "unauthorized"}` message is returned
+
+### Requirement: CORS Middleware
+
+The application SHALL provide CORS middleware to enable cross-origin requests from frontend applications.
+
+#### Scenario: CORS headers on successful request
+
+- **WHEN** request includes `Origin` header
+- **AND** origin is allowed by CORS configuration
+- **THEN** response includes `Access-Control-Allow-Origin` header
+- **AND** response includes `Access-Control-Allow-Methods` header
+- **AND** response includes `Access-Control-Allow-Headers` header
+
+#### Scenario: CORS preflight request
+
+- **WHEN** OPTIONS request is made to protected endpoint
+- **AND** request includes `Origin` and `Access-Control-Request-Method` headers
+- **THEN** response status is 200 OK
+- **AND** response includes CORS headers
+- **AND** authentication is not required for OPTIONS requests
+
+#### Scenario: CORS applied before authentication
+
+- **WHEN** request fails authentication
+- **THEN** response still includes CORS headers
+- **AND** frontend can read the error response
+
+#### Scenario: CORS middleware ordering
+
+- **WHEN** middleware stack is configured
+- **THEN** CORS middleware is applied before authentication middleware
+- **AND** all responses include appropriate CORS headers
+
+## MODIFIED Requirements
+
+### Requirement: Deploy Endpoint
+
+The application SHALL provide a POST endpoint at `/api/deploy` for uploading function binaries and environment variables to the database.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/deploy`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Handler-Service Separation
+
+- **WHEN** POST request is made to `/api/deploy`
+- **THEN** HTTP handler focuses only on request/response concerns
+- **AND** deployment business logic is delegated to a dedicated deployment service
+- **AND** handler receives structured result from service and formats HTTP response
+- **AND** all existing behavior and response formats are preserved
+
+#### Scenario: Service-Based Request Processing
+
+- **WHEN** POST request is made to `/api/deploy` with multipart form data
+- **THEN** handler delegates form parsing to deployment service
+- **AND** service extracts name, description, binary file, and environment variables
+- **AND** service validates request using same validation rules as before
+- **AND** service performs database upsert operation with transactional consistency
+- **AND** service returns structured result to handler for HTTP response formatting
+
+#### Scenario: Error Handling Through Service Layer
+
+- **WHEN** deployment error occurs during processing
+- **THEN** service returns structured error information to handler
+- **AND** handler maps service errors to appropriate HTTP status codes
+- **AND** error response format remains identical to existing behavior
+- **AND** all validation errors, database errors, and parsing errors are handled consistently
+
+#### Scenario: Response Formatting
+
+- **WHEN** deployment completes successfully
+- **THEN** service returns deployment result with function metadata
+- **AND** handler formats response using same JSON structure as before
+- **AND** status code is 201 Created for new functions, 200 OK for updates
+- **AND** response Content-Type remains application/json
+
+#### Scenario: Backward Compatibility
+
+- **WHEN** existing client makes POST request to `/api/deploy`
+- **THEN** all request formats continue to work identically
+- **AND** all response formats remain unchanged
+- **AND** all validation rules and error messages are preserved
+- **AND** no breaking changes to external API contract (except authentication requirement)
+
+### Requirement: Funk Execution Endpoint
+
+The application SHALL provide a POST endpoint at `/api/funk/<function-name>` for executing deployed functions by name.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful function execution
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` with a valid function name that exists in the database
+- **AND** request body contains valid JSON with a "data" field containing the payload
+- **THEN** response status is 200 OK
+- **AND** function binary is retrieved from database or filesystem cache
+- **AND** binary file is created at `/tmp/trezo-funk/<id>-<update-time>` if it doesn't exist
+- **AND** the value of the "data" field from request body is serialized to JSON and written to `/tmp/trezo-funk/<id>-<update-time>.json`
+- **AND** function binary is executed with environment variables from database
+- **AND** JSON file path `/tmp/trezo-funk/<id>-<update-time>.json` is passed as command-line argument to the binary
+- **AND** STDOUT output from binary execution is captured
+- **AND** STDOUT output is validated as valid JSON
+- **AND** validated JSON output is returned in response body with Content-Type application/json
+
+#### Scenario: Function not found
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` with a function name that doesn't exist in the database
+- **THEN** response status is 404 Not Found
+- **AND** response body contains JSON error message indicating function not found
+
+#### Scenario: Binary file caching
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` for the first time
+- **THEN** function binary is retrieved from database
+- **AND** binary file is written to `/tmp/trezo-funk/<id>-<update-time>`
+- **AND** file permissions are set to allow execution (0755)
+
+#### Scenario: Cached binary reuse
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** binary file already exists at `/tmp/trezo-funk/<id>-<update-time>` with matching update time
+- **THEN** binary file is not re-fetched from database
+- **AND** existing cached binary is used for execution
+
+#### Scenario: Binary cache invalidation on update
+
+- **WHEN** function is updated in database (new updated_at timestamp)
+- **AND** POST request is made to `/api/funk/<function-name>`
+- **THEN** old cached binary file (if exists) is not used
+- **AND** new binary is fetched from database
+- **AND** new binary file is written to `/tmp/trezo-funk/<id>-<new-update-time>`
+
+#### Scenario: Environment variable injection
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **THEN** all environment variables associated with the function are retrieved from database
+- **AND** environment variables are set in the execution environment before running the binary
+- **AND** binary is executed with environment variables available and JSON file path as argument (e.g., `VAR1=VALUE1 VAR2=VALUE2 <binary> /tmp/trezo-funk/<id>-<update-time>.json`)
+
+#### Scenario: Payload file creation and argument passing
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` with request body containing valid JSON with a "data" field
+- **THEN** request body is parsed as JSON
+- **AND** the "data" field is extracted from the request body
+- **AND** the value of the "data" field is serialized to JSON and written to `/tmp/trezo-funk/<id>-<update-time>.json`
+- **AND** file is created before binary execution
+- **AND** JSON file path `/tmp/trezo-funk/<id>-<update-time>.json` is passed as the first command-line argument to the binary
+- **AND** binary receives the file path as an argument and can read the payload from that file
+
+#### Scenario: Execution error handling
+
+- **WHEN** binary execution fails (non-zero exit code or execution error)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message with execution error details
+- **AND** STDOUT output (if any) may be included in error response for debugging
+
+#### Scenario: Invalid JSON output from function
+
+- **WHEN** binary execution succeeds (zero exit code)
+- **AND** STDOUT output from binary is not valid JSON
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message indicating invalid output format
+- **AND** execution is considered failed
+
+#### Scenario: STDOUT capture and JSON validation
+
+- **WHEN** binary execution succeeds (zero exit code)
+- **AND** STDOUT output from binary is valid JSON
+- **THEN** STDOUT output is captured
+- **AND** output is validated as valid JSON
+- **AND** validated JSON is returned in response body with Content-Type application/json
+- **AND** response status is 200 OK
+
+#### Scenario: Database error during execution
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** database query fails (connection error, query error)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message
+
+#### Scenario: File system error handling
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** file system operation fails (cannot create directory, cannot write file, cannot set permissions)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message
+
+#### Scenario: Missing data field
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` with request body that doesn't contain a "data" field
+- **THEN** response status is 400 Bad Request
+- **AND** response body contains JSON error message indicating that "data" field is required
+
+#### Scenario: Invalid JSON request body
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` with request body that is not valid JSON
+- **THEN** response status is 400 Bad Request
+- **AND** response body contains JSON error message indicating that request body must be valid JSON
+
+#### Scenario: Old binary cleanup
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` and execution completes
+- **THEN** HTTP response is sent to client
+- **AND** after response is sent, cleanup process identifies all binary files matching pattern `/tmp/trezo-funk/<id>-*` for the function
+- **AND** all old binary files are deleted, keeping only the binary with the latest update time
+- **AND** cleanup does not block or delay the HTTP response
+
+#### Scenario: Cleanup failure handling
+
+- **WHEN** binary cleanup fails (file system error, permission error)
+- **THEN** HTTP response is not affected (already sent)
+- **AND** cleanup error is logged
+- **AND** execution is considered successful from client perspective
+
+### Requirement: Function Deletion Endpoint
+
+The application SHALL provide a DELETE endpoint at `/api/funk/<function-name>` for removing deployed functions and their associated data.
+
+#### Scenario: Authentication required
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful function deletion
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>` with a valid function name that exists in the database
+- **THEN** response status is 200 OK
+- **AND** response body is empty
+- **AND** function record is deleted from database
+- **AND** all environment variables associated with the function are deleted via CASCADE
+- **AND** all cached binary files matching pattern `/tmp/trezo-funk/<id>-*` are deleted from filesystem
+- **AND** all cached JSON payload files matching pattern `/tmp/trezo-funk/<id>-*.json` are deleted from filesystem
+
+#### Scenario: Idempotent deletion behavior
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>` with a function name that doesn't exist in the database
+- **THEN** response status is 200 OK
+- **AND** response body is empty
+- **AND** no error is returned to client
+
+#### Scenario: Function deletion with filesystem cleanup
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>` for a function that has cached files
+- **THEN** function is deleted from database first
+- **AND** filesystem cleanup identifies all files matching pattern `/tmp/trezo-funk/<id>-*` where `id` is the function's database ID
+- **AND** all matching binary files are deleted
+- **AND** all matching JSON files (with `.json` extension) are deleted
+- **AND** files for other functions with similar names are not affected
+
+#### Scenario: Filesystem cleanup failure handling
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>`
+- **AND** database deletion succeeds
+- **AND** filesystem cleanup fails (permission error, file system error)
+- **THEN** response status is still 200 OK
+- **AND** response body is empty
+- **AND** cleanup error is logged
+- **AND** deletion is considered successful from client perspective
+
+#### Scenario: Database error during deletion
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>`
+- **AND** database deletion fails (connection error, query error)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message
+- **AND** no filesystem cleanup is attempted
+
+#### Scenario: Handler-Service separation
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>`
+- **THEN** HTTP handler focuses only on request/response concerns
+- **AND** deletion business logic is delegated to a dedicated deletion service
+- **AND** handler receives structured result from service and formats HTTP response
+- **AND** service handles both database and filesystem operations
+
+#### Scenario: Safe function identification
+
+- **WHEN** DELETE request is made to `/api/funk/test-funk`
+- **THEN** only the function named `test-funk` is deleted
+- **AND** functions with similar names like `test-funk-two` are not affected
+- **AND** filesystem cleanup uses function ID to ensure only files for the deleted function are removed
+
+### Requirement: Test Endpoint
+
+The application SHALL provide a test endpoint for validating process execution and output capture.
+
+#### Scenario: Authentication required
+
+- **WHEN** GET request is made to `/api/test`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Test endpoint request
+
+- **WHEN** GET request is made to /api/test
+- **THEN** response status is 200 OK
+- **AND** response body contains the output from executing the test script
+
+#### Scenario: Test script file creation
+
+- **WHEN** GET request is made to /api/test
+- **AND** /tmp/trezo-funk-test.sh does not exist
+- **THEN** file /tmp/trezo-funk-test.sh is created
+- **AND** file contains the content: `echo "Hello trezo-funk-test"`
+
+#### Scenario: Test script execution
+
+- **WHEN** GET request is made to /api/test
+- **THEN** /tmp/trezo-funk-test.sh is executed using Go's process execution mechanism
+- **AND** STDOUT output from the script is captured
+- **AND** captured output is returned in the response body
+
+#### Scenario: Existing script file
+
+- **WHEN** GET request is made to /api/test
+- **AND** /tmp/trezo-funk-test.sh already exists
+- **THEN** existing file is used (not overwritten)
+- **AND** script is executed and output is returned
+
+#### Scenario: Execution error handling
+
+- **WHEN** script execution fails
+- **THEN** response status is 500 Internal Server Error
+- **AND** response contains error information
+

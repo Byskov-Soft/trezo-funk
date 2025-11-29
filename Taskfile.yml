@@ -17,9 +17,14 @@ tasks:
       - go run ./cmd/server/main.go
 
   test:
-    desc: Run unit tests
+    desc: Run tests against real database (when required)
     cmds:
-      - go test ./... -v
+      - ./bin/test.sh
+
+  test:e2e:
+    desc: Run end-to-end tests against full stack (database + server)
+    cmds:
+      - ./bin/test-e2e.sh
 
   up:
     desc: Start full docker-compose stack

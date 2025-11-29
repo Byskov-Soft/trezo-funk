@@ -1,3 +1,7 @@
+// Mocking strategy:
+// - Database: Mocked (using mockFunctionRepository interface)
+// - File operations: Real (actual file system operations for binary execution)
+
 package runner
 
 import (

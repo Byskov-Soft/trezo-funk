@@ -1,3 +1,8 @@
+// Mocking strategy:
+// - HTTP requests: Synthetic (using httptest for multipart form handling)
+// - Database: Mocked (using mockFunctionUpserter interface)
+// - File operations: Real (multipart form file handling)
+
 package deployer
 
 import (

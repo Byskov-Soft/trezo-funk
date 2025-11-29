@@ -1,109 +1,138 @@
+// Mocking strategy:
+// - Database: Real (using actual PostgreSQL connection via test-integration.sh)
+
 package database
 
 import (
-	"errors"
+	"context"
 	"fmt"
-	"strings"
+	"os"
 	"testing"
 	"time"
 
 	"trezo-funk/internal/config"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Note: These tests focus on config parsing, error handling, and validation logic.
-// DB methods that use Pool (Ping, Close, InitializeSchema) can now be tested with mocks
-// using the DBPool interface. See query_test.go for examples of method-level testing with mocks.
+// GetTestConfig returns database configuration for integration tests
+// Reads from environment variables set by test-integration.sh
+func GetTestConfig(t *testing.T) config.DatabaseConfig {
+	t.Helper()
 
-func TestNew_ValidConfiguration(t *testing.T) {
 	cfg := config.DatabaseConfig{
-		Host:        "localhost",
-		Port:        5432,
-		User:        "testuser",
-		Password:    "testpass",
-		Database:    "testdb",
+		Host:        getEnvOrDefault("DB_HOST", "localhost"),
+		Port:        getEnvAsIntOrDefault("DB_PORT", 5555),
+		User:        getEnvOrDefault("DB_USER", "test_user"),
+		Password:    getEnvOrDefault("DB_PASSWORD", "test_password"),
+		Database:    getEnvOrDefault("DB_NAME", "test_db"),
 		MaxConns:    10,
 		MinConns:    2,
 		MaxIdleTime: 10 * time.Minute,
 	}
 
-	// Test the connection string generation and config parsing
-	connString := "host=localhost port=5432 user=testuser password=testpass dbname=testdb sslmode=disable"
-	poolConfig, err := pgxpool.ParseConfig(connString)
+	if cfg.User == "" {
+		t.Fatal("DB_USER is required for integration tests")
+	}
+	if cfg.Password == "" {
+		t.Fatal("DB_PASSWORD is required for integration tests")
+	}
+	if cfg.Database == "" {
+		t.Fatal("DB_NAME is required for integration tests")
+	}
+
+	return cfg
+}
+
+func getEnvOrDefault(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
+}
+
+func getEnvAsIntOrDefault(key string, defaultValue int) int {
+	valueStr := os.Getenv(key)
+	if valueStr == "" {
+		return defaultValue
+	}
+	value := 0
+	_, err := fmt.Sscanf(valueStr, "%d", &value)
 	if err != nil {
-		t.Fatalf("Failed to parse config: %v", err)
+		return defaultValue
 	}
+	return value
+}
 
-	if poolConfig == nil {
-		t.Fatal("poolConfig should not be nil")
+func TestNew_RealConnection(t *testing.T) {
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	db, err := New(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to connect to database: %v", err)
 	}
+	defer db.Close()
 
-	// Verify pool configuration is set correctly
-	poolConfig.MaxConns = int32(cfg.MaxConns)
-	poolConfig.MinConns = int32(cfg.MinConns)
-	poolConfig.MaxConnIdleTime = cfg.MaxIdleTime
-	
-	if poolConfig.MaxConns != int32(cfg.MaxConns) {
-		t.Errorf("Expected MaxConns to be %d, got %d", cfg.MaxConns, poolConfig.MaxConns)
+	// Verify connection is alive
+	if err := db.Ping(ctx); err != nil {
+		t.Errorf("Ping failed: %v", err)
 	}
 }
 
-func TestNew_InvalidConnectionString(t *testing.T) {
-	// Test invalid connection string parsing
-	invalidConnString := "invalid://connection/string"
-	_, err := pgxpool.ParseConfig(invalidConnString)
-	if err == nil {
-		t.Error("Expected error for invalid connection string")
+func TestConnectAndInitializeSchema_RealDatabase(t *testing.T) {
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	db, err := ConnectAndInitializeSchema(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to connect and initialize schema: %v", err)
+	}
+	defer db.Close()
+
+	// Verify connection is alive
+	if err := db.Ping(ctx); err != nil {
+		t.Errorf("Ping failed: %v", err)
 	}
 }
 
-func TestNew_ConnectionRetryLogic(t *testing.T) {
-	// Test retry logic by verifying the retry calculation
-	// Note: Full retry testing with mocks would require refactoring New() to accept
-	// a pool factory function. For now, we test the config parsing and error handling.
-	maxRetries := 5
-	for i := 0; i < maxRetries; i++ {
-		delay := time.Duration(1<<uint(i)) * time.Second
-		expectedDelays := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
-		if i < len(expectedDelays) && delay != expectedDelays[i] {
-			t.Errorf("Expected delay %v for attempt %d, got %v", expectedDelays[i], i+1, delay)
+func TestPing_RealDatabase(t *testing.T) {
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	db, err := New(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to connect to database: %v", err)
+	}
+	defer db.Close()
+
+	// Test Ping multiple times to verify connection stability
+	for i := 0; i < 3; i++ {
+		if err := db.Ping(ctx); err != nil {
+			t.Errorf("Ping attempt %d failed: %v", i+1, err)
 		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
 
-func TestNew_ReturnsErrorAfterMaxRetries(t *testing.T) {
-	// Test that the error message includes max retries information
-	// This verifies the error handling logic without actually connecting
-	maxRetries := 5
-	err := fmt.Errorf("%w: failed to connect to database after %d attempts: %v", ErrConnection, maxRetries, errors.New("test error"))
-	if !errors.Is(err, ErrConnection) {
-		t.Error("Expected error to wrap ErrConnection")
+func TestClose_RealDatabase(t *testing.T) {
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	db, err := New(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to connect to database: %v", err)
 	}
-	if !strings.Contains(err.Error(), "failed to connect to database after") {
-		t.Error("Expected error message to mention max retries")
+
+	// Verify connection works before close
+	if err := db.Ping(ctx); err != nil {
+		t.Errorf("Ping before close failed: %v", err)
 	}
-}
 
-// TestConnectAndInitializeSchema_SuccessPath is tested in schema_test.go
-// This test verifies the connection failure path
-
-func TestConnectAndInitializeSchema_ConnectionFailure(t *testing.T) {
-	// Test that ConnectAndInitializeSchema returns ErrConnection on connection failure
-	// Note: Full testing with mocks would require refactoring to inject pool factory.
-	// This test verifies the error type without actually connecting.
-	err := fmt.Errorf("%w: failed to connect to database after %d attempts: %v", ErrConnection, 5, errors.New("connection refused"))
-	if !errors.Is(err, ErrConnection) {
-		t.Error("Expected error to wrap ErrConnection")
-	}
-}
-
-// Schema initialization and pool method tests are in schema_test.go
-// These tests focus on connection and configuration logic
-
-func TestClose_HandlesNilPoolGracefully(t *testing.T) {
-	db := &DB{Pool: nil}
-	// Should not panic
+	// Close connection
 	db.Close()
+
+	// Verify connection is closed (Ping should fail)
+	if err := db.Ping(ctx); err == nil {
+		t.Error("Ping after close should fail, but it succeeded")
+	}
 }
 

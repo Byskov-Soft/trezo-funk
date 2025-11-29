@@ -1,3 +1,8 @@
+// Mocking strategy:
+// - HTTP requests: Synthetic (using httptest for isolated HTTP testing)
+// - Database: Mocked (using pgxmock)
+// - File operations: Real (temporary file creation for test binaries)
+
 package api
 
 import (
@@ -45,7 +50,10 @@ echo '{"result":"success","input":"$1"}'
 
 	updatedAt := time.Now()
 
-	// Set up mock expectations
+	// Set up mock expectations in the order they are called:
+	// 1. GetFunctionMetadata
+	// 2. GetFunctionBinary (called in cacheBinary)
+	// 3. GetFunctionEnvVars (called in executeFunction)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).

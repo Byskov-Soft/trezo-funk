@@ -40,7 +40,7 @@ func main() {
 	defer db.Close()
 
 	// Create and start HTTP server
-	srv := server.New(cfg.Server, db)
+	srv := server.New(cfg, db)
 
 	// Start server in a goroutine
 	go func() {
