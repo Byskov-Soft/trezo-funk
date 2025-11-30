@@ -20,8 +20,11 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o /app/server ./cmd
 # Runtime stage
 FROM alpine:latest
 
-# Install ca-certificates for HTTPS
-RUN apk --no-cache add ca-certificates
+# Install ca-certificates for HTTPS and binary validation tools
+RUN apk --no-cache add \
+    ca-certificates \
+    file \
+    binutils
 
 WORKDIR /root/
 

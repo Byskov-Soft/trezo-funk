@@ -2,7 +2,7 @@
 FROM golang:1.25-alpine
 
 # Install system tools and development dependencies
-RUN apk add --no-cache binutils && \
+RUN apk add --no-cache binutils file && \
     go install github.com/air-verse/air@latest && \
     go install github.com/go-delve/delve/cmd/dlv@latest
 

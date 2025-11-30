@@ -110,11 +110,6 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 		}
 	}
 
-	// Validate binary in memory during deployment (no filesystem writes)
-	if err := fr.validateBinaryInMemory(ctx, metadata.ID); err != nil {
-		return nil, err
-	}
-
 	// Extract and validate "data" field from request
 	dataField, exists := requestData["data"]
 	if !exists {
@@ -163,33 +158,6 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 	}, nil
 }
 
-// validateBinaryInMemory validates the binary data in memory during deployment.
-// This only performs checks that can be done without filesystem access.
-// The binary is NOT written to disk at this stage.
-func (fr *FunctionRunner) validateBinaryInMemory(ctx context.Context, functionID int) error {
-	// Fetch binary from database
-	binaryData, err := fr.db.GetFunctionBinary(ctx, functionID)
-	if err != nil {
-		return &ExecutionError{
-			Type:    "Database",
-			Message: "failed to retrieve function binary",
-			Err:     err,
-		}
-	}
-
-	// Validate binary data in memory (deployment-time checks only)
-	if len(binaryData) == 0 {
-		return &ExecutionError{
-			Type:    "Validation",
-			Message: "binary data from database is empty",
-		}
-	}
-
-	binary.ValidateBinaryInMemory(binaryData)
-	log.Printf("Binary validated in memory (size: %d bytes)", len(binaryData))
-	return nil
-}
-
 // executeFunction runs the binary and validates its output as JSON from the output file.
 func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath, jsonOutPath, functionName string) (string, error) {
 	// Ensure binary exists and is ready for execution
@@ -210,8 +178,12 @@ func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath, 
 		}
 	}
 
-	// Log environment variables
-	log.Printf("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envVars)
+	// Log environment variable keys
+	envKeys := make([]string, 0, len(envVars))
+	for k := range envVars {
+		envKeys = append(envKeys, k)
+	}
+	log.Printf("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
 
 	// Execute the binary (function writes output to JSON_OUT file)
 	if err := fr.runBinary(binaryPath, jsonPath, jsonOutPath, envVars); err != nil {

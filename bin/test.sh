@@ -33,11 +33,12 @@ cleanup() {
         docker-compose -f "$COMPOSE_FILE" down
     fi
     
-    # Remove test volume if it exists
-    if docker volume ls -q | grep -q "^${DB_VOLUME}$"; then
+    # Remove test volume (ignore errors if it doesn't exist or is in use)
+    # Check first to avoid unnecessary error messages, but always attempt removal
+    if docker volume ls -q 2>/dev/null | grep -q "^${DB_VOLUME}$"; then
         echo -e "${YELLOW}Removing test volume: ${DB_VOLUME}${NC}"
-        docker volume rm "$DB_VOLUME" > /dev/null 2>&1 || true
     fi
+    docker volume rm "$DB_VOLUME" 2>/dev/null || true
     
     if [ $exit_code -eq 0 ]; then
         echo -e "${GREEN}✓ Cleanup complete${NC}"

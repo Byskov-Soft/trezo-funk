@@ -52,17 +52,12 @@ echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
 
 	// Set up mock expectations in the order they are called:
 	// 1. GetFunctionMetadata
-	// 2. GetFunctionBinary (called in validateBinaryInMemory)
-	// 3. GetFunctionBinary (called in ensureBinaryReadyForExecution)
-	// 4. GetFunctionEnvVars (called in executeFunction)
+	// 2. GetFunctionBinary (called in ensureBinaryReadyForExecution when file doesn't exist)
+	// 3. GetFunctionEnvVars (called in executeFunction)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, updatedAt))
-	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
-		WithArgs(1).
-		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
-			AddRow([]byte(testScript)))
 	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
@@ -116,10 +111,6 @@ echo '{"result":"success"}' > "$JSON_OUT"
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, updatedAt))
-	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
-		WithArgs(1).
-		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
-			AddRow([]byte(testScript)))
 	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
@@ -234,10 +225,6 @@ echo '{"result":"success"}' > "$JSON_OUT"
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
 			AddRow([]byte(testScript)))
-	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
-		WithArgs(1).
-		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
-			AddRow([]byte(testScript)))
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
@@ -320,10 +307,6 @@ echo '{"result":"error"}' > "$JSON_OUT"
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, updatedAt))
-	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
-		WithArgs(1).
-		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
-			AddRow([]byte(testScript)))
 	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
