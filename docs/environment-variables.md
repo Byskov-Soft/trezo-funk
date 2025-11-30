@@ -46,6 +46,13 @@ This project uses environment variables for configuration, particularly for Post
   - Production: `https://your-frontend.com`
   - Multiple: `https://app.example.com,https://admin.example.com`
 
+### Function Execution Configuration
+
+- `GO_ENV` - Environment identifier automatically passed to all functions (default: development)
+  - Common values: `development`, `test`, `production`
+  - This variable is inherited by all functions when they execute
+  - Set in `.env` for local development, or via Docker Compose environment variables
+
 ## Usage
 
 The `.env` file is automatically loaded by applications that support environment variable loading. Make sure to:

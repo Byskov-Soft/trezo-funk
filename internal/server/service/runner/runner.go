@@ -4,13 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"time"
 
+	"trezo-funk/internal/binary"
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/utils"
 )
 
 const funkCacheDir = "/tmp/trezo-funk"
@@ -65,22 +69,49 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 		}
 	}
 
-	// Setup binary and JSON file paths
+	// Setup binary, input JSON, and output JSON file paths
 	updateTimeStr := strconv.FormatInt(metadata.UpdatedAt.Unix(), 10)
 	binaryPath := filepath.Join(funkCacheDir, fmt.Sprintf("%d-%s", metadata.ID, updateTimeStr))
 	jsonPath := filepath.Join(funkCacheDir, fmt.Sprintf("%d-%s.json", metadata.ID, updateTimeStr))
+	jsonOutPath := filepath.Join(funkCacheDir, fmt.Sprintf("%d-%s.out.json", metadata.ID, updateTimeStr))
+
+	// Resolve absolute paths to avoid any path resolution issues
+	binaryPath, err = filepath.Abs(binaryPath)
+	if err != nil {
+		return nil, &ExecutionError{
+			Type:    "FileSystem",
+			Message: "failed to resolve absolute path for binary",
+			Err:     err,
+		}
+	}
+	jsonPath, err = filepath.Abs(jsonPath)
+	if err != nil {
+		return nil, &ExecutionError{
+			Type:    "FileSystem",
+			Message: "failed to resolve absolute path for JSON file",
+			Err:     err,
+		}
+	}
+	jsonOutPath, err = filepath.Abs(jsonOutPath)
+	if err != nil {
+		return nil, &ExecutionError{
+			Type:    "FileSystem",
+			Message: "failed to resolve absolute path for output JSON file",
+			Err:     err,
+		}
+	}
 
 	// Ensure cache directory exists
 	if err := os.MkdirAll(funkCacheDir, 0755); err != nil {
 		return nil, &ExecutionError{
 			Type:    "FileSystem",
-			Message: "failed to create cache directory",
+			Message: fmt.Sprintf("failed to create cache directory: %s", funkCacheDir),
 			Err:     err,
 		}
 	}
 
-	// Handle binary caching
-	if err := fr.cacheBinary(ctx, metadata.ID, binaryPath); err != nil {
+	// Validate binary in memory during deployment (no filesystem writes)
+	if err := fr.validateBinaryInMemory(ctx, metadata.ID); err != nil {
 		return nil, err
 	}
 
@@ -112,8 +143,16 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 		}
 	}
 
+	// Log payload (truncated to 100 characters)
+	payloadStr := string(dataJSON)
+	payloadPreview := payloadStr
+	if len(payloadPreview) > 100 {
+		payloadPreview = payloadPreview[:100] + "..."
+	}
+	log.Printf("Executing function '%s' (ID: %d) with payload: %s", functionName, metadata.ID, payloadPreview)
+
 	// Execute function and validate output
-	output, err := fr.executeFunction(metadata.ID, binaryPath, jsonPath)
+	output, err := fr.executeFunction(metadata.ID, binaryPath, jsonPath, jsonOutPath, functionName)
 	if err != nil {
 		return nil, err
 	}
@@ -124,33 +163,40 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 	}, nil
 }
 
-// cacheBinary ensures the function binary is cached on the filesystem.
-func (fr *FunctionRunner) cacheBinary(ctx context.Context, functionID int, binaryPath string) error {
-	// Check if binary file exists, if not fetch from database
-	if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
-		binaryData, err := fr.db.GetFunctionBinary(ctx, functionID)
-		if err != nil {
-			return &ExecutionError{
-				Type:    "Database",
-				Message: "failed to retrieve function binary",
-				Err:     err,
-			}
-		}
-
-		// Write binary to filesystem
-		if err := os.WriteFile(binaryPath, binaryData, 0755); err != nil {
-			return &ExecutionError{
-				Type:    "FileSystem",
-				Message: "failed to write binary file",
-				Err:     err,
-			}
+// validateBinaryInMemory validates the binary data in memory during deployment.
+// This only performs checks that can be done without filesystem access.
+// The binary is NOT written to disk at this stage.
+func (fr *FunctionRunner) validateBinaryInMemory(ctx context.Context, functionID int) error {
+	// Fetch binary from database
+	binaryData, err := fr.db.GetFunctionBinary(ctx, functionID)
+	if err != nil {
+		return &ExecutionError{
+			Type:    "Database",
+			Message: "failed to retrieve function binary",
+			Err:     err,
 		}
 	}
+
+	// Validate binary data in memory (deployment-time checks only)
+	if len(binaryData) == 0 {
+		return &ExecutionError{
+			Type:    "Validation",
+			Message: "binary data from database is empty",
+		}
+	}
+
+	binary.ValidateBinaryInMemory(binaryData)
+	log.Printf("Binary validated in memory (size: %d bytes)", len(binaryData))
 	return nil
 }
 
-// executeFunction runs the binary and validates its output as JSON.
-func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath string) (string, error) {
+// executeFunction runs the binary and validates its output as JSON from the output file.
+func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath, jsonOutPath, functionName string) (string, error) {
+	// Ensure binary exists and is ready for execution
+	if err := fr.ensureBinaryReadyForExecution(functionID, binaryPath); err != nil {
+		return "", err
+	}
+
 	// Retrieve environment variables from database
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -164,29 +210,39 @@ func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath s
 		}
 	}
 
-	// Build environment variables slice for exec.Cmd
-	env := os.Environ() // Start with current environment
-	for key, value := range envVars {
-		env = append(env, fmt.Sprintf("%s=%s", key, value))
+	// Log environment variables
+	log.Printf("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envVars)
+
+	// Execute the binary (function writes output to JSON_OUT file)
+	if err := fr.runBinary(binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
+		return "", err
 	}
 
-	// Execute binary with environment variables set
-	cmd := exec.Command(binaryPath, jsonPath)
-	cmd.Env = env
-
-	// Capture STDOUT output from binary execution
-	output, err := cmd.CombinedOutput()
+	// Read output from the output file
+	outputData, err := os.ReadFile(jsonOutPath)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return "", &ExecutionError{
+				Type:    "Validation",
+				Message: fmt.Sprintf("function did not write output file (JSON_OUT=%s)", jsonOutPath),
+			}
+		}
 		return "", &ExecutionError{
-			Type:    "Execution",
-			Message: "function execution failed",
+			Type:    "FileSystem",
+			Message: "failed to read function output file",
 			Err:     err,
 		}
 	}
 
 	// Validate output as JSON
-	outputStr := string(output)
-	if !fr.isValidJSON(outputStr) {
+	outputStr := string(outputData)
+	if !utils.IsValidJSON(outputStr) {
+		// Write invalid output to stderr for inspection
+		if outputStr == "" {
+			log.Printf("Function '%s' (ID: %d) returned invalid JSON output: [EMPTY OUTPUT]", functionName, functionID)
+		} else {
+			log.Printf("Function '%s' (ID: %d) returned invalid JSON output (length: %d bytes):\n---BEGIN OUTPUT---\n%s\n---END OUTPUT---", functionName, functionID, len(outputStr), outputStr)
+		}
 		return "", &ExecutionError{
 			Type:    "Validation",
 			Message: "function output is not valid JSON",
@@ -196,10 +252,178 @@ func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath s
 	return outputStr, nil
 }
 
-// isValidJSON checks if a string is valid JSON.
-func (fr *FunctionRunner) isValidJSON(str string) bool {
-	var js json.RawMessage
-	return json.Unmarshal([]byte(str), &js) == nil
+// ensureBinaryReadyForExecution ensures the binary is ready for execution.
+// If the file doesn't exist, it fetches from DB, writes to disk, and performs
+// comprehensive filesystem checks (everything NOT checked in-memory during deployment).
+// If the file exists, it does nothing (let it fail if there's a problem).
+func (fr *FunctionRunner) ensureBinaryReadyForExecution(functionID int, binaryPath string) error {
+	// Check if file exists
+	if _, err := os.Stat(binaryPath); err == nil {
+		// File exists, do nothing - let it fail if there's a problem
+		return nil
+	}
+
+	// File doesn't exist - fetch from DB, write to disk, and do comprehensive filesystem checks
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	binaryData, err := fr.db.GetFunctionBinary(ctx, functionID)
+	if err != nil {
+		return &ExecutionError{
+			Type:    "Database",
+			Message: "failed to retrieve function binary",
+			Err:     err,
+		}
+	}
+
+	if len(binaryData) == 0 {
+		return &ExecutionError{
+			Type:    "Validation",
+			Message: "binary data from database is empty",
+		}
+	}
+
+	// Write binary to filesystem (cold start - may be slow)
+	if err := os.WriteFile(binaryPath, binaryData, 0755); err != nil {
+		return &ExecutionError{
+			Type:    "FileSystem",
+			Message: "failed to write binary file",
+			Err:     err,
+		}
+	}
+
+	// Perform comprehensive filesystem checks (architecture, dependencies, interpreter, etc.)
+	// These are checks that require the file to be on disk, not done during in-memory validation
+	checkResult, err := binary.CheckBinary(binaryPath)
+	if err != nil {
+		log.Printf("WARNING: Binary check failed: %v", err)
+	} else if checkResult != nil {
+		// Log all diagnostic information
+		for _, warning := range checkResult.Warnings {
+			log.Printf("Binary check warning: %s", warning)
+		}
+		for _, checkErr := range checkResult.Errors {
+			log.Printf("Binary check error: %s", checkErr)
+		}
+	}
+
+	// Ensure file is executable
+	if err := binary.EnsureExecutable(binaryPath); err != nil {
+		return &ExecutionError{
+			Type:    "FileSystem",
+			Message: err.Error(),
+			Err:     err,
+		}
+	}
+
+	log.Printf("Binary instantiated on filesystem: %s (size: %d bytes)", binaryPath, len(binaryData))
+	return nil
+}
+
+// runBinary executes the binary with the given arguments and environment variables.
+// The function must write its JSON output to the file specified in JSON_OUT environment variable.
+// stdout/stderr are captured separately for logging purposes.
+func (fr *FunctionRunner) runBinary(binaryPath, jsonPath, jsonOutPath string, envVars map[string]string) error {
+	// Build environment variables slice for exec.Cmd
+	env := os.Environ() // Start with current environment
+	for key, value := range envVars {
+		env = append(env, fmt.Sprintf("%s=%s", key, value))
+	}
+	// Add JSON_OUT environment variable
+	env = append(env, fmt.Sprintf("JSON_OUT=%s", jsonOutPath))
+
+	// Execute binary with environment variables set
+	cmd := exec.Command(binaryPath, jsonPath)
+	cmd.Env = env
+
+	// Log exact command for debugging
+	log.Printf("Executing command: %s %s", binaryPath, jsonPath)
+	log.Printf("Command path: %s", cmd.Path)
+	log.Printf("Command args: %v", cmd.Args)
+	log.Printf("JSON_OUT environment variable: %s", jsonOutPath)
+	log.Printf("Working directory: %s", cmd.Dir)
+	if cmd.Dir == "" {
+		if wd, err := os.Getwd(); err == nil {
+			log.Printf("Current working directory: %s", wd)
+		}
+	}
+
+	// Capture stdout and stderr separately for logging (function output goes to JSON_OUT file)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return &ExecutionError{
+			Type:    "Execution",
+			Message: "failed to create stdout pipe",
+			Err:     err,
+		}
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return &ExecutionError{
+			Type:    "Execution",
+			Message: "failed to create stderr pipe",
+			Err:     err,
+		}
+	}
+
+	// Start the command
+	if err := cmd.Start(); err != nil {
+		return &ExecutionError{
+			Type:    "Execution",
+			Message: "failed to start function execution",
+			Err:     err,
+		}
+	}
+
+	// Read stdout and stderr in parallel for logging
+	var stdoutData, stderrData []byte
+	var stdoutErr, stderrErr error
+	done := make(chan bool, 2)
+
+	go func() {
+		stdoutData, stdoutErr = io.ReadAll(stdout)
+		done <- true
+	}()
+
+	go func() {
+		stderrData, stderrErr = io.ReadAll(stderr)
+		done <- true
+	}()
+
+	// Wait for command to complete
+	waitErr := cmd.Wait()
+
+	// Wait for stdout/stderr reading to complete
+	<-done
+	<-done
+
+	// Check for read errors
+	if stdoutErr != nil {
+		log.Printf("Failed to read stdout: %v", stdoutErr)
+	}
+	if stderrErr != nil {
+		log.Printf("Failed to read stderr: %v", stderrErr)
+	}
+
+	// Log any stdout/stderr output for debugging
+	if len(stdoutData) > 0 {
+		log.Printf("Function stdout: %s", string(stdoutData))
+	}
+	if len(stderrData) > 0 {
+		log.Printf("Function stderr: %s", string(stderrData))
+	}
+
+	// Check if command failed
+	if waitErr != nil {
+		log.Printf("Function execution failed: %v", waitErr)
+		return &ExecutionError{
+			Type:    "Execution",
+			Message: "function execution failed",
+			Err:     waitErr,
+		}
+	}
+
+	return nil
 }
 
 // CleanupOldBinaries removes old binary files for a function, keeping only the latest version.

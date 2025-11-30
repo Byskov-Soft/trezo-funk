@@ -321,7 +321,8 @@ go build -o bin/hello-world ./functions/hello-world
 go build -tags advanced -o bin/hello-world ./functions/hello-world
 
 # Cross-compile for Linux (if deploying to Linux server)
-GOOS=linux GOARCH=amd64 go build -o bin/hello-world ./functions/hello-world
+# Use CGO_ENABLED=0 to create statically linked binaries that work in Alpine containers
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/hello-world ./functions/hello-world
 ```
 
 ### Build All Functions
@@ -381,11 +382,11 @@ bin/%: functions/%/*.go
 clean:
 	rm -rf bin/
 
-# Build for Linux
+# Build for Linux (statically linked for Alpine compatibility)
 build-linux:
 	@mkdir -p bin
-	GOOS=linux GOARCH=amd64 go build -o bin/hello-world ./functions/hello-world
-	GOOS=linux GOARCH=amd64 go build -o bin/data-processor ./functions/data-processor
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/hello-world ./functions/hello-world
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/data-processor ./functions/data-processor
 ```
 
 ## Deployment Workflow
@@ -394,7 +395,8 @@ build-linux:
 
 ```bash
 # Build for Linux (typical for server deployment)
-GOOS=linux GOARCH=amd64 go build -o bin/hello-world ./functions/hello-world
+# Use CGO_ENABLED=0 to create statically linked binaries that work in Alpine containers
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/hello-world ./functions/hello-world
 ```
 
 ### 2. Deploy to trezo-funk

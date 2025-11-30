@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"trezo-funk/internal/binary"
 	"trezo-funk/internal/database"
 
 	"github.com/go-playground/validator/v10"
@@ -148,6 +149,9 @@ func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, e
 	if len(binaryData) == 0 {
 		return nil, errors.New("file cannot be empty")
 	}
+
+	// Validate binary format using binary library
+	binary.ValidateBinaryInMemory(binaryData)
 
 	// Extract and parse environment variables
 	envVarsJSON := r.FormValue("env")

@@ -45,9 +45,9 @@ func (m *mockFunctionRepository) GetFunctionEnvVars(ctx context.Context, id int)
 }
 
 func TestRun_Success(t *testing.T) {
-	// Create a simple test binary that outputs JSON
+	// Create a simple test binary that writes JSON to JSON_OUT file
 	testBinary := createTestBinary(t, `#!/bin/sh
-echo '{"result":"success","input":"$1"}'
+echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
 `)
 	defer os.Remove(testBinary)
 

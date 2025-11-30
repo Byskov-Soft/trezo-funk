@@ -3,6 +3,7 @@ package middleware
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 	"trezo-funk/internal/config"
@@ -14,6 +15,7 @@ func RequireAPIKey(cfg *config.Config) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Skip authentication if disabled
 			if cfg.Auth.DisableAuth {
+				log.Printf("[AUTH] Authentication skipped (DISABLE_AUTH=true) for %s %s", r.Method, r.URL.Path)
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -21,12 +23,14 @@ func RequireAPIKey(cfg *config.Config) func(http.Handler) http.Handler {
 			// Get Authorization header
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
+				log.Printf("[AUTH] Authentication failed: missing Authorization header for %s %s", r.Method, r.URL.Path)
 				unauthorized(w)
 				return
 			}
 
 			// Check Bearer prefix (case-sensitive)
 			if !strings.HasPrefix(authHeader, "Bearer ") {
+				log.Printf("[AUTH] Authentication failed: invalid Authorization header format for %s %s", r.Method, r.URL.Path)
 				unauthorized(w)
 				return
 			}
@@ -36,11 +40,13 @@ func RequireAPIKey(cfg *config.Config) func(http.Handler) http.Handler {
 
 			// Constant-time comparison to prevent timing attacks
 			if !secureCompare(token, cfg.Auth.APIKey) {
+				log.Printf("[AUTH] Authentication failed: invalid API key for %s %s", r.Method, r.URL.Path)
 				unauthorized(w)
 				return
 			}
 
 			// Authentication successful
+			log.Printf("[AUTH] Authentication successful for %s %s", r.Method, r.URL.Path)
 			next.ServeHTTP(w, r)
 		})
 	}

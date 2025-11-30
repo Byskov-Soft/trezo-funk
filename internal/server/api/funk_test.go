@@ -42,7 +42,7 @@ func TestFunk_Returns200OKWithJSONOutput(t *testing.T) {
 	tmpDir := t.TempDir()
 	testBinary := filepath.Join(tmpDir, "test-binary")
 	testScript := `#!/bin/sh
-echo '{"result":"success","input":"$1"}'
+echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
 `
 	if err := os.WriteFile(testBinary, []byte(testScript), 0755); err != nil {
 		t.Fatalf("Failed to create test binary: %v", err)
@@ -52,12 +52,17 @@ echo '{"result":"success","input":"$1"}'
 
 	// Set up mock expectations in the order they are called:
 	// 1. GetFunctionMetadata
-	// 2. GetFunctionBinary (called in cacheBinary)
-	// 3. GetFunctionEnvVars (called in executeFunction)
+	// 2. GetFunctionBinary (called in validateBinaryInMemory)
+	// 3. GetFunctionBinary (called in ensureBinaryReadyForExecution)
+	// 4. GetFunctionEnvVars (called in executeFunction)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, updatedAt))
+	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
+		WithArgs(1).
+		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
+			AddRow([]byte(testScript)))
 	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
@@ -99,7 +104,7 @@ func TestFunk_SetsContentTypeHeader(t *testing.T) {
 	tmpDir := t.TempDir()
 	testBinary := filepath.Join(tmpDir, "test-binary")
 	testScript := `#!/bin/sh
-echo '{"result":"success"}'
+echo '{"result":"success"}' > "$JSON_OUT"
 `
 	if err := os.WriteFile(testBinary, []byte(testScript), 0755); err != nil {
 		t.Fatalf("Failed to create test binary: %v", err)
@@ -111,6 +116,10 @@ echo '{"result":"success"}'
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, updatedAt))
+	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
+		WithArgs(1).
+		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
+			AddRow([]byte(testScript)))
 	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
@@ -209,7 +218,7 @@ func TestFunk_Returns400BadRequestWhenDataFieldMissing(t *testing.T) {
 	tmpDir := t.TempDir()
 	testBinary := filepath.Join(tmpDir, "test-binary")
 	testScript := `#!/bin/sh
-echo '{"result":"success"}'
+echo '{"result":"success"}' > "$JSON_OUT"
 `
 	if err := os.WriteFile(testBinary, []byte(testScript), 0755); err != nil {
 		t.Fatalf("Failed to create test binary: %v", err)
@@ -221,6 +230,10 @@ echo '{"result":"success"}'
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, updatedAt))
+	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
+		WithArgs(1).
+		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
+			AddRow([]byte(testScript)))
 	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
@@ -295,6 +308,7 @@ func TestFunk_Returns500InternalServerErrorForExecutionErrors(t *testing.T) {
 	// Create a binary that will fail (invalid script)
 	testScript := `#!/bin/sh
 invalid-command-that-does-not-exist-12345
+echo '{"result":"error"}' > "$JSON_OUT"
 `
 	if err := os.WriteFile(testBinary, []byte(testScript), 0755); err != nil {
 		t.Fatalf("Failed to create test binary: %v", err)
@@ -306,6 +320,10 @@ invalid-command-that-does-not-exist-12345
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, updatedAt))
+	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
+		WithArgs(1).
+		WillReturnRows(pgxmock.NewRows([]string{"binary"}).
+			AddRow([]byte(testScript)))
 	mock.ExpectQuery(`SELECT "binary" FROM function WHERE id = \$1`).
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"binary"}).

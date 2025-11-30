@@ -4,11 +4,11 @@ services:
     container_name: trezo-funk-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: trezo_funk
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "5444:5432"
+      - "${DB_PORT}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
@@ -16,6 +16,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - trezo-dev-network
 
   trezo-funk-app:
     build:
@@ -28,14 +30,23 @@ services:
         condition: service_healthy
     environment:
       DB_HOST: trezo-funk-postgres
-      DB_PORT: 5444
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      DB_NAME: trezo_funk
+      DB_PORT: 5432
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      DB_MAX_CONNS: ${DB_MAX_CONNS}
+      DB_MIN_CONNS: ${DB_MIN_CONNS}
+      DB_MAX_IDLE_TIME: ${DB_MAX_IDLE_TIME}
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 8080
+      SERVER_READ_TIMEOUT: ${SERVER_READ_TIMEOUT}
+      SERVER_WRITE_TIMEOUT: ${SERVER_WRITE_TIMEOUT}
+      SERVER_IDLE_TIMEOUT: ${SERVER_IDLE_TIMEOUT}
+      API_KEY: ${API_KEY}
+      DISABLE_AUTH: ${DISABLE_AUTH}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
     ports:
-      - "8080:8080"
+      - "${SERVER_PORT}:8080"
       - "2345:2345" # Delve debugger port
     volumes:
       - .:/app
@@ -54,7 +65,14 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    networks:
+      - trezo-dev-network
 
 volumes:
   postgres_data:
   go_modules:
+
+networks:
+  trezo-dev-network:
+    external: true
+    name: trezo-dev-network

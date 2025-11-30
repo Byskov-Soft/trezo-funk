@@ -79,32 +79,45 @@ The application SHALL return consistent JSON responses.
 - **AND** response body contains error message in JSON format
 
 ### Requirement: Test Endpoint
+
 The application SHALL provide a test endpoint for validating process execution and output capture.
 
+#### Scenario: Authentication required
+
+- **WHEN** GET request is made to `/api/test`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
 #### Scenario: Test endpoint request
+
 - **WHEN** GET request is made to /api/test
 - **THEN** response status is 200 OK
 - **AND** response body contains the output from executing the test script
 
 #### Scenario: Test script file creation
+
 - **WHEN** GET request is made to /api/test
 - **AND** /tmp/trezo-funk-test.sh does not exist
 - **THEN** file /tmp/trezo-funk-test.sh is created
 - **AND** file contains the content: `echo "Hello trezo-funk-test"`
 
 #### Scenario: Test script execution
+
 - **WHEN** GET request is made to /api/test
 - **THEN** /tmp/trezo-funk-test.sh is executed using Go's process execution mechanism
 - **AND** STDOUT output from the script is captured
 - **AND** captured output is returned in the response body
 
 #### Scenario: Existing script file
+
 - **WHEN** GET request is made to /api/test
 - **AND** /tmp/trezo-funk-test.sh already exists
 - **THEN** existing file is used (not overwritten)
 - **AND** script is executed and output is returned
 
 #### Scenario: Execution error handling
+
 - **WHEN** script execution fails
 - **THEN** response status is 500 Internal Server Error
 - **AND** response contains error information
@@ -112,6 +125,13 @@ The application SHALL provide a test endpoint for validating process execution a
 ### Requirement: Deploy Endpoint
 
 The application SHALL provide a POST endpoint at `/api/deploy` for uploading function binaries and environment variables to the database.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/deploy`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
 
 #### Scenario: Handler-Service Separation
 
@@ -152,11 +172,18 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 - **THEN** all request formats continue to work identically
 - **AND** all response formats remain unchanged
 - **AND** all validation rules and error messages are preserved
-- **AND** no breaking changes to external API contract
+- **AND** no breaking changes to external API contract (except authentication requirement)
 
 ### Requirement: Funk Execution Endpoint
 
 The application SHALL provide a POST endpoint at `/api/funk/<function-name>` for executing deployed functions by name.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
 
 #### Scenario: Successful function execution
 
@@ -286,6 +313,13 @@ The application SHALL provide a POST endpoint at `/api/funk/<function-name>` for
 
 The application SHALL provide a DELETE endpoint at `/api/funk/<function-name>` for removing deployed functions and their associated data.
 
+#### Scenario: Authentication required
+
+- **WHEN** DELETE request is made to `/api/funk/<function-name>`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
 #### Scenario: Successful function deletion
 
 - **WHEN** DELETE request is made to `/api/funk/<function-name>` with a valid function name that exists in the database
@@ -344,4 +378,122 @@ The application SHALL provide a DELETE endpoint at `/api/funk/<function-name>` f
 - **THEN** only the function named `test-funk` is deleted
 - **AND** functions with similar names like `test-funk-two` are not affected
 - **AND** filesystem cleanup uses function ID to ensure only files for the deleted function are removed
+
+### Requirement: API Key Authentication Middleware
+
+The application SHALL provide authentication middleware to protect API endpoints with API key validation.
+
+#### Scenario: Successful authentication
+
+- **WHEN** request includes `Authorization: Bearer <valid-key>` header
+- **AND** provided key matches configured `API_KEY`
+- **AND** authentication is enabled (`DISABLE_AUTH` is not `"true"`)
+- **THEN** request is allowed to proceed to handler
+- **AND** response is generated normally
+
+#### Scenario: Missing authorization header
+
+- **WHEN** request to protected endpoint does not include `Authorization` header
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+- **AND** handler is not invoked
+
+#### Scenario: Invalid authorization format
+
+- **WHEN** request includes `Authorization` header without `Bearer ` prefix
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+- **AND** handler is not invoked
+
+#### Scenario: Incorrect API key
+
+- **WHEN** request includes `Authorization: Bearer <invalid-key>` header
+- **AND** provided key does not match configured `API_KEY`
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+- **AND** handler is not invoked
+
+#### Scenario: Authentication disabled
+
+- **WHEN** request to protected endpoint is made
+- **AND** `DISABLE_AUTH` is set to `"true"`
+- **THEN** request is allowed to proceed without `Authorization` header
+- **AND** API key validation is skipped
+- **AND** handler is invoked normally
+
+#### Scenario: Case-sensitive Bearer prefix
+
+- **WHEN** request includes `Authorization` header with incorrect case (e.g., `bearer`, `BEARER`)
+- **AND** authentication is enabled
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON: `{"error": "unauthorized"}`
+
+#### Scenario: Timing-safe comparison
+
+- **WHEN** API key is validated
+- **THEN** comparison uses constant-time algorithm to prevent timing attacks
+- **AND** validation time is independent of where keys differ
+
+### Requirement: Protected Endpoints
+
+The application SHALL protect all API endpoints (except health check) with authentication middleware.
+
+#### Scenario: Protected endpoints list
+
+- **WHEN** application routes are configured
+- **THEN** following endpoints require authentication:
+  - `GET /api/test`
+  - `POST /api/deploy`
+  - `POST /api/funk/{function-name}`
+  - `DELETE /api/funk/{function-name}`
+- **AND** authentication middleware is applied to all `/api/*` routes
+
+#### Scenario: Public health endpoint
+
+- **WHEN** request is made to `GET /health`
+- **THEN** no authentication is required
+- **AND** request succeeds without `Authorization` header
+- **AND** health check response is returned normally
+
+#### Scenario: Authentication failure does not expose endpoint details
+
+- **WHEN** request to protected endpoint fails authentication
+- **THEN** response does not indicate whether endpoint exists
+- **AND** response does not indicate reason for failure (missing vs invalid key)
+- **AND** generic `{"error": "unauthorized"}` message is returned
+
+### Requirement: CORS Middleware
+
+The application SHALL provide CORS middleware to enable cross-origin requests from frontend applications.
+
+#### Scenario: CORS headers on successful request
+
+- **WHEN** request includes `Origin` header
+- **AND** origin is allowed by CORS configuration
+- **THEN** response includes `Access-Control-Allow-Origin` header
+- **AND** response includes `Access-Control-Allow-Methods` header
+- **AND** response includes `Access-Control-Allow-Headers` header
+
+#### Scenario: CORS preflight request
+
+- **WHEN** OPTIONS request is made to protected endpoint
+- **AND** request includes `Origin` and `Access-Control-Request-Method` headers
+- **THEN** response status is 200 OK
+- **AND** response includes CORS headers
+- **AND** authentication is not required for OPTIONS requests
+
+#### Scenario: CORS applied before authentication
+
+- **WHEN** request fails authentication
+- **THEN** response still includes CORS headers
+- **AND** frontend can read the error response
+
+#### Scenario: CORS middleware ordering
+
+- **WHEN** middleware stack is configured
+- **THEN** CORS middleware is applied before authentication middleware
+- **AND** all responses include appropriate CORS headers
 

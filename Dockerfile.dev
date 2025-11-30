@@ -1,8 +1,9 @@
 # Development Dockerfile with hot reload using air
 FROM golang:1.25-alpine
 
-# Install air for hot reload and delve for debugging
-RUN go install github.com/air-verse/air@latest && \
+# Install system tools and development dependencies
+RUN apk add --no-cache binutils && \
+    go install github.com/air-verse/air@latest && \
     go install github.com/go-delve/delve/cmd/dlv@latest
 
 # Set working directory

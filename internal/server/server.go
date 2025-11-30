@@ -32,7 +32,16 @@ func New(cfg *config.Config, db *database.DB) *Server {
 	// Configure middleware
 	s.router.Use(middleware.RequestID)
 	s.router.Use(middleware.RealIP)
-	s.router.Use(middleware.Logger)
+	// Logger middleware that skips /health requests
+	s.router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/health" {
+				middleware.Logger(next).ServeHTTP(w, r)
+			} else {
+				next.ServeHTTP(w, r)
+			}
+		})
+	})
 	s.router.Use(middleware.Recoverer)
 
 	// Register routes
