@@ -37,8 +37,14 @@ type ErrorResponse struct {
 // The endpoint supports upsert behavior: if a function with the same name exists,
 // it will be replaced with the new binary and environment variables.
 // Request body size is limited to 100 MB.
-func Deploy(db *database.DB) http.HandlerFunc {
+func Deploy(db *database.DB, processManager deployer.ProcessManager, processRunner deployer.ProcessRunner) http.HandlerFunc {
 	service := deployer.New(db)
+	if processManager != nil && processRunner != nil {
+		service.SetProcessRunner(processManager, processRunner)
+		log.Printf("Deploy handler created with process services: processManager=%v, processRunner=%v", true, true)
+	} else {
+		log.Printf("Deploy handler created WITHOUT process services: processManager=%v, processRunner=%v", processManager != nil, processRunner != nil)
+	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Create context with timeout
@@ -82,6 +88,9 @@ func handleDeploymentError(w http.ResponseWriter, err *deployer.DeploymentError)
 	case deployer.ErrorTypeDatabase:
 		statusCode = http.StatusInternalServerError
 		log.Printf("Deployment database error: %v", err)
+	case deployer.ErrorTypeProcess:
+		statusCode = http.StatusInternalServerError
+		log.Printf("Deployment process error: %v", err)
 	default:
 		statusCode = http.StatusInternalServerError
 		log.Printf("Unknown deployment error: %v", err)

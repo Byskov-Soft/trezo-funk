@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 
+	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/runner"
 
@@ -17,8 +18,8 @@ const maxRequestSize = 100 * 1024 * 1024 // 100 MB
 // Funk executes a deployed function by name.
 // It handles HTTP request/response concerns and delegates execution to the runner.
 // POST /api/funk/{function-name}
-func Funk(db *database.DB) http.HandlerFunc {
-	functionRunner := runner.NewFunctionRunner(db)
+func Funk(db *database.DB, cfg *config.Config) http.HandlerFunc {
+	functionRunner := runner.NewFunctionRunner(db, cfg)
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Limit request size
@@ -57,6 +58,9 @@ func Funk(db *database.DB) http.HandlerFunc {
 					respondError(w, http.StatusNotFound, execErr.Message)
 				case "Validation":
 					respondError(w, http.StatusBadRequest, execErr.Message)
+				case "Timeout":
+					log.Printf("Function execution timeout: %v", execErr)
+					respondError(w, http.StatusRequestTimeout, execErr.Message)
 				default:
 					log.Printf("Function execution error: %v", execErr)
 					respondError(w, http.StatusInternalServerError, execErr.Message)

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"trezo-funk/internal/binary"
+	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/utils"
 )
@@ -22,12 +23,20 @@ const funkCacheDir = "/tmp/trezo-funk"
 // FunctionRunner handles function execution logic including binary caching,
 // environment setup, process execution, and output validation.
 type FunctionRunner struct {
-	db database.FunctionRepository
+	db      database.FunctionRepository
+	timeout time.Duration
 }
 
 // NewFunctionRunner creates a new FunctionRunner instance.
-func NewFunctionRunner(db database.FunctionRepository) *FunctionRunner {
-	return &FunctionRunner{db: db}
+func NewFunctionRunner(db database.FunctionRepository, cfg *config.Config) *FunctionRunner {
+	timeout := cfg.Server.FunctionExecutionTimeout
+	if timeout == 0 {
+		timeout = 30 * time.Second // Default fallback
+	}
+	return &FunctionRunner{
+		db:      db,
+		timeout: timeout,
+	}
 }
 
 // ExecutionResult contains the result of function execution.
@@ -146,8 +155,8 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 	}
 	log.Printf("Executing function '%s' (ID: %d) with payload: %s", functionName, metadata.ID, payloadPreview)
 
-	// Execute function and validate output
-	output, err := fr.executeFunction(metadata.ID, binaryPath, jsonPath, jsonOutPath, functionName)
+	// Execute function and validate output with timeout
+	output, err := fr.executeFunction(ctx, metadata.ID, binaryPath, jsonPath, jsonOutPath, functionName)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +168,7 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 }
 
 // executeFunction runs the binary and validates its output as JSON from the output file.
-func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath, jsonOutPath, functionName string) (string, error) {
+func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, binaryPath, jsonPath, jsonOutPath, functionName string) (string, error) {
 	// Ensure binary exists and is ready for execution
 	if err := fr.ensureBinaryReadyForExecution(functionID, binaryPath); err != nil {
 		return "", err
@@ -185,8 +194,8 @@ func (fr *FunctionRunner) executeFunction(functionID int, binaryPath, jsonPath, 
 	}
 	log.Printf("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
 
-	// Execute the binary (function writes output to JSON_OUT file)
-	if err := fr.runBinary(binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
+	// Execute the binary (function writes output to JSON_OUT file) with timeout
+	if err := fr.runBinary(ctx, binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
 		return "", err
 	}
 
@@ -295,7 +304,12 @@ func (fr *FunctionRunner) ensureBinaryReadyForExecution(functionID int, binaryPa
 // runBinary executes the binary with the given arguments and environment variables.
 // The function must write its JSON output to the file specified in JSON_OUT environment variable.
 // stdout/stderr are captured separately for logging purposes.
-func (fr *FunctionRunner) runBinary(binaryPath, jsonPath, jsonOutPath string, envVars map[string]string) error {
+// The execution is subject to a timeout configured in FunctionRunner.
+func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, jsonOutPath string, envVars map[string]string) error {
+	// Create a context with timeout for function execution
+	execCtx, cancel := context.WithTimeout(ctx, fr.timeout)
+	defer cancel()
+
 	// Build environment variables slice for exec.Cmd
 	env := os.Environ() // Start with current environment
 	for key, value := range envVars {
@@ -304,8 +318,8 @@ func (fr *FunctionRunner) runBinary(binaryPath, jsonPath, jsonOutPath string, en
 	// Add JSON_OUT environment variable
 	env = append(env, fmt.Sprintf("JSON_OUT=%s", jsonOutPath))
 
-	// Execute binary with environment variables set
-	cmd := exec.Command(binaryPath, jsonPath)
+	// Execute binary with environment variables set and timeout context
+	cmd := exec.CommandContext(execCtx, binaryPath, jsonPath)
 	cmd.Env = env
 
 	// Log exact command for debugging
@@ -362,7 +376,9 @@ func (fr *FunctionRunner) runBinary(binaryPath, jsonPath, jsonOutPath string, en
 		done <- true
 	}()
 
-	// Wait for command to complete
+	// Wait for command to complete or timeout
+	// Note: exec.CommandContext automatically sends SIGKILL to the process
+	// when the context times out, so we don't need to explicitly kill it
 	waitErr := cmd.Wait()
 
 	// Wait for stdout/stderr reading to complete
@@ -383,6 +399,17 @@ func (fr *FunctionRunner) runBinary(binaryPath, jsonPath, jsonOutPath string, en
 	}
 	if len(stderrData) > 0 {
 		log.Printf("Function stderr: %s", string(stderrData))
+	}
+
+	// Check if execution timed out
+	// exec.CommandContext automatically kills the process (SIGKILL) when context times out
+	if execCtx.Err() == context.DeadlineExceeded {
+		log.Printf("Function execution exceeded timeout of %v, process was automatically terminated", fr.timeout)
+		return &ExecutionError{
+			Type:    "Timeout",
+			Message: fmt.Sprintf("function execution exceeded maximum allowed time of %v", fr.timeout),
+			Err:     execCtx.Err(),
+		}
 	}
 
 	// Check if command failed

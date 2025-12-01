@@ -67,6 +67,15 @@ This project uses environment variables for configuration. Most settings have se
 
 ### Function Execution Configuration
 
+- `FUNCTION_EXECUTION_TIMEOUT` - Maximum execution time for regular function executions (default: `30s`)
+
+  - Functions that exceed this timeout are automatically terminated (SIGKILL)
+  - Only applies to regular function executions via `/api/funk/{function-name}`
+  - **Does NOT apply** to long-running processes (those with `PROCESS=true`)
+  - Examples: `30s`, `1m`, `5m`, `10m`
+  - **Important**: Configure your HTTP client timeout to match or slightly exceed this value
+    - If server timeout is `5m`, client should use `5m` or `6m` to avoid premature client-side timeouts
+
 - `GO_ENV` - Environment identifier automatically passed to all functions (default: `development`)
   - Common values: `development`, `test`, `production`
   - This variable is inherited by all functions when they execute
@@ -76,6 +85,7 @@ This project uses environment variables for configuration. Most settings have se
 ### Development
 
 For local development, you typically only need to set:
+
 - `DB_USER`, `DB_PASSWORD`, `DB_NAME` (required)
 - `API_KEY` (required unless `DISABLE_AUTH=true`)
 - `DATA_DB_*` variables if using the data database
@@ -85,6 +95,7 @@ All other variables have sensible defaults that work well for development.
 ### Production
 
 For production deployments, see [Production Configuration Recommendations](./production-configuration.md) for:
+
 - Connection pool sizing based on traffic
 - Security best practices
 - Monitoring recommendations

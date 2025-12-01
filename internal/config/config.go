@@ -25,11 +25,13 @@ type AuthConfig struct {
 
 // ServerConfig holds HTTP server configuration
 type ServerConfig struct {
-	Host         string
-	Port         int
-	ReadTimeout  time.Duration
-	WriteTimeout time.Duration
-	IdleTimeout  time.Duration
+	Host                    string
+	Port                    int
+	ReadTimeout             time.Duration
+	WriteTimeout            time.Duration
+	IdleTimeout             time.Duration
+	MaxProcessTry           int
+	FunctionExecutionTimeout time.Duration
 }
 
 // DatabaseConfig holds PostgreSQL connection configuration
@@ -52,11 +54,13 @@ func Load() (*Config, error) {
 
 	cfg := &Config{
 		Server: ServerConfig{
-			Host:         getEnvOrDefault("SERVER_HOST", "0.0.0.0"),
-			Port:         getEnvAsIntOrDefault("SERVER_PORT", 8080),
-			ReadTimeout:  getEnvAsDurationOrDefault("SERVER_READ_TIMEOUT", 15*time.Second),
-			WriteTimeout: getEnvAsDurationOrDefault("SERVER_WRITE_TIMEOUT", 15*time.Second),
-			IdleTimeout:  getEnvAsDurationOrDefault("SERVER_IDLE_TIMEOUT", 60*time.Second),
+			Host:                    getEnvOrDefault("SERVER_HOST", "0.0.0.0"),
+			Port:                    getEnvAsIntOrDefault("SERVER_PORT", 8080),
+			ReadTimeout:             getEnvAsDurationOrDefault("SERVER_READ_TIMEOUT", 15*time.Second),
+			WriteTimeout:            getEnvAsDurationOrDefault("SERVER_WRITE_TIMEOUT", 15*time.Second),
+			IdleTimeout:             getEnvAsDurationOrDefault("SERVER_IDLE_TIMEOUT", 60*time.Second),
+			MaxProcessTry:           getEnvAsIntOrDefault("MAX_PROCESS_TRY", 10),
+			FunctionExecutionTimeout: getEnvAsDurationOrDefault("FUNCTION_EXECUTION_TIMEOUT", 30*time.Second),
 		},
 		Database: DatabaseConfig{
 			Host:        getEnvOrDefault("DB_HOST", "localhost"),

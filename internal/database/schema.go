@@ -17,7 +17,9 @@ func InitializeSchema(ctx context.Context, db *DB) error {
 		updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
 		name TEXT NOT NULL,
 		description TEXT,
-		"binary" BYTEA
+		"binary" BYTEA,
+		pid INTEGER,
+		restart_count INTEGER DEFAULT 0
 	);`
 
 	// Create environment table
@@ -35,6 +37,7 @@ func InitializeSchema(ctx context.Context, db *DB) error {
 		"CREATE INDEX IF NOT EXISTS idx_environment_key ON environment(key);",
 		"CREATE UNIQUE INDEX IF NOT EXISTS idx_environment_function_key ON environment(function_id, key);",
 		"CREATE INDEX IF NOT EXISTS idx_function_name ON function(name);",
+		"CREATE INDEX IF NOT EXISTS idx_function_pid ON function(pid) WHERE pid IS NOT NULL;",
 	}
 
 	// Execute function table creation

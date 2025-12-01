@@ -1,0 +1,188 @@
+package processrunner
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"syscall"
+	"time"
+
+	"trezo-funk/internal/binary"
+	"trezo-funk/internal/database"
+)
+
+const processCacheDir = "/tmp/trezo-funk-processes"
+
+// ProcessRunner handles spawning and managing long-running processes.
+type ProcessRunner struct {
+	db database.ProcessManager
+}
+
+// New creates a new ProcessRunner instance.
+func New(db database.ProcessManager) *ProcessRunner {
+	return &ProcessRunner{db: db}
+}
+
+// StartProcess starts a long-running process for a function.
+// It performs full binary validation, writes the binary to disk, spawns the process,
+// and stores the PID in the database.
+func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, functionName string, binaryData []byte, envVars map[string]string) error {
+	log.Printf("StartProcess called for function '%s' (ID: %d), binary size: %d bytes, env vars: %v", functionName, functionID, len(binaryData), envVars)
+	
+	// Ensure cache directory exists
+	if err := os.MkdirAll(processCacheDir, 0755); err != nil {
+		return fmt.Errorf("failed to create process cache directory: %w", err)
+	}
+	log.Printf("Process cache directory ready: %s", processCacheDir)
+
+	// Create a temporary file for the binary
+	// Use function ID and timestamp for uniqueness
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	binaryPath := filepath.Join(processCacheDir, fmt.Sprintf("%d-%s", functionID, timestamp))
+
+	// Resolve absolute path
+	absPath, err := filepath.Abs(binaryPath)
+	if err != nil {
+		return fmt.Errorf("failed to resolve absolute path: %w", err)
+	}
+	binaryPath = absPath
+	log.Printf("Writing binary to: %s", binaryPath)
+
+	// Write binary to filesystem
+	if err := os.WriteFile(binaryPath, binaryData, 0755); err != nil {
+		return fmt.Errorf("failed to write binary file: %w", err)
+	}
+	log.Printf("Binary written successfully to %s", binaryPath)
+
+	// Perform full binary validation using CheckBinary
+	checkResult, err := binary.CheckBinary(binaryPath)
+	if err != nil {
+		log.Printf("WARNING: Binary check failed: %v", err)
+	} else if checkResult != nil {
+		// Check for errors that would prevent execution
+		if len(checkResult.Errors) > 0 {
+			// Remove the binary file we just created
+			os.Remove(binaryPath)
+			return fmt.Errorf("binary validation failed: %v", checkResult.Errors)
+		}
+		// Log warnings but continue
+		for _, warning := range checkResult.Warnings {
+			log.Printf("Binary check warning for function %s: %s", functionName, warning)
+		}
+	}
+
+	// Ensure file is executable
+	if err := binary.EnsureExecutable(binaryPath); err != nil {
+		os.Remove(binaryPath)
+		return fmt.Errorf("failed to make binary executable: %w", err)
+	}
+
+	// Build environment variables slice for exec.Cmd
+	env := os.Environ() // Start with current environment
+	envVarCount := 0
+	for key, value := range envVars {
+		// Pass PROCESS=true to the process so it knows it's running under trezo-funk management
+		// (Note: PROCESS is still filtered out when storing in database - that's handled in deployer)
+		env = append(env, fmt.Sprintf("%s=%s", key, value))
+		envVarCount++
+	}
+	log.Printf("Prepared %d environment variables for process (plus system env vars)", envVarCount)
+
+	// Spawn process detached (don't wait for it)
+	cmd := exec.Command(binaryPath)
+	cmd.Env = env
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	log.Printf("Starting process: %s", binaryPath)
+	// Start the process
+	if err := cmd.Start(); err != nil {
+		os.Remove(binaryPath)
+		log.Printf("Failed to start process: %v", err)
+		return fmt.Errorf("failed to start process: %w", err)
+	}
+
+	pid := cmd.Process.Pid
+	log.Printf("Started long-running process for function '%s' (ID: %d) with PID: %d", functionName, functionID, pid)
+
+	// Store PID in database
+	log.Printf("Storing PID %d in database for function ID %d", pid, functionID)
+	if err := pr.db.UpdateProcessPID(ctx, functionID, &pid); err != nil {
+		log.Printf("Failed to store PID in database: %v, killing process", err)
+		// Try to kill the process we just started
+		cmd.Process.Kill()
+		os.Remove(binaryPath)
+		return fmt.Errorf("failed to store process PID: %w", err)
+	}
+	log.Printf("Successfully stored PID %d in database for function '%s' (ID: %d)", pid, functionName, functionID)
+
+	return nil
+}
+
+// StopProcess stops a running process by sending SIGTERM, then SIGKILL if needed.
+// It also clears the PID from the database.
+func (pr *ProcessRunner) StopProcess(ctx context.Context, functionID int, pid int) error {
+	// Find the process
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		// Process not found, clear PID from database
+		log.Printf("Process with PID %d not found, clearing from database", pid)
+		if err := pr.db.ClearProcessPID(ctx, functionID); err != nil {
+			return fmt.Errorf("failed to clear process PID: %w", err)
+		}
+		return nil
+	}
+
+	// Send SIGTERM for graceful shutdown
+	log.Printf("Sending SIGTERM to process %d (function ID: %d)", pid, functionID)
+	if err := process.Signal(syscall.SIGTERM); err != nil {
+		// Process might already be dead
+		log.Printf("Failed to send SIGTERM to process %d: %v", pid, err)
+		// Clear PID from database
+		if err := pr.db.ClearProcessPID(ctx, functionID); err != nil {
+			return fmt.Errorf("failed to clear process PID: %w", err)
+		}
+		return nil
+	}
+
+	// Wait for graceful shutdown (5 second timeout)
+	done := make(chan error, 1)
+	go func() {
+		_, err := process.Wait()
+		done <- err
+	}()
+
+	select {
+	case <-time.After(5 * time.Second):
+		// Timeout - force kill with SIGKILL
+		log.Printf("Process %d did not terminate within 5 seconds, sending SIGKILL", pid)
+		if err := process.Signal(syscall.SIGKILL); err != nil {
+			log.Printf("Failed to send SIGKILL to process %d: %v", pid, err)
+		}
+		// Wait a bit more for SIGKILL to take effect
+		select {
+		case <-done:
+			// Process terminated
+		case <-time.After(2 * time.Second):
+			log.Printf("Process %d still running after SIGKILL", pid)
+		}
+	case err := <-done:
+		if err != nil {
+			log.Printf("Process %d terminated with error: %v", pid, err)
+		} else {
+			log.Printf("Process %d terminated gracefully", pid)
+		}
+	}
+
+	// Clear PID from database
+	if err := pr.db.ClearProcessPID(ctx, functionID); err != nil {
+		return fmt.Errorf("failed to clear process PID: %w", err)
+	}
+
+	return nil
+}
+

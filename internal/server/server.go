@@ -8,6 +8,7 @@ import (
 
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/server/service/deployer"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -15,10 +16,12 @@ import (
 
 // Server represents the HTTP server
 type Server struct {
-	router *chi.Mux
-	server *http.Server
-	db     *database.DB
-	cfg    *config.Config
+	router         *chi.Mux
+	server         *http.Server
+	db             *database.DB
+	cfg            *config.Config
+	processManager deployer.ProcessManager
+	processRunner  deployer.ProcessRunner
 }
 
 // New creates a new HTTP server with Chi router
@@ -68,6 +71,13 @@ func New(cfg *config.Config, db *database.DB) *Server {
 // DB returns the database connection
 func (s *Server) DB() *database.DB {
 	return s.db
+}
+
+// SetProcessServices sets the process manager and runner for long-running process support.
+func (s *Server) SetProcessServices(processManager deployer.ProcessManager, processRunner deployer.ProcessRunner) {
+	s.processManager = processManager
+	s.processRunner = processRunner
+	log.Printf("Process services configured: processManager=%v, processRunner=%v", processManager != nil, processRunner != nil)
 }
 
 // Start begins listening for HTTP requests

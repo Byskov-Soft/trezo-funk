@@ -10,7 +10,8 @@ import (
 
 // UpsertFunction inserts or updates a function and its environment variables atomically.
 // If a function with the same name exists, it replaces the function binary, description,
-// and all its environment variables. If the function doesn't exist, a new record is created.
+// and all its environment variables. It also resets restart_count to 0 and clears pid
+// to give the redeployed function a fresh start. If the function doesn't exist, a new record is created.
 //
 // All operations (function insert/update, environment variable delete/insert) are executed
 // within a single database transaction to ensure consistency. If any operation fails,
@@ -57,10 +58,11 @@ func (db *DB) UpsertFunction(ctx context.Context, name, description string, bina
 		return nil, fmt.Errorf("failed to check for existing function: %w", err)
 	} else {
 		// Function exists - update it
+		// Reset restart_count and clear pid on redeployment to give fresh start
 		functionID = existingID
 		err = tx.QueryRow(ctx,
 			`UPDATE function 
-			 SET description = $1, "binary" = $2, updated_at = NOW()
+			 SET description = $1, "binary" = $2, updated_at = NOW(), restart_count = 0, pid = NULL
 			 WHERE id = $3
 			 RETURNING created_at, updated_at`,
 			description, binary, functionID).Scan(&createdAt, &updatedAt)

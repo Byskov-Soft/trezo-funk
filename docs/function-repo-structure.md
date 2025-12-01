@@ -78,7 +78,50 @@ The function's JSON output (function-specific format).
 - `400 Bad Request`: Invalid JSON or missing `data` field
 - `401 Unauthorized`: Missing or invalid API key
 - `404 Not Found`: Function does not exist
+- `408 Request Timeout`: Function execution exceeded the maximum allowed time (see `FUNCTION_EXECUTION_TIMEOUT` server configuration)
 - `500 Internal Server Error`: Function execution failed or output was not valid JSON
+
+**Client-Side Timeout Configuration:**
+
+When calling the `/api/funk/{function-name}` endpoint, configure your HTTP client timeout to match or slightly exceed the server's `FUNCTION_EXECUTION_TIMEOUT` setting (default: 30 seconds). This prevents premature client-side timeouts.
+
+**Example (Go):**
+
+```go
+import (
+    "net/http"
+    "time"
+)
+
+client := &http.Client{
+    Timeout: 35 * time.Second, // Slightly longer than server timeout
+}
+```
+
+**Example (Python):**
+
+```python
+import requests
+
+response = requests.post(
+    url,
+    json={"data": {...}},
+    headers={"Authorization": f"Bearer {api_key}"},
+    timeout=35  # seconds, slightly longer than server timeout
+)
+```
+
+**Example (curl):**
+
+```bash
+# curl uses --max-time flag (in seconds)
+curl --max-time 35 -X POST "http://localhost:8080/api/funk/hello-world" \
+  -H "Authorization: Bearer your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"data": {"name": "Alice"}}'
+```
+
+**Note:** If your server is configured with `FUNCTION_EXECUTION_TIMEOUT=5m`, set your client timeout to `5m` or `6m` to allow for network overhead.
 
 #### `DELETE /api/funk/{function-name}`
 

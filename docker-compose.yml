@@ -60,6 +60,7 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       SERVER_PORT: ${SERVER_PORT}
       GO_ENV: ${GO_ENV}
+      FUNCTION_EXECUTION_TIMEOUT: ${FUNCTION_EXECUTION_TIMEOUT}
     ports:
       - "${SERVER_PORT}:8080"
       - "2345:2345" # Delve debugger port

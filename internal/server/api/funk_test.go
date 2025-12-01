@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 
 	"github.com/jackc/pgx/v5"
@@ -32,6 +33,15 @@ func createMockDBForFunk(t *testing.T) (pgxmock.PgxPoolIface, *database.DB) {
 	}
 	db := &database.DB{Pool: mock}
 	return mock, db
+}
+
+// createTestConfig creates a test configuration with default values.
+func createTestConfig() *config.Config {
+	return &config.Config{
+		Server: config.ServerConfig{
+			FunctionExecutionTimeout: 30 * time.Second,
+		},
+	}
 }
 
 func TestFunk_Returns200OKWithJSONOutput(t *testing.T) {
@@ -66,7 +76,7 @@ echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	
 	// Create request with function name in URL
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBufferString(`{"data":{"key":"value"}}`))
@@ -119,7 +129,7 @@ echo '{"result":"success"}' > "$JSON_OUT"
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBufferString(`{"data":{"key":"value"}}`))
 	req.Header.Set("Content-Type", "application/json")
 	
@@ -146,7 +156,7 @@ func TestFunk_Returns404NotFoundForNonExistentFunction(t *testing.T) {
 		WithArgs("non-existent").
 		WillReturnError(pgx.ErrNoRows)
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/non-existent", bytes.NewBufferString(`{"data":{"key":"value"}}`))
 	req.Header.Set("Content-Type", "application/json")
 	
@@ -176,7 +186,7 @@ func TestFunk_Returns400BadRequestForInvalidJSON(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBufferString("invalid json"))
 	req.Header.Set("Content-Type", "application/json")
 	
@@ -229,7 +239,7 @@ echo '{"result":"success"}' > "$JSON_OUT"
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	// Request without "data" field
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBufferString(`{"other":"field"}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -260,7 +270,7 @@ func TestFunk_Returns400BadRequestWhenFunctionNameEmpty(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/", bytes.NewBufferString(`{"data":{"key":"value"}}`))
 	req.Header.Set("Content-Type", "application/json")
 	
@@ -315,7 +325,7 @@ echo '{"result":"error"}' > "$JSON_OUT"
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBufferString(`{"data":{"key":"value"}}`))
 	req.Header.Set("Content-Type", "application/json")
 	
@@ -345,7 +355,7 @@ func TestFunk_ErrorResponseContainsJSONErrorMessage(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBufferString("invalid json"))
 	req.Header.Set("Content-Type", "application/json")
 	
@@ -382,7 +392,7 @@ func TestFunk_HandlesRequestSizeLimit(t *testing.T) {
 	}
 	requestJSON, _ := json.Marshal(requestBody)
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBuffer(requestJSON))
 	req.Header.Set("Content-Type", "application/json")
 	
@@ -414,7 +424,7 @@ func TestFunk_HandlesContextTimeout(t *testing.T) {
 		WithArgs("test-function").
 		WillReturnError(ctx.Err())
 
-	handler := Funk(db)
+	handler := Funk(db, createTestConfig())
 	req := httptest.NewRequest("POST", "/api/funk/test-function", bytes.NewBufferString(`{"data":{"key":"value"}}`))
 	req.Header.Set("Content-Type", "application/json")
 	req = req.WithContext(ctx)

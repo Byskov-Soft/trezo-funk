@@ -14,6 +14,7 @@ Trezo Funk provides a foundational HTTP server with PostgreSQL connectivity for 
 - **Docker**: Full Docker Compose setup for local development
 - **Hot Reload**: Air integration for automatic rebuilds during development
 - **Health Check**: `/health` endpoint for monitoring server and database status
+- **Long-Running Processes**: Support for deploying background workers, daemons, and persistent services with automatic restart on failure
 
 ## Prerequisites
 
@@ -140,6 +141,67 @@ All endpoints under `/api/*` require authentication. Include the `Authorization:
 
 **Status Code:** `401 Unauthorized`
 
+## Long-Running Processes
+
+Trezo Funk supports deploying long-running processes (background workers, daemons, web servers) that run continuously and are automatically restarted if they crash.
+
+### Deploying a Long-Running Process
+
+To deploy a function as a long-running process, include `PROCESS=true` in the environment variables during deployment:
+
+```bash
+curl -X POST http://localhost:8080/api/deploy \
+  -H "Authorization: Bearer your-api-key" \
+  -F "name=my-worker" \
+  -F "file=@worker.bin" \
+  -F 'env={"PROCESS":"true","WORKER_CONFIG":"value"}'
+```
+
+**Important Notes:**
+
+- `PROCESS=true` is a special flag that is **not stored** in the database environment table
+- The process starts immediately after successful deployment
+- If you re-deploy a function with `PROCESS=true`, the existing process is stopped (SIGTERM, then SIGKILL if needed) before starting the new version
+- Processes are monitored by a scheduler that checks their health every 30 seconds
+- If a process crashes, it is automatically restarted up to `MAX_PROCESS_TRY` times (default: 10)
+- After exceeding the restart limit, the process is no longer monitored (PID is cleared from database)
+
+### Process Lifecycle
+
+1. **Deployment**: When you deploy with `PROCESS=true`, the system:
+   - Validates the binary (full filesystem checks)
+   - Stops any existing process for that function (if re-deploying)
+   - Starts the new process in the background
+   - Stores the process PID in the database
+
+2. **Monitoring**: A background scheduler:
+   - Checks process health every 30 seconds
+   - Detects if processes have crashed (PID no longer exists)
+   - Automatically restarts failed processes
+   - Increments restart count for each restart attempt
+
+3. **Restart Limits**: To prevent infinite restart loops:
+   - Each process has a `restart_count` that tracks restart attempts
+   - The `MAX_PROCESS_TRY` environment variable sets the global limit (default: 10)
+   - Once the limit is reached, the process is no longer monitored
+
+### Example: Deploying a Background Worker
+
+```bash
+# Build your worker binary
+go build -o worker.bin ./cmd/worker
+
+# Deploy as long-running process
+curl -X POST http://localhost:8080/api/deploy \
+  -H "Authorization: Bearer your-api-key" \
+  -F "name=background-worker" \
+  -F "description=Processes background jobs" \
+  -F "file=@worker.bin" \
+  -F 'env={"PROCESS":"true","WORKER_QUEUE":"jobs","LOG_LEVEL":"info"}'
+```
+
+The worker will start immediately and run continuously. If it crashes, it will be automatically restarted (up to the limit).
+
 ## Environment Variables
 
 ### Database Configuration
@@ -172,6 +234,22 @@ All endpoints under `/api/*` require authentication. Include the `Authorization:
 | `API_KEY`              | API key for authentication (min 32 chars)    | _required (unless DISABLE_AUTH=true)_ |
 | `DISABLE_AUTH`         | Disable authentication (testing only)        | `false` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins | `*`     |
+
+### Function Execution Configuration
+
+| Variable                  | Description                                    | Default |
+| ------------------------- | ---------------------------------------------- | ------- |
+| `FUNCTION_EXECUTION_TIMEOUT` | Maximum execution time for regular function executions | `30s` |
+| - Only applies to regular function executions via `/api/funk/{function-name}` |
+| - Long-running processes (`PROCESS=true`) are not affected |
+| - Functions exceeding this timeout are automatically terminated |
+| - **Client Note**: Configure your HTTP client timeout to match or slightly exceed this value |
+
+### Process Management Configuration
+
+| Variable          | Description                                    | Default |
+| ----------------- | ----------------------------------------------- | ------- |
+| `MAX_PROCESS_TRY` | Maximum restart attempts for long-running processes | `10`   |
 
 **Security Notes:**
 

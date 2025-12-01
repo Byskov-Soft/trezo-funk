@@ -12,6 +12,8 @@ import (
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server"
+	"trezo-funk/internal/server/service/processrunner"
+	"trezo-funk/internal/server/service/scheduler"
 )
 
 func main() {
@@ -39,8 +41,22 @@ func main() {
 
 	defer db.Close()
 
+	// Create process runner and scheduler
+	processRunner := processrunner.New(db)
+	processScheduler := scheduler.New(db, processRunner, cfg)
+
 	// Create and start HTTP server
 	srv := server.New(cfg, db)
+	srv.SetProcessServices(db, processRunner)
+
+	// Create context for scheduler (will be cancelled on shutdown)
+	schedulerCtx, cancelScheduler := context.WithCancel(context.Background())
+	defer cancelScheduler()
+
+	// Start scheduler in background
+	if err := processScheduler.Start(schedulerCtx); err != nil {
+		log.Fatalf("Failed to start process scheduler: %v", err)
+	}
 
 	// Start server in a goroutine
 	go func() {
@@ -56,9 +72,15 @@ func main() {
 
 	log.Println("Shutdown signal received")
 
+	// Cancel scheduler context (scheduler will stop)
+	cancelScheduler()
+
+	// Wait a bit for scheduler to stop
+	time.Sleep(1 * time.Second)
+
 	// Graceful shutdown with timeout
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancelShutdown()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("Server forced to shutdown: %v", err)

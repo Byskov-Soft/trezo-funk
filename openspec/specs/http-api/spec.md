@@ -150,6 +150,36 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 - **AND** service performs database upsert operation with transactional consistency
 - **AND** service returns structured result to handler for HTTP response formatting
 
+#### Scenario: Long-running process detection
+
+- **WHEN** POST request is made to `/api/deploy` with environment variables
+- **AND** environment variables include `PROCESS=true`
+- **THEN** deployment service detects this as a long-running process deployment
+- **AND** service stores all environment variables in database (including `PROCESS=true`)
+- **AND** service performs full binary validation (filesystem checks) before starting process
+- **AND** if function already exists with a running process, existing process is stopped first
+- **AND** new process is started immediately after successful deployment
+- **AND** process PID is stored in database
+
+#### Scenario: Process start on deployment
+
+- **WHEN** POST request is made to `/api/deploy` with `PROCESS=true` environment variable
+- **AND** deployment succeeds
+- **THEN** long-running process is started immediately after database upsert
+- **AND** binary is validated using full filesystem checks (not just in-memory validation)
+- **AND** process PID is captured and stored in database
+- **AND** if process start fails, deployment returns error response
+
+#### Scenario: Process stop on re-deployment
+
+- **WHEN** POST request is made to `/api/deploy` with `PROCESS=true` environment variable
+- **AND** function with same name already exists
+- **AND** existing function has a non-null PID in database
+- **THEN** existing process is stopped (SIGTERM, then SIGKILL if needed) before deploying new version
+- **AND** PID is cleared from database
+- **AND** new process is started after successful deployment
+- **AND** new PID is stored in database
+
 #### Scenario: Error Handling Through Service Layer
 
 - **WHEN** deployment error occurs during processing
@@ -157,6 +187,7 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 - **AND** handler maps service errors to appropriate HTTP status codes
 - **AND** error response format remains identical to existing behavior
 - **AND** all validation errors, database errors, and parsing errors are handled consistently
+- **AND** process start errors are returned as deployment errors
 
 #### Scenario: Response Formatting
 
@@ -168,10 +199,11 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 
 #### Scenario: Backward Compatibility
 
-- **WHEN** existing client makes POST request to `/api/deploy`
+- **WHEN** existing client makes POST request to `/api/deploy` without `PROCESS=true`
 - **THEN** all request formats continue to work identically
 - **AND** all response formats remain unchanged
 - **AND** all validation rules and error messages are preserved
+- **AND** no process is started (only functions with `PROCESS=true` start processes)
 - **AND** no breaking changes to external API contract (except authentication requirement)
 
 ### Requirement: Funk Execution Endpoint

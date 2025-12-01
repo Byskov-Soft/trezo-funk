@@ -40,3 +40,15 @@ type FunctionRepository interface {
 	FunctionEnvVarsGetter
 }
 
+// ProcessManager defines the interface for managing process-related database operations.
+// It is used by ProcessRunner and ProcessScheduler to enable unit testing with mocks.
+type ProcessManager interface {
+	UpdateProcessPID(ctx context.Context, functionID int, pid *int) error
+	GetProcessPID(ctx context.Context, functionID int) (*int, error)
+	IncrementRestartCount(ctx context.Context, functionID int) error
+	GetAllProcessFunctions(ctx context.Context) ([]ProcessFunction, error)
+	ClearProcessPID(ctx context.Context, functionID int) error
+	GetFunctionBinary(ctx context.Context, id int) ([]byte, error)
+	GetFunctionEnvVars(ctx context.Context, id int) (map[string]string, error)
+}
+

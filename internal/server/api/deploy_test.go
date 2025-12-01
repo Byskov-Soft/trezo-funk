@@ -77,7 +77,7 @@ func TestDeploy_Returns201CreatedForNewFunction(t *testing.T) {
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	mock.ExpectCommit()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	req := createTestDeployRequest("test-function", "test description", `{"KEY":"value"}`, []byte("binary data"))
 	w := httptest.NewRecorder()
 
@@ -135,7 +135,7 @@ func TestDeploy_Returns200OKForFunctionUpdate(t *testing.T) {
 		WillReturnResult(pgxmock.NewResult("DELETE", 0))
 	mock.ExpectCommit()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	req := createTestDeployRequest("existing-function", "updated description", "", []byte("updated binary"))
 	w := httptest.NewRecorder()
 
@@ -176,7 +176,7 @@ func TestDeploy_ResponseBodyContainsCorrectJSONStructure(t *testing.T) {
 			AddRow(1, createdAt, updatedAt))
 	mock.ExpectCommit()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	req := createTestDeployRequest("test-function", "description", "", []byte("binary"))
 	w := httptest.NewRecorder()
 
@@ -219,7 +219,7 @@ func TestDeploy_SetsContentTypeHeader(t *testing.T) {
 			AddRow(1, createdAt, updatedAt))
 	mock.ExpectCommit()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	req := createTestDeployRequest("test-function", "", "", []byte("binary"))
 	w := httptest.NewRecorder()
 
@@ -235,7 +235,7 @@ func TestDeploy_Returns400BadRequestForParseErrors(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	// Create invalid request (not multipart)
 	req := httptest.NewRequest("POST", "/api/deploy", bytes.NewBufferString("invalid"))
 	req.Header.Set("Content-Type", "application/json")
@@ -261,7 +261,7 @@ func TestDeploy_Returns400BadRequestForValidationErrors(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	// Create request without required "name" field
 	req := createTestDeployRequest("", "", "", []byte("binary"))
 	w := httptest.NewRecorder()
@@ -295,7 +295,7 @@ func TestDeploy_Returns500InternalServerErrorForDatabaseErrors(t *testing.T) {
 		WillReturnError(pgx.ErrTxClosed) // Simulate database error
 	mock.ExpectRollback()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	req := createTestDeployRequest("test-function", "description", "", []byte("binary"))
 	w := httptest.NewRecorder()
 
@@ -319,7 +319,7 @@ func TestDeploy_ErrorResponseContainsJSONErrorMessage(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	req := httptest.NewRequest("POST", "/api/deploy", bytes.NewBufferString("invalid"))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -351,7 +351,7 @@ func TestDeploy_HandlesContextTimeout(t *testing.T) {
 		WithArgs("test-function").
 		WillReturnError(ctx.Err()) // Context timeout error
 
-	handler := Deploy(db)
+	handler := Deploy(db, nil, nil)
 	req := createTestDeployRequest("test-function", "description", "", []byte("binary"))
 	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
