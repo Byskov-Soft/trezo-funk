@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/utils"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/pashagolub/pgxmock/v3"
@@ -247,7 +248,7 @@ func TestDeploy_Returns400BadRequestForParseErrors(t *testing.T) {
 		t.Errorf("Expected status code 400, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -272,7 +273,7 @@ func TestDeploy_Returns400BadRequestForValidationErrors(t *testing.T) {
 		t.Errorf("Expected status code 400, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -305,7 +306,7 @@ func TestDeploy_Returns500InternalServerErrorForDatabaseErrors(t *testing.T) {
 		t.Errorf("Expected status code 500, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -326,7 +327,7 @@ func TestDeploy_ErrorResponseContainsJSONErrorMessage(t *testing.T) {
 
 	handler(w, req)
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Error response is not valid JSON: %v", err)
 	}

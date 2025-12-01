@@ -9,6 +9,7 @@ import (
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/deployer"
+	"trezo-funk/internal/server/service/processmanager"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -16,12 +17,13 @@ import (
 
 // Server represents the HTTP server
 type Server struct {
-	router         *chi.Mux
-	server         *http.Server
-	db             *database.DB
-	cfg            *config.Config
-	processManager deployer.ProcessManager
-	processRunner  deployer.ProcessRunner
+	router                *chi.Mux
+	server                *http.Server
+	db                    *database.DB
+	cfg                   *config.Config
+	processManager        deployer.ProcessManager
+	processRunner         deployer.ProcessRunner
+	processManagementSvc  *processmanager.ProcessManagementService
 }
 
 // New creates a new HTTP server with Chi router
@@ -77,6 +79,14 @@ func (s *Server) DB() *database.DB {
 func (s *Server) SetProcessServices(processManager deployer.ProcessManager, processRunner deployer.ProcessRunner) {
 	s.processManager = processManager
 	s.processRunner = processRunner
+	
+	// Create process management service
+	// s.db implements database.ProcessManager, so we can use it directly
+	if processRunner != nil {
+		s.processManagementSvc = processmanager.New(s.db, processRunner)
+		log.Printf("Process management service created")
+	}
+	
 	log.Printf("Process services configured: processManager=%v, processRunner=%v", processManager != nil, processRunner != nil)
 }
 

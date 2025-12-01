@@ -19,6 +19,7 @@ import (
 
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/utils"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/pashagolub/pgxmock/v3"
@@ -172,7 +173,7 @@ func TestFunk_Returns404NotFoundForNonExistentFunction(t *testing.T) {
 		t.Errorf("Expected status code 404, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -202,7 +203,7 @@ func TestFunk_Returns400BadRequestForInvalidJSON(t *testing.T) {
 		t.Errorf("Expected status code 400, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -256,7 +257,7 @@ echo '{"result":"success"}' > "$JSON_OUT"
 		t.Errorf("Expected status code 400, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -286,7 +287,7 @@ func TestFunk_Returns400BadRequestWhenFunctionNameEmpty(t *testing.T) {
 		t.Errorf("Expected status code 400, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -341,7 +342,7 @@ echo '{"result":"error"}' > "$JSON_OUT"
 		t.Errorf("Expected status code 500, got %d", w.Code)
 	}
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Failed to parse error response JSON: %v", err)
 	}
@@ -367,7 +368,7 @@ func TestFunk_ErrorResponseContainsJSONErrorMessage(t *testing.T) {
 
 	handler(w, req)
 
-	var errorResp ErrorResponse
+	var errorResp utils.ErrorResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
 		t.Fatalf("Error response is not valid JSON: %v", err)
 	}

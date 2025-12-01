@@ -90,6 +90,13 @@ After deployment, create separate PR to:
 - Use `openspec show [spec]` to review current state
 - If request is ambiguous, ask 1–2 clarifying questions before scaffolding
 
+**Before Creating Change Directories:**
+
+- **CRITICAL**: Run `openspec list` to check if the change-id already exists (active or archived)
+- If a change is already archived (exists in `changes/archive/YYYY-MM-DD-[change-id]/`), do NOT recreate it in `changes/[change-id]/`
+- Reference archived changes by reading from the archive directory instead of recreating them
+- This prevents archived changes from resurfacing when editing files that reference them
+
 ### Search Guidance
 
 - Enumerate specs: `openspec spec list --long` (or `--json` for scripts)

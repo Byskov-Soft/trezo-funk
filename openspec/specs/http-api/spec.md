@@ -529,3 +529,301 @@ The application SHALL provide CORS middleware to enable cross-origin requests fr
 - **THEN** CORS middleware is applied before authentication middleware
 - **AND** all responses include appropriate CORS headers
 
+### Requirement: Process Start Endpoint
+
+The application SHALL provide a POST endpoint at `/api/process/{function-name}/start` for manually starting a long-running process.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/process/{function-name}/start`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful process start
+
+- **WHEN** POST request is made to `/api/process/{function-name}/start`
+- **AND** function exists in database
+- **AND** function is a long-running process (has PROCESS=true or was deployed as process)
+- **AND** process is not currently running
+- **THEN** response status is 200 OK
+- **AND** process is started (binary validation, spawn process, store PID)
+- **AND** restart_count is reset to 0 (fresh start)
+- **AND** MAX_PROCESS_TRY limit is bypassed (manual start only attempts once)
+- **AND** response body contains JSON with process status
+
+#### Scenario: Process already running
+
+- **WHEN** POST request is made to `/api/process/{function-name}/start`
+- **AND** process is already running (has non-null PID and process exists)
+- **THEN** response status is 409 Conflict
+- **AND** response body contains JSON error message indicating process is already running
+
+#### Scenario: Function not found
+
+- **WHEN** POST request is made to `/api/process/{function-name}/start`
+- **AND** function name does not exist in database
+- **THEN** response status is 404 Not Found
+- **AND** response body contains JSON error message
+
+#### Scenario: Non-process function
+
+- **WHEN** POST request is made to `/api/process/{function-name}/start`
+- **AND** function exists but is not a long-running process (no PROCESS=true, no binary)
+- **THEN** response status is 400 Bad Request
+- **AND** response body contains JSON error message indicating function is not a process
+
+#### Scenario: Start failure handling
+
+- **WHEN** POST request is made to `/api/process/{function-name}/start`
+- **AND** process start fails (binary validation fails, spawn fails)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message with details
+
+### Requirement: Process Stop Endpoint
+
+The application SHALL provide a POST endpoint at `/api/process/{function-name}/stop` for stopping a running long-running process.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/process/{function-name}/stop`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful process stop
+
+- **WHEN** POST request is made to `/api/process/{function-name}/stop`
+- **AND** function exists in database
+- **AND** process is currently running (has non-null PID)
+- **THEN** response status is 200 OK
+- **AND** process is stopped (SIGTERM, then SIGKILL if needed)
+- **AND** PID is cleared from database
+- **AND** restart_count is reset to 0
+- **AND** response body contains JSON confirmation
+
+#### Scenario: Process not running
+
+- **WHEN** POST request is made to `/api/process/{function-name}/stop`
+- **AND** function exists but process is not running (PID is NULL or process doesn't exist)
+- **THEN** response status is 200 OK
+- **AND** PID is cleared from database (idempotent)
+- **AND** response body contains JSON confirmation
+
+#### Scenario: Function not found
+
+- **WHEN** POST request is made to `/api/process/{function-name}/stop`
+- **AND** function name does not exist in database
+- **THEN** response status is 404 Not Found
+- **AND** response body contains JSON error message
+
+### Requirement: Process Disable Endpoint
+
+The application SHALL provide a POST endpoint at `/api/process/{function-name}/disable` for disabling a long-running process so the scheduler ignores it.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/process/{function-name}/disable`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful process disable
+
+- **WHEN** POST request is made to `/api/process/{function-name}/disable`
+- **AND** function exists in database
+- **AND** function is a long-running process
+- **THEN** response status is 200 OK
+- **AND** `enabled` column is set to false in database
+- **AND** scheduler will no longer monitor or restart this process
+- **AND** if process is running, it continues running but won't be restarted if it crashes
+- **AND** response body contains JSON confirmation
+
+#### Scenario: Function not found
+
+- **WHEN** POST request is made to `/api/process/{function-name}/disable`
+- **AND** function name does not exist in database
+- **THEN** response status is 404 Not Found
+- **AND** response body contains JSON error message
+
+#### Scenario: Non-process function
+
+- **WHEN** POST request is made to `/api/process/{function-name}/disable`
+- **AND** function exists but is not a long-running process
+- **THEN** response status is 400 Bad Request
+- **AND** response body contains JSON error message indicating function is not a process
+
+### Requirement: Process Enable Endpoint
+
+The application SHALL provide a POST endpoint at `/api/process/{function-name}/enable` for enabling a disabled long-running process.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/process/{function-name}/enable`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful process enable
+
+- **WHEN** POST request is made to `/api/process/{function-name}/enable`
+- **AND** function exists in database
+- **AND** function is a long-running process
+- **THEN** response status is 200 OK
+- **AND** `enabled` column is set to true in database
+- **AND** scheduler will monitor and restart this process if it crashes
+- **AND** response body contains JSON confirmation
+
+#### Scenario: Function not found
+
+- **WHEN** POST request is made to `/api/process/{function-name}/enable`
+- **AND** function name does not exist in database
+- **THEN** response status is 404 Not Found
+- **AND** response body contains JSON error message
+
+#### Scenario: Non-process function
+
+- **WHEN** POST request is made to `/api/process/{function-name}/enable`
+- **AND** function exists but is not a long-running process
+- **THEN** response status is 400 Bad Request
+- **AND** response body contains JSON error message indicating function is not a process
+
+### Requirement: Status Overview Endpoint
+
+The application SHALL provide a GET endpoint at `/api/status` for retrieving an overview of all deployed functions and processes (and process status).
+
+#### Scenario: Authentication required
+
+- **WHEN** GET request is made to `/api/status`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful overview retrieval
+
+- **WHEN** GET request is made to `/api/status`
+- **THEN** response status is 200 OK
+- **AND** response body contains JSON array of all functions
+- **AND** each function entry includes:
+  - `name` (string)
+  - `is_process` (boolean) - true if function is a long-running process
+  - `process_status` (object or null) - process details if is_process is true, null otherwise
+- **AND** process_status object includes:
+  - `enabled` (boolean) - whether scheduler monitors this process
+  - `restart_count` (integer) - number of automatic restarts
+  - `running` (boolean) - whether process is currently running (PID exists and process exists)
+
+#### Scenario: Empty deployment
+
+- **WHEN** GET request is made to `/api/status`
+- **AND** no functions are deployed
+- **THEN** response status is 200 OK
+- **AND** response body contains empty array: `{"functions": []}`
+
+#### Scenario: Mixed functions and processes
+
+- **WHEN** GET request is made to `/api/status`
+- **AND** database contains both regular functions and long-running processes
+- **THEN** response includes all functions
+- **AND** regular functions have `is_process: false` and `process_status: null`
+- **AND** process functions have `is_process: true` and detailed `process_status` object
+
+#### Scenario: Database error handling
+
+- **WHEN** GET request is made to `/api/status`
+- **AND** database query fails
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message
+
+### Requirement: Resource Delete Endpoint
+
+The application SHALL provide a DELETE endpoint at `/api/resource/<name>/delete` for removing functions and processes, automatically stopping running processes before deletion.
+
+#### Scenario: Authentication required
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** authentication is enabled
+- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+
+#### Scenario: Successful deletion of running process
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** resource exists in database as a long-running process
+- **AND** process is currently running (has non-null PID)
+- **THEN** process is stopped first (SIGTERM, then SIGKILL if needed)
+- **AND** PID is cleared from database
+- **AND** function record is deleted from database
+- **AND** all environment variables associated with the function are deleted via CASCADE
+- **AND** all cached binary files matching pattern `/tmp/trezo-funk/<id>-*` are deleted from filesystem
+- **AND** all cached JSON payload files matching pattern `/tmp/trezo-funk/<id>-*.json` are deleted from filesystem
+- **AND** response status is 200 OK
+- **AND** response body is empty
+
+#### Scenario: Successful deletion of stopped process
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** resource exists in database as a long-running process
+- **AND** process is not running (PID is NULL or process doesn't exist)
+- **THEN** function record is deleted from database directly (no stop needed)
+- **AND** all environment variables associated with the function are deleted via CASCADE
+- **AND** all cached binary files matching pattern `/tmp/trezo-funk/<id>-*` are deleted from filesystem
+- **AND** all cached JSON payload files matching pattern `/tmp/trezo-funk/<id>-*.json` are deleted from filesystem
+- **AND** response status is 200 OK
+- **AND** response body is empty
+
+#### Scenario: Successful deletion of regular function
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** resource exists in database as a regular function (not a process)
+- **THEN** function record is deleted from database
+- **AND** all environment variables associated with the function are deleted via CASCADE
+- **AND** all cached binary files matching pattern `/tmp/trezo-funk/<id>-*` are deleted from filesystem
+- **AND** all cached JSON payload files matching pattern `/tmp/trezo-funk/<id>-*.json` are deleted from filesystem
+- **AND** response status is 200 OK
+- **AND** response body is empty
+
+#### Scenario: Idempotent deletion behavior
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** resource name does not exist in database
+- **THEN** response status is 200 OK
+- **AND** response body is empty
+- **AND** no error is returned to client
+
+#### Scenario: Process stop failure handling
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** resource exists as a running process
+- **AND** process stop fails (process not found, permission error)
+- **THEN** stop error is logged
+- **AND** deletion continues (function record and files are still deleted)
+- **AND** response status is 200 OK
+- **AND** response body is empty
+
+#### Scenario: Database error during deletion
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** database deletion fails (connection error, query error)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message
+- **AND** no filesystem cleanup is attempted
+
+#### Scenario: Filesystem cleanup failure handling
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **AND** database deletion succeeds
+- **AND** filesystem cleanup fails (permission error, file system error)
+- **THEN** response status is still 200 OK
+- **AND** response body is empty
+- **AND** cleanup error is logged
+- **AND** deletion is considered successful from client perspective
+
+#### Scenario: Handler-Service separation
+
+- **WHEN** DELETE request is made to `/api/resource/<name>/delete`
+- **THEN** HTTP handler focuses only on request/response concerns
+- **AND** deletion business logic is delegated to deletion service
+- **AND** process stopping logic is delegated to process management service
+- **AND** handler receives structured result from service and formats HTTP response
+

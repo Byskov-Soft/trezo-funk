@@ -10,6 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"trezo-funk/internal/database"
+	"trezo-funk/internal/server/service/processmanager"
 )
 
 // mockFunctionDeleter is a mock implementation of FunctionDeleter for testing.
@@ -109,12 +112,7 @@ func TestCleanupFiles_Success(t *testing.T) {
 	// Create temporary directory for testing
 	tempDir := t.TempDir()
 
-	// Override funkCacheDir for testing
-	originalCacheDir := funkCacheDir
-	defer func() {
-		// Note: Can't actually restore funkCacheDir since it's a const,
-		// but we'll use tempDir directly in the test
-	}()
+	// Note: We use tempDir directly in the test instead of funkCacheDir
 
 	// Create test files matching the pattern
 	functionID := 456
@@ -173,9 +171,8 @@ func TestCleanupFiles_Success(t *testing.T) {
 		t.Errorf("Expected file %s to still exist, got error: %v", otherFile, err)
 	}
 
-	_ = originalCacheDir // Suppress unused variable warning
-	_ = functionID        // Suppress unused variable warning
-	_ = service           // Suppress unused variable warning
+	_ = functionID // Suppress unused variable warning
+	_ = service    // Suppress unused variable warning
 }
 
 func TestCleanupFiles_NoFiles(t *testing.T) {
@@ -198,6 +195,271 @@ func TestCleanupFiles_NoFiles(t *testing.T) {
 	}
 
 	_ = service // Suppress unused variable warning
+}
+
+// mockProcessStopper is a mock implementation of ProcessStopper for testing.
+type mockProcessStopper struct {
+	stopFunc func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error)
+}
+
+func (m *mockProcessStopper) StopProcess(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
+	if m.stopFunc != nil {
+		return m.stopFunc(ctx, functionName)
+	}
+	return nil, errors.New("mock not configured")
+}
+
+// mockProcessChecker is a mock implementation of ProcessChecker for testing.
+type mockProcessChecker struct {
+	getMetadataFunc func(ctx context.Context, name string) (*database.FunctionMetadata, error)
+	getPIDFunc      func(ctx context.Context, functionID int) (*int, error)
+	getEnabledFunc  func(ctx context.Context, functionID int) (*bool, error)
+}
+
+func (m *mockProcessChecker) GetFunctionMetadata(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+	if m.getMetadataFunc != nil {
+		return m.getMetadataFunc(ctx, name)
+	}
+	return nil, errors.New("mock not configured")
+}
+
+func (m *mockProcessChecker) GetProcessPID(ctx context.Context, functionID int) (*int, error) {
+	if m.getPIDFunc != nil {
+		return m.getPIDFunc(ctx, functionID)
+	}
+	return nil, errors.New("mock not configured")
+}
+
+func (m *mockProcessChecker) GetProcessEnabled(ctx context.Context, functionID int) (*bool, error) {
+	if m.getEnabledFunc != nil {
+		return m.getEnabledFunc(ctx, functionID)
+	}
+	return nil, errors.New("mock not configured")
+}
+
+func TestDelete_WithRunningProcess_StopsProcessFirst(t *testing.T) {
+	// Create mocks
+	mockDB := &mockFunctionDeleter{
+		deleteFunc: func(ctx context.Context, name string) (int, error) {
+			return 123, nil
+		},
+	}
+
+	pid := 4567
+	mockProcessChecker := &mockProcessChecker{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return &database.FunctionMetadata{ID: 123}, nil
+		},
+		getPIDFunc: func(ctx context.Context, functionID int) (*int, error) {
+			return &pid, nil
+		},
+		getEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
+			enabled := true
+			return &enabled, nil
+		},
+	}
+
+	stopCalled := false
+	mockProcessStopper := &mockProcessStopper{
+		stopFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
+			stopCalled = true
+			if functionName != "test-process" {
+				t.Errorf("Expected function name 'test-process', got '%s'", functionName)
+			}
+			return &processmanager.StopProcessResult{
+				FunctionName: functionName,
+				Stopped:      true,
+				Message:      "process stopped successfully",
+			}, nil
+		},
+	}
+
+	service := NewWithProcessManagement(mockDB, mockProcessStopper, mockProcessChecker)
+
+	result, err := service.Delete(context.Background(), "test-process")
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if result == nil {
+		t.Fatal("Expected non-nil result")
+	}
+	if !result.Deleted {
+		t.Error("Expected Deleted to be true")
+	}
+	if !stopCalled {
+		t.Error("Expected StopProcess to be called")
+	}
+}
+
+func TestDelete_WithStoppedProcess_DeletesDirectly(t *testing.T) {
+	// Create mocks
+	mockDB := &mockFunctionDeleter{
+		deleteFunc: func(ctx context.Context, name string) (int, error) {
+			return 123, nil
+		},
+	}
+
+	mockProcessChecker := &mockProcessChecker{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return &database.FunctionMetadata{ID: 123}, nil
+		},
+		getPIDFunc: func(ctx context.Context, functionID int) (*int, error) {
+			// Process is stopped (no PID)
+			return nil, nil
+		},
+		getEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
+			enabled := true
+			return &enabled, nil
+		},
+	}
+
+	stopCalled := false
+	mockProcessStopper := &mockProcessStopper{
+		stopFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
+			stopCalled = true
+			return nil, nil
+		},
+	}
+
+	service := NewWithProcessManagement(mockDB, mockProcessStopper, mockProcessChecker)
+
+	result, err := service.Delete(context.Background(), "test-process")
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if result == nil {
+		t.Fatal("Expected non-nil result")
+	}
+	if !result.Deleted {
+		t.Error("Expected Deleted to be true")
+	}
+	if stopCalled {
+		t.Error("Expected StopProcess NOT to be called for stopped process")
+	}
+}
+
+func TestDelete_WithRegularFunction_DeletesDirectly(t *testing.T) {
+	// Create mocks
+	mockDB := &mockFunctionDeleter{
+		deleteFunc: func(ctx context.Context, name string) (int, error) {
+			return 123, nil
+		},
+	}
+
+	mockProcessChecker := &mockProcessChecker{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return &database.FunctionMetadata{ID: 123}, nil
+		},
+		getPIDFunc: func(ctx context.Context, functionID int) (*int, error) {
+			return nil, nil
+		},
+		getEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
+			// Not a process (enabled is nil)
+			return nil, nil
+		},
+	}
+
+	stopCalled := false
+	mockProcessStopper := &mockProcessStopper{
+		stopFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
+			stopCalled = true
+			return nil, nil
+		},
+	}
+
+	service := NewWithProcessManagement(mockDB, mockProcessStopper, mockProcessChecker)
+
+	result, err := service.Delete(context.Background(), "test-function")
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if result == nil {
+		t.Fatal("Expected non-nil result")
+	}
+	if !result.Deleted {
+		t.Error("Expected Deleted to be true")
+	}
+	if stopCalled {
+		t.Error("Expected StopProcess NOT to be called for regular function")
+	}
+}
+
+func TestDelete_ProcessStopFailure_ContinuesWithDeletion(t *testing.T) {
+	// Create mocks
+	mockDB := &mockFunctionDeleter{
+		deleteFunc: func(ctx context.Context, name string) (int, error) {
+			return 123, nil
+		},
+	}
+
+	pid := 4567
+	mockProcessChecker := &mockProcessChecker{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return &database.FunctionMetadata{ID: 123}, nil
+		},
+		getPIDFunc: func(ctx context.Context, functionID int) (*int, error) {
+			return &pid, nil
+		},
+		getEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
+			enabled := true
+			return &enabled, nil
+		},
+	}
+
+	mockProcessStopper := &mockProcessStopper{
+		stopFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
+			// Simulate process stop failure
+			return nil, errors.New("failed to stop process")
+		},
+	}
+
+	service := NewWithProcessManagement(mockDB, mockProcessStopper, mockProcessChecker)
+
+	// Deletion should succeed even if process stop fails
+	result, err := service.Delete(context.Background(), "test-process")
+	if err != nil {
+		t.Fatalf("Expected no error (process stop failure should be logged but not fail deletion), got %v", err)
+	}
+	if result == nil {
+		t.Fatal("Expected non-nil result")
+	}
+	if !result.Deleted {
+		t.Error("Expected Deleted to be true")
+	}
+}
+
+func TestDelete_NonExistentFunction_WithProcessManagement_ReturnsSuccess(t *testing.T) {
+	// Create mocks
+	mockDB := &mockFunctionDeleter{
+		deleteFunc: func(ctx context.Context, name string) (int, error) {
+			return 0, nil // Function doesn't exist
+		},
+	}
+
+	mockProcessChecker := &mockProcessChecker{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			// Function doesn't exist
+			return nil, errors.New("function not found")
+		},
+	}
+
+	mockProcessStopper := &mockProcessStopper{}
+
+	service := NewWithProcessManagement(mockDB, mockProcessStopper, mockProcessChecker)
+
+	result, err := service.Delete(context.Background(), "non-existent")
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if result == nil {
+		t.Fatal("Expected non-nil result")
+	}
+	if result.FunctionID != 0 {
+		t.Errorf("Expected function ID 0, got %d", result.FunctionID)
+	}
+	if result.Deleted {
+		t.Error("Expected Deleted to be false for non-existent function")
+	}
 }
 
 func TestCleanupFiles_PatternMatching(t *testing.T) {

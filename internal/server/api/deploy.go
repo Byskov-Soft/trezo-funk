@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"net/http"
 	"time"
@@ -20,11 +19,6 @@ type DeployResponse struct {
 	CreatedAt   time.Time `json:"created_at"`  // Creation timestamp
 	UpdatedAt   time.Time `json:"updated_at"`  // Last update timestamp
 	IsUpdate    bool      `json:"is_update"`   // True if this was an update to an existing function
-}
-
-// ErrorResponse represents an error response returned when deployment fails.
-type ErrorResponse struct {
-	Error string `json:"error"` // Error message
 }
 
 // Deploy handles POST /api/deploy requests for uploading function binaries and environment variables.
@@ -54,7 +48,7 @@ func Deploy(db *database.DB, processManager deployer.ProcessManager, processRunn
 		// Delegate to deployment service
 		result, deployErr := service.Deploy(ctx, r)
 		if deployErr != nil {
-			handleDeploymentError(w, deployErr)
+			HandleDeploymentError(w, deployErr)
 			return
 		}
 
@@ -73,36 +67,7 @@ func Deploy(db *database.DB, processManager deployer.ProcessManager, processRunn
 			statusCode = http.StatusOK
 		}
 
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(statusCode)
-		json.NewEncoder(w).Encode(response)
+		RespondJSON(w, statusCode, response)
 	}
-}
-
-// handleDeploymentError maps deployment service errors to HTTP responses.
-func handleDeploymentError(w http.ResponseWriter, err *deployer.DeploymentError) {
-	var statusCode int
-	switch err.Type {
-	case deployer.ErrorTypeParse, deployer.ErrorTypeValidation:
-		statusCode = http.StatusBadRequest
-	case deployer.ErrorTypeDatabase:
-		statusCode = http.StatusInternalServerError
-		log.Printf("Deployment database error: %v", err)
-	case deployer.ErrorTypeProcess:
-		statusCode = http.StatusInternalServerError
-		log.Printf("Deployment process error: %v", err)
-	default:
-		statusCode = http.StatusInternalServerError
-		log.Printf("Unknown deployment error: %v", err)
-	}
-
-	respondError(w, statusCode, err.Message)
-}
-
-// respondError writes an error response with the given status code and message.
-func respondError(w http.ResponseWriter, statusCode int, message string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(ErrorResponse{Error: message})
 }
 

@@ -46,9 +46,14 @@ type ProcessManager interface {
 	UpdateProcessPID(ctx context.Context, functionID int, pid *int) error
 	GetProcessPID(ctx context.Context, functionID int) (*int, error)
 	IncrementRestartCount(ctx context.Context, functionID int) error
+	ResetRestartCount(ctx context.Context, functionID int) error
 	GetAllProcessFunctions(ctx context.Context) ([]ProcessFunction, error)
 	ClearProcessPID(ctx context.Context, functionID int) error
 	GetFunctionBinary(ctx context.Context, id int) ([]byte, error)
 	GetFunctionEnvVars(ctx context.Context, id int) (map[string]string, error)
+	SetProcessEnabled(ctx context.Context, functionID int, enabled bool) error
+	GetProcessEnabled(ctx context.Context, functionID int) (*bool, error)
+	GetAllFunctions(ctx context.Context) ([]FunctionOverview, error)
+	GetFunctionMetadata(ctx context.Context, name string) (*FunctionMetadata, error)
 }
 

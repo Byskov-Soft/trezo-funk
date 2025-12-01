@@ -9,6 +9,7 @@ import (
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/runner"
+	"trezo-funk/internal/utils"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -28,7 +29,7 @@ func Funk(db *database.DB, cfg *config.Config) http.HandlerFunc {
 		// Extract function name from URL path
 		functionName := chi.URLParam(r, "function-name")
 		if functionName == "" {
-			respondError(w, http.StatusBadRequest, "function name is required")
+			utils.RespondError(w, http.StatusBadRequest, "function name is required")
 			return
 		}
 
@@ -36,7 +37,7 @@ func Funk(db *database.DB, cfg *config.Config) http.HandlerFunc {
 		requestBody, err := io.ReadAll(r.Body)
 		if err != nil {
 			log.Printf("Failed to read request body: %v", err)
-			respondError(w, http.StatusBadRequest, "failed to read request body")
+			utils.RespondError(w, http.StatusBadRequest, "failed to read request body")
 			return
 		}
 
@@ -44,7 +45,7 @@ func Funk(db *database.DB, cfg *config.Config) http.HandlerFunc {
 		var requestData map[string]any
 		if err := json.Unmarshal(requestBody, &requestData); err != nil {
 			log.Printf("Failed to parse request body as JSON: %v", err)
-			respondError(w, http.StatusBadRequest, "request body must be valid JSON")
+			utils.RespondError(w, http.StatusBadRequest, "request body must be valid JSON")
 			return
 		}
 
@@ -55,24 +56,25 @@ func Funk(db *database.DB, cfg *config.Config) http.HandlerFunc {
 			if execErr, ok := err.(*runner.ExecutionError); ok {
 				switch execErr.Type {
 				case "NotFound":
-					respondError(w, http.StatusNotFound, execErr.Message)
+					utils.RespondError(w, http.StatusNotFound, execErr.Message)
 				case "Validation":
-					respondError(w, http.StatusBadRequest, execErr.Message)
+					utils.RespondError(w, http.StatusBadRequest, execErr.Message)
 				case "Timeout":
 					log.Printf("Function execution timeout: %v", execErr)
-					respondError(w, http.StatusRequestTimeout, execErr.Message)
+					utils.RespondError(w, http.StatusRequestTimeout, execErr.Message)
 				default:
 					log.Printf("Function execution error: %v", execErr)
-					respondError(w, http.StatusInternalServerError, execErr.Message)
+					utils.RespondError(w, http.StatusInternalServerError, execErr.Message)
 				}
 			} else {
 				log.Printf("Unexpected error during function execution: %v", err)
-				respondError(w, http.StatusInternalServerError, "internal server error")
+				utils.RespondError(w, http.StatusInternalServerError, "internal server error")
 			}
 			return
 		}
 
 		// Return validated JSON output with proper Content-Type
+		// Note: result.Output is already JSON, so we write it directly
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(result.Output))

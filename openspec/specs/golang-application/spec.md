@@ -29,30 +29,60 @@ The project SHALL follow standard Go project layout conventions.
 - **AND** internal/server/ exists for HTTP server logic
 - **AND** internal/database/ exists for database connection logic and query operations
 - **AND** internal/config/ exists for configuration management
+- **AND** internal/utils/ exists for shared utility functions
 - **AND** internal/server/router.go exists for route registration logic
-- **AND** internal/server/handlers/ exists for HTTP handler functions
+- **AND** internal/server/api/ exists for HTTP handler functions
 
-#### Scenario: Entry point
+#### Scenario: API handler organization
 
-- **WHEN** application is started
-- **THEN** cmd/server/main.go is the entry point
-- **AND** main.go initializes configuration, database, and HTTP server
+- **WHEN** API handler structure is examined
+- **THEN** core HTTP handlers (deploy, funk, health, test, resource_delete, status) are in `internal/server/api/` root directory
+- **AND** related handlers are grouped into subdirectories when they form a cohesive domain
+- **AND** process management handlers (start, stop, enable, disable) are grouped in `internal/server/api/process/` subdirectory
+- **AND** shared utility files (response, errors, status) remain in `internal/server/api/` root as they are used across handlers
+- **AND** handler organization follows Go best practices for package structure
 
-#### Scenario: Route registration organization
+#### Scenario: Service package organization
 
-- **WHEN** route registration code is examined
-- **THEN** route registration logic is located in internal/server/router.go
-- **AND** router.go imports the handlers package
-- **AND** router.go registers routes by calling handler functions with server instance (e.g., `router.Get("/health", handlers.Health(s))`)
+- **WHEN** service packages are examined
+- **THEN** each service is in its own subdirectory under `internal/server/service/`
+- **AND** service directory names match service names consistently
+- **AND** service packages follow consistent organization patterns
+- **AND** multi-file services organize code logically (main service file, helper files when needed)
 
-#### Scenario: Handler package organization
+#### Scenario: Database query organization
 
-- **WHEN** handler code is examined
-- **THEN** handlers are organized in internal/server/handlers/ package
-- **AND** each HTTP handler is a function that takes `*server.Server` and returns `http.HandlerFunc`
-- **AND** handler files are named after their endpoint (e.g., health.go for /health endpoint)
-- **AND** each handler is in its own file (one handler per file)
-- **AND** server.go contains only server lifecycle methods (New, Start, Shutdown)
+- **WHEN** database query layer is examined
+- **THEN** each query operation is in its own file with `query-` prefix in `internal/database/` package
+- **AND** query interfaces are organized in `interfaces.go`
+- **AND** shared types are organized in `types.go`
+- **AND** query methods are receivers on `*database.DB`
+
+#### Scenario: Utils package organization
+
+- **WHEN** internal/utils/ package is examined
+- **THEN** package contains pure utility functions with no business logic
+- **AND** package has no dependencies on other internal packages (except possibly config)
+- **AND** utilities are organized into focused files by domain:
+  - **AND** paths.go contains file path generation and resolution utilities
+  - **AND** id.go contains unique ID generation utilities
+  - **AND** files.go contains file cleanup and filesystem utilities
+  - **AND** http.go contains HTTP response formatting utilities
+  - **AND** env.go contains environment variable manipulation utilities
+  - **AND** json.go contains JSON validation utilities
+- **AND** all utility functions are well-documented and tested
+- **AND** utilities follow Go best practices for utility packages
+
+#### Scenario: Utility function extraction
+
+- **WHEN** utility functions are examined
+- **THEN** file path generation utilities are in internal/utils/paths.go
+- **AND** unique ID generation utilities are in internal/utils/id.go
+- **AND** file cleanup utilities are in internal/utils/files.go
+- **AND** error response formatting utilities are in internal/utils/http.go
+- **AND** environment variable manipulation utilities are in internal/utils/env.go
+- **AND** service packages and API handlers import utilities from utils package
+- **AND** no utility functions remain duplicated across packages
 
 ### Requirement: Configuration Management
 The application SHALL load configuration from environment variables.
@@ -164,6 +194,18 @@ The application SHALL provide a function runner component that encapsulates func
 - **AND** runner methods have clear inputs and outputs for testing
 - **AND** unit tests can use mock database interfaces without real database connections
 
+#### Scenario: Runner code organization
+
+- **WHEN** runner service code is examined
+- **THEN** runner functions are organized with single responsibilities
+- **AND** file path generation logic is extracted into dedicated helper functions
+- **AND** JSON file creation and cleanup operations are in separate functions
+- **AND** binary caching logic is organized into focused helper functions
+- **AND** process execution logic is split into command setup, execution, and output handling functions
+- **AND** individual functions are focused and ideally less than 50 lines each
+- **AND** no function exceeds 100 lines
+- **AND** all existing behavior and test coverage is maintained
+
 ### Requirement: Deployment Service Component
 
 The application SHALL provide a deployment service component that encapsulates deployment business logic, separating it from HTTP request handling concerns.
@@ -228,6 +270,18 @@ The application SHALL provide a deployment service component that encapsulates d
 - **AND** all business logic can be tested through unit tests with mock implementations
 - **AND** service methods have clear inputs and outputs for testing
 - **AND** unit tests can use mock database and process runner interfaces without real connections
+
+#### Scenario: Deployment service code organization
+
+- **WHEN** deployment service code is examined
+- **THEN** deployment service functions are organized with single responsibilities
+- **AND** request parsing logic is extracted into dedicated helper functions (form parsing, field extraction, file extraction, env var parsing)
+- **AND** validation logic is organized into focused helper functions
+- **AND** process management logic (checking, stopping, starting) is split into separate functions
+- **AND** long-running process detection and handling is in separate functions
+- **AND** individual functions are focused and ideally less than 50 lines each
+- **AND** no function exceeds 100 lines
+- **AND** all existing behavior, error handling, and test coverage is maintained
 
 ### Requirement: Service Layer Organization
 
@@ -442,20 +496,15 @@ The application SHALL provide a process runner service component that handles sp
 
 The application SHALL provide a scheduler service that periodically monitors long-running processes and automatically restarts failed processes.
 
-#### Scenario: Scheduler service structure
-
-- **WHEN** scheduler code is examined
-- **THEN** `internal/server/service/scheduler/` directory exists
-- **AND** service provides a `ProcessScheduler` struct
-- **AND** service accepts database interface and process runner in constructor
-- **AND** service runs in background goroutine
-
 #### Scenario: Periodic process health checks
 
 - **WHEN** scheduler is running
-- **THEN** scheduler periodically queries database for all functions with non-null PID
+- **THEN** scheduler periodically queries database for all enabled process functions (running or stopped)
 - **AND** scheduler uses configurable interval (default 30 seconds)
-- **AND** for each process, scheduler checks if PID exists using `os.FindProcess(pid)`
+- **AND** scheduler queries processes where `enabled IS NULL OR enabled = true`
+- **AND** scheduler excludes processes where `enabled = false` from monitoring
+- **AND** for each process with PID, scheduler checks if PID exists using `os.FindProcess(pid)`
+- **AND** for each stopped process (no PID), scheduler starts it if under restart limit
 - **AND** scheduler identifies processes that are no longer running
 
 #### Scenario: Automatic process restart
@@ -467,14 +516,40 @@ The application SHALL provide a scheduler service that periodically monitors lon
 - **AND** scheduler increments `restart_count` in database
 - **AND** scheduler logs restart attempt
 
+#### Scenario: Automatic process start for stopped processes
+
+- **WHEN** scheduler queries enabled processes
+- **AND** process has no PID (stopped but enabled)
+- **THEN** scheduler checks `restart_count` against `MAX_PROCESS_TRY` value
+- **AND** if `restart_count < MAX_PROCESS_TRY`, scheduler starts the process
+- **AND** scheduler increments `restart_count` in database
+- **AND** scheduler logs start attempt
+
 #### Scenario: Restart limit enforcement
 
-- **WHEN** scheduler detects a process is no longer running
+- **WHEN** scheduler detects a process is no longer running or stopped
 - **AND** scheduler reads `MAX_PROCESS_TRY` from server configuration
 - **AND** `restart_count >= MAX_PROCESS_TRY` (or default 10 if MAX_PROCESS_TRY not set)
-- **THEN** scheduler does not attempt to restart the process
+- **THEN** scheduler does not attempt to restart/start the process
+- **AND** scheduler sets `enabled = false` to permanently disable the process
 - **AND** scheduler logs error indicating restart limit exceeded
 - **AND** process remains stopped (no further restart attempts)
+
+#### Scenario: Scheduler filters by enabled flag
+
+- **WHEN** scheduler checks process health
+- **THEN** `GetAllProcessFunctions` is called to get enabled processes
+- **AND** only processes where `enabled IS NULL OR enabled = true` are monitored
+- **AND** processes where `enabled = false` are ignored by scheduler
+- **AND** disabled processes are not restarted even if they crash
+
+#### Scenario: Disabled process continues running
+
+- **WHEN** process is disabled via API endpoint
+- **AND** process is currently running
+- **THEN** process continues running
+- **AND** scheduler stops monitoring the process
+- **AND** if process crashes, scheduler does not restart it
 
 #### Scenario: Scheduler lifecycle management
 
@@ -500,4 +575,142 @@ The application SHALL provide a scheduler service that periodically monitors lon
 - **THEN** scheduler can be tested with mocked database and process runner
 - **AND** scheduler interval can be configured for faster testing
 - **AND** integration tests can verify real process monitoring and restart behavior
+
+### Requirement: Process Management Service
+
+The application SHALL provide a service layer for managing long-running process lifecycle operations.
+
+The service SHALL be organized into multiple files within the same package for improved maintainability:
+
+- `processmanager.go` - main service struct, types, and constructor
+- `process_start.go` - start process logic
+- `process_stop.go` - stop process logic
+- `process_enable_disable.go` - enable/disable logic
+- `process_helpers.go` - shared helper functions for validation, database operations, and environment preparation
+
+Service methods SHALL be focused on single responsibilities and ideally kept under 50 lines each. Common patterns SHALL be extracted into reusable helper functions to reduce duplication and improve testability.
+
+#### Scenario: Start process service method
+
+- **WHEN** `StartProcess(ctx, functionName)` is called
+- **THEN** service retrieves function from database by name
+- **AND** service validates function is a long-running process
+- **AND** service checks process is not already running
+- **AND** service calls ProcessRunner.StartProcess with restart_count reset to 0
+- **AND** MAX_PROCESS_TRY limit is bypassed (manual start only attempts once)
+- **AND** service returns structured result with process status
+
+#### Scenario: Stop process service method
+
+- **WHEN** `StopProcess(ctx, functionName)` is called
+- **THEN** service retrieves function from database by name
+- **AND** service retrieves PID from database
+- **AND** service calls ProcessRunner.StopProcess to stop the process
+- **AND** service clears PID and resets restart_count in database
+- **AND** service returns structured result
+
+#### Scenario: Disable process service method
+
+- **WHEN** `DisableProcess(ctx, functionName)` is called
+- **THEN** service retrieves function from database by name
+- **AND** service validates function is a long-running process
+- **AND** service sets `enabled` column to false in database
+- **AND** service returns structured result
+- **AND** scheduler will no longer monitor this process
+
+#### Scenario: Enable process service method
+
+- **WHEN** `EnableProcess(ctx, functionName)` is called
+- **THEN** service retrieves function from database by name
+- **AND** service validates function is a long-running process
+- **AND** service sets `enabled` column to true in database
+- **AND** service returns structured result
+- **AND** scheduler will monitor this process
+
+#### Scenario: Get process overview service method
+
+- **WHEN** `GetProcessOverview(ctx)` is called
+- **THEN** service queries all functions from database
+- **AND** service determines which functions are processes (have PROCESS=true or non-null PID)
+- **AND** service checks process state (PID, enabled, restart_count, running status)
+- **AND** service returns structured overview with all functions and their process status
+
+#### Scenario: Error handling in process management
+
+- **WHEN** process management operation encounters an error
+- **THEN** service returns structured error information
+- **AND** errors include function not found, invalid operation, process state conflicts
+- **AND** service errors are mapped to appropriate HTTP status codes by handlers
+
+#### Scenario: Code organization and maintainability
+
+- **WHEN** process management service is implemented
+- **THEN** service methods are organized into logical files (start, stop, enable/disable, helpers)
+- **AND** common validation patterns are extracted into helper functions
+- **AND** database retrieval operations are extracted into helper functions
+- **AND** environment variable preparation is handled by a dedicated helper function
+- **AND** each service method is focused on a single responsibility
+- **AND** functions are kept under 50 lines where possible
+- **AND** all existing behavior and error handling is preserved
+
+### Requirement: Process Runner Manual Start Support
+
+The ProcessRunner SHALL support manual process starts that bypass restart limits.
+
+#### Scenario: Manual start bypasses restart limit
+
+- **WHEN** `StartProcess` is called for a manual start (not from scheduler)
+- **THEN** restart_count is reset to 0 before starting
+- **AND** MAX_PROCESS_TRY limit is not checked
+- **AND** process is started exactly once (no retry loop)
+- **AND** if start fails, error is returned immediately
+
+#### Scenario: Manual start resets restart count
+
+- **WHEN** process is manually started via API endpoint
+- **THEN** restart_count is explicitly set to 0 in database
+- **AND** restart tracking starts fresh for this process
+- **AND** scheduler will track new restart count if process crashes later
+
+### Requirement: API Handler Utilities Organization
+
+The application SHALL organize common API handler patterns into shared utilities within the `internal/server/api/` package to reduce duplication and improve consistency.
+
+#### Scenario: Response utilities organization
+
+- **WHEN** API handler code is examined
+- **THEN** `internal/server/api/response.go` file exists
+- **AND** file provides `RespondJSON(w, statusCode, data)` function for standardized JSON responses
+- **AND** function sets Content-Type header to application/json
+- **AND** function sets HTTP status code
+- **AND** function encodes data as JSON
+- **AND** all handlers use this utility instead of manual JSON encoding
+
+#### Scenario: Error handling utilities organization
+
+- **WHEN** API handler code is examined
+- **THEN** `internal/server/api/errors.go` file exists
+- **AND** file provides error handling functions that map service errors to HTTP responses
+- **AND** `HandleDeploymentError(w, err)` maps deployer.DeploymentError to appropriate HTTP status codes
+- **AND** `HandleDeletionError(w, err)` maps deleter.DeletionError to appropriate HTTP status codes
+- **AND** `HandleProcessManagementError(w, err)` maps processmanager.ProcessManagementError to appropriate HTTP status codes
+- **AND** all error handlers use `utils.RespondError` for consistent error response format
+- **AND** error handlers log appropriate errors before responding
+- **AND** no duplicate error handling functions exist in individual handler files
+
+#### Scenario: Handler refactoring
+
+- **WHEN** API handlers are examined
+- **THEN** handlers use shared response utilities from `response.go` instead of manual JSON encoding
+- **AND** handlers use shared error handlers from `errors.go` instead of local error handling functions
+- **AND** all existing API behavior and response formats are preserved
+- **AND** error response formats remain consistent across all endpoints
+
+#### Scenario: Utility testability
+
+- **WHEN** API handler utilities are tested
+- **THEN** response utilities have unit tests verifying correct header and status code setting
+- **AND** error handling utilities have unit tests verifying correct error-to-status-code mapping
+- **AND** utilities can be tested independently of HTTP handlers
+- **AND** all existing handler tests continue to pass after refactoring
 

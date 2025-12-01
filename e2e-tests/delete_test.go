@@ -114,7 +114,7 @@ func TestDelete_Success_E2E(t *testing.T) {
 	}
 
 	// Delete function
-	deleteURL := fmt.Sprintf("%s/api/funk/%s", serverURL, name)
+	deleteURL := fmt.Sprintf("%s/api/resource/%s/delete", serverURL, name)
 	deleteReq, err := http.NewRequest("DELETE", deleteURL, nil)
 	if err != nil {
 		t.Fatalf("Failed to create delete request: %v", err)
@@ -174,7 +174,7 @@ func TestDelete_Idempotent_E2E(t *testing.T) {
 
 	// Delete non-existent function
 	name := fmt.Sprintf("non-existent-function-%d", time.Now().UnixNano())
-	deleteURL := fmt.Sprintf("%s/api/funk/%s", serverURL, name)
+	deleteURL := fmt.Sprintf("%s/api/resource/%s/delete", serverURL, name)
 
 	client := &http.Client{Timeout: 30 * time.Second}
 	deleteReq, err := http.NewRequest("DELETE", deleteURL, nil)
@@ -289,7 +289,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	}
 
 	// Delete function
-	deleteURL := fmt.Sprintf("%s/api/funk/%s", serverURL, name)
+	deleteURL := fmt.Sprintf("%s/api/resource/%s/delete", serverURL, name)
 	deleteReq, err := http.NewRequest("DELETE", deleteURL, nil)
 	if err != nil {
 		t.Fatalf("Failed to create delete request: %v", err)
@@ -329,5 +329,179 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	// Clean up other function's files
 	os.Remove(otherBinaryPath)
 	os.Remove(otherJSONPath)
+}
+
+// TestDelete_RunningProcess_E2E tests deletion of a long-running process
+// This verifies that deletion stops running processes before removing them
+func TestDelete_RunningProcess_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for verification
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data - deploy as a long-running process
+	name := fmt.Sprintf("test-e2e-delete-process-%d", time.Now().UnixNano())
+	description := "E2E test process for deletion"
+	// Include PROCESS=true to mark as long-running process
+	envJSON := `{"PROCESS":"true","TEST_DELETE_PROCESS":"value1"}`
+
+	// Read test function binary
+	binary := getTestFunctionBinary(t)
+
+	// Deploy function as a process
+	req := createMultipartFormRequest(t, deployURL, name, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy function: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("Expected status code 201 for deploy, got %d. Response: %s", resp.StatusCode, string(body))
+	}
+
+	var deployResp DeployResponse
+	if err := json.NewDecoder(resp.Body).Decode(&deployResp); err != nil {
+		t.Fatalf("Failed to parse deploy response: %v", err)
+	}
+
+	functionID := deployResp.ID
+
+	// Wait a moment for process to start (or exit)
+	time.Sleep(2 * time.Second)
+
+	// Note: If process exited immediately, it won't be recognized as a process
+	// because enabled flag is not set during deployment.
+	// First, manually start it to set the enabled flag, making it a process
+	startURL := fmt.Sprintf("%s/api/process/%s/start", serverURL, name)
+	startReq, err := http.NewRequest("POST", startURL, nil)
+	if err != nil {
+		t.Fatalf("Failed to create start request: %v", err)
+	}
+	addAuthHeader(startReq, getAPIKey(t))
+	startResp, err := client.Do(startReq)
+	if err == nil {
+		startResp.Body.Close()
+		// Wait a moment for process to start (or exit)
+		time.Sleep(1 * time.Second)
+	}
+
+	// Verify function exists in database
+	ctx := context.Background()
+	var dbName string
+	err = db.Pool.QueryRow(ctx, "SELECT name FROM function WHERE id = $1", functionID).Scan(&dbName)
+	if err != nil {
+		t.Fatalf("Function should exist in database before deletion: %v", err)
+	}
+
+	// Verify it's marked as a process by checking status endpoint
+	statusURL := fmt.Sprintf("%s/api/status", serverURL)
+	statusReq, err := http.NewRequest("GET", statusURL, nil)
+	if err != nil {
+		t.Fatalf("Failed to create status request: %v", err)
+	}
+	addAuthHeader(statusReq, getAPIKey(t))
+
+	statusResp, err := client.Do(statusReq)
+	if err != nil {
+		t.Fatalf("Failed to get status: %v", err)
+	}
+	defer statusResp.Body.Close()
+
+	if statusResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(statusResp.Body)
+		t.Fatalf("Expected status code 200 for status, got %d. Response: %s", statusResp.StatusCode, string(body))
+	}
+
+	var statusData map[string]interface{}
+	if err := json.NewDecoder(statusResp.Body).Decode(&statusData); err != nil {
+		t.Fatalf("Failed to parse status response: %v", err)
+	}
+
+	functions, ok := statusData["functions"].([]interface{})
+	if !ok {
+		t.Fatalf("Expected functions array in status response")
+	}
+
+	// Find our function in the status
+	found := false
+	for _, f := range functions {
+		funcMap := f.(map[string]interface{})
+		if funcMap["name"] == name {
+			found = true
+			isProcess, ok := funcMap["is_process"].(bool)
+			if !ok || !isProcess {
+				t.Errorf("Expected function to be marked as process, got is_process=%v", funcMap["is_process"])
+			}
+			break
+		}
+	}
+	if !found {
+		t.Errorf("Function %s not found in status response", name)
+	}
+
+	// Delete function (should stop process if running)
+	deleteURL := fmt.Sprintf("%s/api/resource/%s/delete", serverURL, name)
+	deleteReq, err := http.NewRequest("DELETE", deleteURL, nil)
+	if err != nil {
+		t.Fatalf("Failed to create delete request: %v", err)
+	}
+	addAuthHeader(deleteReq, getAPIKey(t))
+
+	deleteResp, err := client.Do(deleteReq)
+	if err != nil {
+		t.Fatalf("Failed to delete function: %v", err)
+	}
+	defer deleteResp.Body.Close()
+
+	// Verify response status
+	if deleteResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(deleteResp.Body)
+		t.Fatalf("Expected status code 200, got %d. Response: %s", deleteResp.StatusCode, string(body))
+	}
+
+	// Verify function is deleted from database
+	err = db.Pool.QueryRow(ctx, "SELECT name FROM function WHERE id = $1", functionID).Scan(&dbName)
+	if err == nil {
+		t.Error("Function should be deleted from database")
+	}
+
+	// Verify function is removed from status
+	statusResp2, err := client.Do(statusReq)
+	if err != nil {
+		t.Fatalf("Failed to get status after deletion: %v", err)
+	}
+	defer statusResp2.Body.Close()
+
+	if statusResp2.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(statusResp2.Body)
+		t.Fatalf("Expected status code 200 for status after deletion, got %d. Response: %s", statusResp2.StatusCode, string(body))
+	}
+
+	var statusData2 map[string]interface{}
+	if err := json.NewDecoder(statusResp2.Body).Decode(&statusData2); err != nil {
+		t.Fatalf("Failed to parse status response after deletion: %v", err)
+	}
+
+	functions2, ok := statusData2["functions"].([]interface{})
+	if !ok {
+		t.Fatalf("Expected functions array in status response after deletion")
+	}
+
+	// Verify function is no longer in status
+	for _, f := range functions2 {
+		funcMap := f.(map[string]interface{})
+		if funcMap["name"] == name {
+			t.Errorf("Function %s should not appear in status after deletion", name)
+			break
+		}
+	}
 }
 

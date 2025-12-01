@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	"trezo-funk/internal/binary"
@@ -18,7 +17,6 @@ import (
 	"trezo-funk/internal/utils"
 )
 
-const funkCacheDir = "/tmp/trezo-funk"
 
 // FunctionRunner handles function execution logic including binary caching,
 // environment setup, process execution, and output validation.
@@ -78,76 +76,34 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 		}
 	}
 
-	// Setup binary, input JSON, and output JSON file paths
-	updateTimeStr := strconv.FormatInt(metadata.UpdatedAt.Unix(), 10)
-	binaryPath := filepath.Join(funkCacheDir, fmt.Sprintf("%d-%s", metadata.ID, updateTimeStr))
-	jsonPath := filepath.Join(funkCacheDir, fmt.Sprintf("%d-%s.json", metadata.ID, updateTimeStr))
-	jsonOutPath := filepath.Join(funkCacheDir, fmt.Sprintf("%d-%s.out.json", metadata.ID, updateTimeStr))
+	// Generate paths for binary and JSON files
+	binaryPath := utils.GenerateBinaryPath(metadata.ID, metadata.UpdatedAt)
+	uniqueID := utils.GenerateUniqueID()
+	jsonPath, jsonOutPath := utils.GenerateJSONPaths(metadata.ID, metadata.UpdatedAt, uniqueID)
 
-	// Resolve absolute paths to avoid any path resolution issues
-	binaryPath, err = filepath.Abs(binaryPath)
+	// Resolve absolute paths
+	binaryPath, jsonPath, jsonOutPath, err = utils.ResolveAbsolutePaths(binaryPath, jsonPath, jsonOutPath)
 	if err != nil {
-		return nil, &ExecutionError{
-			Type:    "FileSystem",
-			Message: "failed to resolve absolute path for binary",
-			Err:     err,
-		}
-	}
-	jsonPath, err = filepath.Abs(jsonPath)
-	if err != nil {
-		return nil, &ExecutionError{
-			Type:    "FileSystem",
-			Message: "failed to resolve absolute path for JSON file",
-			Err:     err,
-		}
-	}
-	jsonOutPath, err = filepath.Abs(jsonOutPath)
-	if err != nil {
-		return nil, &ExecutionError{
-			Type:    "FileSystem",
-			Message: "failed to resolve absolute path for output JSON file",
-			Err:     err,
-		}
+		return nil, err
 	}
 
 	// Ensure cache directory exists
-	if err := os.MkdirAll(funkCacheDir, 0755); err != nil {
+	if err := os.MkdirAll(utils.FunkCacheDir, 0755); err != nil {
 		return nil, &ExecutionError{
 			Type:    "FileSystem",
-			Message: fmt.Sprintf("failed to create cache directory: %s", funkCacheDir),
+			Message: fmt.Sprintf("failed to create cache directory: %s", utils.FunkCacheDir),
 			Err:     err,
 		}
 	}
 
-	// Extract and validate "data" field from request
-	dataField, exists := requestData["data"]
-	if !exists {
-		return nil, &ExecutionError{
-			Type:    "Validation",
-			Message: "request body must contain 'data' field",
-		}
-	}
-
-	// Serialize the "data" field value to JSON
-	dataJSON, err := json.Marshal(dataField)
-	if err != nil {
-		return nil, &ExecutionError{
-			Type:    "Serialization",
-			Message: "failed to serialize data field",
-			Err:     err,
-		}
-	}
-
-	// Write JSON file with the data field value
-	if err := os.WriteFile(jsonPath, dataJSON, 0644); err != nil {
-		return nil, &ExecutionError{
-			Type:    "FileSystem",
-			Message: "failed to write JSON file",
-			Err:     err,
-		}
+	// Create JSON input file
+	if err := createJSONInputFile(jsonPath, requestData); err != nil {
+		return nil, err
 	}
 
 	// Log payload (truncated to 100 characters)
+	dataField := requestData["data"]
+	dataJSON, _ := json.Marshal(dataField)
 	payloadStr := string(dataJSON)
 	payloadPreview := payloadStr
 	if len(payloadPreview) > 100 {
@@ -158,8 +114,13 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 	// Execute function and validate output with timeout
 	output, err := fr.executeFunction(ctx, metadata.ID, binaryPath, jsonPath, jsonOutPath, functionName)
 	if err != nil {
+		// Clean up temporary files on error
+		utils.CleanupJSONFiles(jsonPath, jsonOutPath)
 		return nil, err
 	}
+
+	// Clean up temporary input/output files after successful execution
+	utils.CleanupJSONFiles(jsonPath, jsonOutPath)
 
 	return &ExecutionResult{
 		Output:   output,
@@ -167,38 +128,25 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 	}, nil
 }
 
-// executeFunction runs the binary and validates its output as JSON from the output file.
-func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, binaryPath, jsonPath, jsonOutPath, functionName string) (string, error) {
-	// Ensure binary exists and is ready for execution
-	if err := fr.ensureBinaryReadyForExecution(functionID, binaryPath); err != nil {
-		return "", err
-	}
-
-	// Retrieve environment variables from database
+// getFunctionEnvironment retrieves environment variables from database.
+func (fr *FunctionRunner) getFunctionEnvironment(ctx context.Context, functionID int) (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	envVars, err := fr.db.GetFunctionEnvVars(ctx, functionID)
 	if err != nil {
-		return "", &ExecutionError{
+		return nil, &ExecutionError{
 			Type:    "Database",
 			Message: "failed to retrieve environment variables",
 			Err:     err,
 		}
 	}
 
-	// Log environment variable keys
-	envKeys := make([]string, 0, len(envVars))
-	for k := range envVars {
-		envKeys = append(envKeys, k)
-	}
-	log.Printf("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
+	return envVars, nil
+}
 
-	// Execute the binary (function writes output to JSON_OUT file) with timeout
-	if err := fr.runBinary(ctx, binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
-		return "", err
-	}
-
+// readAndValidateOutput reads output file and validates it as JSON.
+func readAndValidateOutput(jsonOutPath, functionName string, functionID int) (string, error) {
 	// Read output from the output file
 	outputData, err := os.ReadFile(jsonOutPath)
 	if err != nil {
@@ -233,13 +181,42 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 	return outputStr, nil
 }
 
+// executeFunction runs the binary and validates its output as JSON from the output file.
+func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, binaryPath, jsonPath, jsonOutPath, functionName string) (string, error) {
+	// Ensure binary exists and is ready for execution
+	if err := fr.ensureBinaryReadyForExecution(functionID, binaryPath); err != nil {
+		return "", err
+	}
+
+	// Retrieve environment variables from database
+	envVars, err := fr.getFunctionEnvironment(ctx, functionID)
+	if err != nil {
+		return "", err
+	}
+
+	// Log environment variable keys
+	envKeys := make([]string, 0, len(envVars))
+	for k := range envVars {
+		envKeys = append(envKeys, k)
+	}
+	log.Printf("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
+
+	// Execute the binary (function writes output to JSON_OUT file) with timeout
+	if err := fr.runBinary(ctx, binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
+		return "", err
+	}
+
+	// Read and validate output
+	return readAndValidateOutput(jsonOutPath, functionName, functionID)
+}
+
 // ensureBinaryReadyForExecution ensures the binary is ready for execution.
 // If the file doesn't exist, it fetches from DB, writes to disk, and performs
 // comprehensive filesystem checks (everything NOT checked in-memory during deployment).
 // If the file exists, it does nothing (let it fail if there's a problem).
 func (fr *FunctionRunner) ensureBinaryReadyForExecution(functionID int, binaryPath string) error {
 	// Check if file exists
-	if _, err := os.Stat(binaryPath); err == nil {
+	if checkBinaryExists(binaryPath) {
 		// File exists, do nothing - let it fail if there's a problem
 		return nil
 	}
@@ -248,120 +225,45 @@ func (fr *FunctionRunner) ensureBinaryReadyForExecution(functionID int, binaryPa
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	binaryData, err := fr.db.GetFunctionBinary(ctx, functionID)
+	binaryData, err := fr.fetchAndWriteBinary(ctx, functionID, binaryPath)
 	if err != nil {
-		return &ExecutionError{
-			Type:    "Database",
-			Message: "failed to retrieve function binary",
-			Err:     err,
-		}
+		return err
 	}
 
-	if len(binaryData) == 0 {
-		return &ExecutionError{
-			Type:    "Validation",
-			Message: "binary data from database is empty",
-		}
-	}
-
-	// Write binary to filesystem (cold start - may be slow)
-	if err := os.WriteFile(binaryPath, binaryData, 0755); err != nil {
-		return &ExecutionError{
-			Type:    "FileSystem",
-			Message: "failed to write binary file",
-			Err:     err,
-		}
-	}
-
-	// Perform comprehensive filesystem checks (architecture, dependencies, interpreter, etc.)
-	// These are checks that require the file to be on disk, not done during in-memory validation
-	checkResult, err := binary.CheckBinary(binaryPath)
-	if err != nil {
-		log.Printf("WARNING: Binary check failed: %v", err)
-	} else if checkResult != nil {
-		// Log all diagnostic information
-		for _, warning := range checkResult.Warnings {
-			log.Printf("Binary check warning: %s", warning)
-		}
-		for _, checkErr := range checkResult.Errors {
-			log.Printf("Binary check error: %s", checkErr)
-		}
-	}
-
-	// Ensure file is executable
-	if err := binary.EnsureExecutable(binaryPath); err != nil {
-		return &ExecutionError{
-			Type:    "FileSystem",
-			Message: err.Error(),
-			Err:     err,
-		}
+	// Perform comprehensive filesystem checks
+	if err := validateBinaryOnFilesystem(binaryPath); err != nil {
+		return err
 	}
 
 	log.Printf("Binary instantiated on filesystem: %s (size: %d bytes)", binaryPath, len(binaryData))
 	return nil
 }
 
-// runBinary executes the binary with the given arguments and environment variables.
-// The function must write its JSON output to the file specified in JSON_OUT environment variable.
-// stdout/stderr are captured separately for logging purposes.
-// The execution is subject to a timeout configured in FunctionRunner.
-func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, jsonOutPath string, envVars map[string]string) error {
-	// Create a context with timeout for function execution
-	execCtx, cancel := context.WithTimeout(ctx, fr.timeout)
-	defer cancel()
-
-	// Build environment variables slice for exec.Cmd
-	env := os.Environ() // Start with current environment
-	for key, value := range envVars {
-		env = append(env, fmt.Sprintf("%s=%s", key, value))
-	}
-	// Add JSON_OUT environment variable
-	env = append(env, fmt.Sprintf("JSON_OUT=%s", jsonOutPath))
-
-	// Execute binary with environment variables set and timeout context
-	cmd := exec.CommandContext(execCtx, binaryPath, jsonPath)
-	cmd.Env = env
-
-	// Log exact command for debugging
-	log.Printf("Executing command: %s %s", binaryPath, jsonPath)
-	log.Printf("Command path: %s", cmd.Path)
-	log.Printf("Command args: %v", cmd.Args)
-	log.Printf("JSON_OUT environment variable: %s", jsonOutPath)
-	log.Printf("Working directory: %s", cmd.Dir)
-	if cmd.Dir == "" {
-		if wd, err := os.Getwd(); err == nil {
-			log.Printf("Current working directory: %s", wd)
-		}
-	}
-
-	// Capture stdout and stderr separately for logging (function output goes to JSON_OUT file)
+// setupCommandPipes sets up stdout/stderr pipes for command execution.
+func setupCommandPipes(cmd *exec.Cmd) (io.ReadCloser, io.ReadCloser, error) {
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return &ExecutionError{
+		return nil, nil, &ExecutionError{
 			Type:    "Execution",
 			Message: "failed to create stdout pipe",
 			Err:     err,
 		}
 	}
+
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
-		return &ExecutionError{
+		return nil, nil, &ExecutionError{
 			Type:    "Execution",
 			Message: "failed to create stderr pipe",
 			Err:     err,
 		}
 	}
 
-	// Start the command
-	if err := cmd.Start(); err != nil {
-		return &ExecutionError{
-			Type:    "Execution",
-			Message: "failed to start function execution",
-			Err:     err,
-		}
-	}
+	return stdout, stderr, nil
+}
 
-	// Read stdout and stderr in parallel for logging
+// captureCommandOutput reads stdout/stderr in parallel.
+func captureCommandOutput(stdout, stderr io.ReadCloser) ([]byte, []byte, error) {
 	var stdoutData, stderrData []byte
 	var stdoutErr, stderrErr error
 	done := make(chan bool, 2)
@@ -375,11 +277,6 @@ func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, j
 		stderrData, stderrErr = io.ReadAll(stderr)
 		done <- true
 	}()
-
-	// Wait for command to complete or timeout
-	// Note: exec.CommandContext automatically sends SIGKILL to the process
-	// when the context times out, so we don't need to explicitly kill it
-	waitErr := cmd.Wait()
 
 	// Wait for stdout/stderr reading to complete
 	<-done
@@ -401,6 +298,11 @@ func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, j
 		log.Printf("Function stderr: %s", string(stderrData))
 	}
 
+	return stdoutData, stderrData, nil
+}
+
+// checkExecutionResult validates timeout and exit status.
+func (fr *FunctionRunner) checkExecutionResult(execCtx context.Context, waitErr error) error {
 	// Check if execution timed out
 	// exec.CommandContext automatically kills the process (SIGKILL) when context times out
 	if execCtx.Err() == context.DeadlineExceeded {
@@ -425,11 +327,167 @@ func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, j
 	return nil
 }
 
+// runBinary executes the binary with the given arguments and environment variables.
+// The function must write its JSON output to the file specified in JSON_OUT environment variable.
+// stdout/stderr are captured separately for logging purposes.
+// The execution is subject to a timeout configured in FunctionRunner.
+func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, jsonOutPath string, envVars map[string]string) error {
+	// Create a context with timeout for function execution
+	execCtx, cancel := context.WithTimeout(ctx, fr.timeout)
+	defer cancel()
+
+	// Build environment variables slice for exec.Cmd
+	env := utils.BuildCommandEnvironment(envVars, jsonOutPath)
+
+	// Execute binary with environment variables set and timeout context
+	cmd := exec.CommandContext(execCtx, binaryPath, jsonPath)
+	cmd.Env = env
+
+	// Log exact command for debugging
+	log.Printf("Executing command: %s %s", binaryPath, jsonPath)
+	log.Printf("Command path: %s", cmd.Path)
+	log.Printf("Command args: %v", cmd.Args)
+	log.Printf("JSON_OUT environment variable: %s", jsonOutPath)
+	log.Printf("Working directory: %s", cmd.Dir)
+	if cmd.Dir == "" {
+		if wd, err := os.Getwd(); err == nil {
+			log.Printf("Current working directory: %s", wd)
+		}
+	}
+
+	// Set up stdout/stderr pipes
+	stdout, stderr, err := setupCommandPipes(cmd)
+	if err != nil {
+		return err
+	}
+
+	// Start the command
+	if err := cmd.Start(); err != nil {
+		return &ExecutionError{
+			Type:    "Execution",
+			Message: "failed to start function execution",
+			Err:     err,
+		}
+	}
+
+	// Capture stdout/stderr output in parallel
+	_, _, err = captureCommandOutput(stdout, stderr)
+	if err != nil {
+		return err
+	}
+
+	// Wait for command to complete or timeout
+	// Note: exec.CommandContext automatically sends SIGKILL to the process
+	// when the context times out, so we don't need to explicitly kill it
+	waitErr := cmd.Wait()
+
+	// Check execution result
+	return fr.checkExecutionResult(execCtx, waitErr)
+}
+
+// createJSONInputFile validates data field, serializes to JSON, and writes file.
+func createJSONInputFile(jsonPath string, requestData map[string]interface{}) error {
+	// Extract and validate "data" field from request
+	dataField, exists := requestData["data"]
+	if !exists {
+		return &ExecutionError{
+			Type:    "Validation",
+			Message: "request body must contain 'data' field",
+		}
+	}
+
+	// Serialize the "data" field value to JSON
+	dataJSON, err := json.Marshal(dataField)
+	if err != nil {
+		return &ExecutionError{
+			Type:    "Serialization",
+			Message: "failed to serialize data field",
+			Err:     err,
+		}
+	}
+
+	// Write JSON file with the data field value
+	if err := os.WriteFile(jsonPath, dataJSON, 0644); err != nil {
+		return &ExecutionError{
+			Type:    "FileSystem",
+			Message: "failed to write JSON file",
+			Err:     err,
+		}
+	}
+
+	return nil
+}
+
+// checkBinaryExists checks if the binary file exists on the filesystem.
+func checkBinaryExists(binaryPath string) bool {
+	_, err := os.Stat(binaryPath)
+	return err == nil
+}
+
+// fetchAndWriteBinary retrieves binary from database and writes it to disk.
+func (fr *FunctionRunner) fetchAndWriteBinary(ctx context.Context, functionID int, binaryPath string) ([]byte, error) {
+	binaryData, err := fr.db.GetFunctionBinary(ctx, functionID)
+	if err != nil {
+		return nil, &ExecutionError{
+			Type:    "Database",
+			Message: "failed to retrieve function binary",
+			Err:     err,
+		}
+	}
+
+	if len(binaryData) == 0 {
+		return nil, &ExecutionError{
+			Type:    "Validation",
+			Message: "binary data from database is empty",
+		}
+	}
+
+	// Write binary to filesystem (cold start - may be slow)
+	if err := os.WriteFile(binaryPath, binaryData, 0755); err != nil {
+		return nil, &ExecutionError{
+			Type:    "FileSystem",
+			Message: "failed to write binary file",
+			Err:     err,
+		}
+	}
+
+	return binaryData, nil
+}
+
+// validateBinaryOnFilesystem performs comprehensive filesystem checks on the binary.
+func validateBinaryOnFilesystem(binaryPath string) error {
+	// Perform comprehensive filesystem checks (architecture, dependencies, interpreter, etc.)
+	// These are checks that require the file to be on disk, not done during in-memory validation
+	checkResult, err := binary.CheckBinary(binaryPath)
+	if err != nil {
+		log.Printf("WARNING: Binary check failed: %v", err)
+	} else if checkResult != nil {
+		// Log all diagnostic information
+		for _, warning := range checkResult.Warnings {
+			log.Printf("Binary check warning: %s", warning)
+		}
+		for _, checkErr := range checkResult.Errors {
+			log.Printf("Binary check error: %s", checkErr)
+		}
+	}
+
+	// Ensure file is executable
+	if err := binary.EnsureExecutable(binaryPath); err != nil {
+		return &ExecutionError{
+			Type:    "FileSystem",
+			Message: err.Error(),
+			Err:     err,
+		}
+	}
+
+	return nil
+}
+
 // CleanupOldBinaries removes old binary files for a function, keeping only the latest version.
 // This should be called after successful execution.
 func (fr *FunctionRunner) CleanupOldBinaries(functionID int) {
 	// Find all binaries matching pattern /tmp/trezo-funk/<id>-*
-	pattern := filepath.Join(funkCacheDir, fmt.Sprintf("%d-*", functionID))
+	pattern := filepath.Join(utils.FunkCacheDir, fmt.Sprintf("%d-*", functionID))
 	matches, err := filepath.Glob(pattern)
 	if err != nil {
 		return

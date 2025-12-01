@@ -19,7 +19,8 @@ func InitializeSchema(ctx context.Context, db *DB) error {
 		description TEXT,
 		"binary" BYTEA,
 		pid INTEGER,
-		restart_count INTEGER DEFAULT 0
+		restart_count INTEGER DEFAULT 0,
+		enabled BOOLEAN
 	);`
 
 	// Create environment table

@@ -89,6 +89,78 @@ func (s *DeploymentService) SetProcessRunner(processManager ProcessManager, proc
 	s.processRunner = processRunner
 }
 
+// checkExistingFunction checks if a function exists and returns its metadata.
+func (s *DeploymentService) checkExistingFunction(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+	// Check if db implements GetFunctionMetadata interface
+	dbWithMetadata, ok := s.db.(interface {
+		GetFunctionMetadata(ctx context.Context, name string) (*database.FunctionMetadata, error)
+	})
+	if !ok {
+		return nil, errors.New("database does not implement GetFunctionMetadata interface")
+	}
+
+	metadata, err := dbWithMetadata.GetFunctionMetadata(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return metadata, nil
+}
+
+// stopExistingProcess stops an existing running process for a function.
+func (s *DeploymentService) stopExistingProcess(ctx context.Context, functionID int, functionName string) error {
+	if s.processManager == nil || s.processRunner == nil {
+		return nil // No process management available, skip
+	}
+
+	// Check for existing PID
+	existingPID, err := s.processManager.GetProcessPID(ctx, functionID)
+	if err != nil {
+		log.Printf("Error checking for existing PID for function '%s' (ID: %d): %v", functionName, functionID, err)
+		return nil // Non-fatal error, continue deployment
+	}
+
+	if existingPID != nil {
+		log.Printf("Found existing running process with PID %d for function '%s' (ID: %d), stopping it before deployment", *existingPID, functionName, functionID)
+		if err := s.processRunner.StopProcess(ctx, functionID, *existingPID); err != nil {
+			return fmt.Errorf("failed to stop existing process: %v", err)
+		}
+		log.Printf("Successfully stopped existing process for function '%s'", functionName)
+	} else {
+		log.Printf("No existing running process found for function '%s' (ID: %d)", functionName, functionID)
+	}
+
+	return nil
+}
+
+// startLongRunningProcess starts a long-running process for a function.
+func (s *DeploymentService) startLongRunningProcess(ctx context.Context, functionID int, functionName string, binaryData []byte, envVars map[string]string) error {
+	if s.processRunner == nil {
+		log.Printf("WARNING: Long-running process detected for function '%s' but processRunner is nil", functionName)
+		return nil // Non-fatal, just log warning
+	}
+
+	log.Printf("Starting long-running process for function '%s' (ID: %d)", functionName, functionID)
+	if err := s.processRunner.StartProcess(ctx, functionID, functionName, binaryData, envVars); err != nil {
+		log.Printf("Failed to start long-running process for function '%s': %v", functionName, err)
+		return fmt.Errorf("failed to start long-running process: %v", err)
+	}
+	log.Printf("Successfully started long-running process for function '%s' (ID: %d)", functionName, functionID)
+
+	return nil
+}
+
+// filterProcessEnvVar removes PROCESS=true from env vars before storing in database.
+func (s *DeploymentService) filterProcessEnvVar(envVars map[string]string) map[string]string {
+	filtered := make(map[string]string)
+	for k, v := range envVars {
+		if k != "PROCESS" {
+			filtered[k] = v
+		}
+	}
+	return filtered
+}
+
 // Deploy processes a deployment request and returns a result or error.
 func (s *DeploymentService) Deploy(ctx context.Context, r *http.Request) (*DeploymentResult, *DeploymentError) {
 	// Parse multipart form data
@@ -101,7 +173,7 @@ func (s *DeploymentService) Deploy(ctx context.Context, r *http.Request) (*Deplo
 	}
 
 	// Validate request
-	if err := s.validateRequest(req); err != nil {
+	if err := s.validateDeploymentRequest(req); err != nil {
 		return nil, &DeploymentError{
 			Type:    ErrorTypeValidation,
 			Message: err.Error(),
@@ -116,46 +188,22 @@ func (s *DeploymentService) Deploy(ctx context.Context, r *http.Request) (*Deplo
 	// Processes must be stopped on re-deployment. If there's a PID in the database,
 	// it means there's a running process that needs to be stopped.
 	if s.processManager != nil && s.processRunner != nil {
-		// Check if function exists by trying to get metadata
-		// We'll use a type assertion to check if db implements GetFunctionMetadata
-		if dbWithMetadata, ok := s.db.(interface {
-			GetFunctionMetadata(ctx context.Context, name string) (*database.FunctionMetadata, error)
-		}); ok {
-			metadata, err := dbWithMetadata.GetFunctionMetadata(ctx, req.Name)
-			if err == nil {
-				log.Printf("Function '%s' exists (ID: %d), checking for existing running process", req.Name, metadata.ID)
-				// Function exists, check for existing PID
-				existingPID, err := s.processManager.GetProcessPID(ctx, metadata.ID)
-				if err != nil {
-					log.Printf("Error checking for existing PID for function '%s' (ID: %d): %v", req.Name, metadata.ID, err)
-				} else if existingPID != nil {
-					log.Printf("Found existing running process with PID %d for function '%s' (ID: %d), stopping it before deployment", *existingPID, req.Name, metadata.ID)
-					// Stop existing process
-					if err := s.processRunner.StopProcess(ctx, metadata.ID, *existingPID); err != nil {
-						return nil, &DeploymentError{
-							Type:    ErrorTypeProcess,
-							Message: fmt.Sprintf("failed to stop existing process: %v", err),
-						}
-					}
-					log.Printf("Successfully stopped existing process for function '%s'", req.Name)
-				} else {
-					log.Printf("No existing running process found for function '%s' (ID: %d)", req.Name, metadata.ID)
+		metadata, err := s.checkExistingFunction(ctx, req.Name)
+		if err == nil {
+			log.Printf("Function '%s' exists (ID: %d), checking for existing running process", req.Name, metadata.ID)
+			if err := s.stopExistingProcess(ctx, metadata.ID, req.Name); err != nil {
+				return nil, &DeploymentError{
+					Type:    ErrorTypeProcess,
+					Message: err.Error(),
 				}
-			} else {
-				log.Printf("Function '%s' does not exist yet (new deployment): %v", req.Name, err)
 			}
 		} else {
-			log.Printf("Database does not implement GetFunctionMetadata interface, skipping existing process check")
+			log.Printf("Function '%s' does not exist yet (new deployment): %v", req.Name, err)
 		}
 	}
 
 	// Filter out PROCESS=true from envVars before storing in database
-	envVarsForDB := make(map[string]string)
-	for k, v := range req.EnvVars {
-		if k != "PROCESS" {
-			envVarsForDB[k] = v
-		}
-	}
+	envVarsForDB := s.filterProcessEnvVar(req.EnvVars)
 
 	// Perform database upsert
 	result, err := s.db.UpsertFunction(ctx, req.Name, req.Description, req.Binary, envVarsForDB)
@@ -167,18 +215,13 @@ func (s *DeploymentService) Deploy(ctx context.Context, r *http.Request) (*Deplo
 	}
 
 	// If this is a long-running process, start it
-	if isLongRunning && s.processRunner != nil {
-		log.Printf("Starting long-running process for function '%s' (ID: %d)", result.Name, result.ID)
-		if err := s.processRunner.StartProcess(ctx, result.ID, result.Name, req.Binary, req.EnvVars); err != nil {
-			log.Printf("Failed to start long-running process for function '%s': %v", result.Name, err)
+	if isLongRunning {
+		if err := s.startLongRunningProcess(ctx, result.ID, result.Name, req.Binary, req.EnvVars); err != nil {
 			return nil, &DeploymentError{
 				Type:    ErrorTypeProcess,
-				Message: fmt.Sprintf("failed to start long-running process: %v", err),
+				Message: err.Error(),
 			}
 		}
-		log.Printf("Successfully started long-running process for function '%s' (ID: %d)", result.Name, result.ID)
-	} else if isLongRunning {
-		log.Printf("WARNING: Long-running process detected for function '%s' but processRunner is nil", result.Name)
 	} else {
 		log.Printf("Function '%s' is not a long-running process (PROCESS != true)", result.Name)
 	}
@@ -193,30 +236,46 @@ func (s *DeploymentService) Deploy(ctx context.Context, r *http.Request) (*Deplo
 	}, nil
 }
 
-// parseRequest parses the multipart form and extracts all fields into a DeploymentRequest.
-func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, error) {
+// parseMultipartForm parses the multipart form and sets size limits.
+func (s *DeploymentService) parseMultipartForm(r *http.Request) error {
 	// Limit request size
 	r.Body = http.MaxBytesReader(nil, r.Body, maxRequestSize)
 
 	// Parse multipart form
 	if err := r.ParseMultipartForm(maxRequestSize); err != nil {
 		if err == http.ErrNotMultipart {
-			return nil, errors.New("request must be multipart/form-data")
+			return errors.New("request must be multipart/form-data")
 		}
-		return nil, errors.New("request body too large")
+		return errors.New("request body too large")
 	}
-	defer r.MultipartForm.RemoveAll()
+	return nil
+}
 
-	// Extract name
-	name := r.FormValue("name")
+// extractFormFields extracts name and description fields from the form.
+func (s *DeploymentService) extractFormFields(r *http.Request) (name string, description string, error error) {
+	name = r.FormValue("name")
 	if name == "" {
-		return nil, errors.New("name field is required")
+		return "", "", errors.New("name field is required")
+	}
+	description = r.FormValue("description")
+	return name, description, nil
+}
+
+// validateBinaryData validates binary data format and size.
+func (s *DeploymentService) validateBinaryData(binaryData []byte) error {
+	// Check if file is empty
+	if len(binaryData) == 0 {
+		return errors.New("file cannot be empty")
 	}
 
-	// Extract description (optional)
-	description := r.FormValue("description")
+	// Validate binary format using binary library
+	binary.ValidateBinaryInMemory(binaryData)
 
-	// Extract binary file
+	return nil
+}
+
+// extractBinaryFile extracts the binary file from the form.
+func (s *DeploymentService) extractBinaryFile(r *http.Request) ([]byte, error) {
 	file, _, err := r.FormFile("file")
 	if err != nil {
 		if err == http.ErrMissingFile {
@@ -232,15 +291,23 @@ func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, e
 		return nil, fmt.Errorf("failed to read file data: %v", err)
 	}
 
-	// Check if file is empty
-	if len(binaryData) == 0 {
-		return nil, errors.New("file cannot be empty")
+	// Validate binary data
+	if err := s.validateBinaryData(binaryData); err != nil {
+		return nil, err
 	}
 
-	// Validate binary format using binary library
-	binary.ValidateBinaryInMemory(binaryData)
+	return binaryData, nil
+}
 
-	// Extract and parse environment variables
+// validateEnvironmentVariables validates environment variables format.
+func (s *DeploymentService) validateEnvironmentVariables(envVars map[string]string) error {
+	// Environment variables are validated during JSON parsing
+	// Additional validation can be added here if needed
+	return nil
+}
+
+// extractEnvironmentVariables extracts and parses environment variables from the form.
+func (s *DeploymentService) extractEnvironmentVariables(r *http.Request) (map[string]string, error) {
 	envVarsJSON := r.FormValue("env")
 	envVars := make(map[string]string)
 
@@ -254,6 +321,40 @@ func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, e
 		log.Printf("No environment variables provided in request")
 	}
 
+	// Validate environment variables
+	if err := s.validateEnvironmentVariables(envVars); err != nil {
+		return nil, err
+	}
+
+	return envVars, nil
+}
+
+// parseRequest parses the multipart form and extracts all fields into a DeploymentRequest.
+func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, error) {
+	// Parse multipart form
+	if err := s.parseMultipartForm(r); err != nil {
+		return nil, err
+	}
+	defer r.MultipartForm.RemoveAll()
+
+	// Extract form fields
+	name, description, err := s.extractFormFields(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Extract binary file
+	binaryData, err := s.extractBinaryFile(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Extract environment variables
+	envVars, err := s.extractEnvironmentVariables(r)
+	if err != nil {
+		return nil, err
+	}
+
 	return &DeploymentRequest{
 		Name:        name,
 		Description: description,
@@ -262,8 +363,8 @@ func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, e
 	}, nil
 }
 
-// validateRequest validates the DeploymentRequest using the validator.
-func (s *DeploymentService) validateRequest(req *DeploymentRequest) error {
+// validateDeploymentRequest validates the DeploymentRequest using the validator.
+func (s *DeploymentService) validateDeploymentRequest(req *DeploymentRequest) error {
 	if err := s.validator.Struct(req); err != nil {
 		// Format validation errors
 		errorMsg := "validation failed"

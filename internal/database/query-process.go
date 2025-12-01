@@ -15,6 +15,7 @@ type ProcessFunction struct {
 	RestartCount int
 	Binary       []byte
 	EnvVars      map[string]string
+	Enabled      *bool
 }
 
 // UpdateProcessPID updates the PID for a function.
@@ -54,12 +55,26 @@ func (db *DB) IncrementRestartCount(ctx context.Context, functionID int) error {
 	return nil
 }
 
-// GetAllProcessFunctions retrieves all functions with non-null PID.
+// ResetRestartCount resets the restart_count to 0 for a function.
+func (db *DB) ResetRestartCount(ctx context.Context, functionID int) error {
+	_, err := db.Pool.Exec(ctx,
+		"UPDATE function SET restart_count = 0 WHERE id = $1",
+		functionID)
+	if err != nil {
+		return fmt.Errorf("failed to reset restart count: %w", err)
+	}
+	return nil
+}
+
+// GetAllProcessFunctions retrieves all enabled process functions (running or stopped).
+// A function is a process if it has enabled set (true/false) or has/had a PID.
+// Returns processes where enabled IS NULL OR enabled = true (excludes disabled processes).
+// Includes both running processes (has PID) and stopped processes (no PID) that are enabled.
 func (db *DB) GetAllProcessFunctions(ctx context.Context) ([]ProcessFunction, error) {
 	rows, err := db.Pool.Query(ctx,
-		`SELECT f.id, f.name, f.pid, f.restart_count, f."binary"
+		`SELECT f.id, f.name, f.pid, f.restart_count, f."binary", f.enabled
 		 FROM function f
-		 WHERE f.pid IS NOT NULL`)
+		 WHERE (f.enabled IS NOT NULL OR f.pid IS NOT NULL) AND (f.enabled IS NULL OR f.enabled = true)`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query process functions: %w", err)
 	}
@@ -69,11 +84,13 @@ func (db *DB) GetAllProcessFunctions(ctx context.Context) ([]ProcessFunction, er
 	for rows.Next() {
 		var pf ProcessFunction
 		var pid *int
-		err := rows.Scan(&pf.ID, &pf.Name, &pid, &pf.RestartCount, &pf.Binary)
+		var enabled *bool
+		err := rows.Scan(&pf.ID, &pf.Name, &pid, &pf.RestartCount, &pf.Binary, &enabled)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan process function: %w", err)
 		}
 		pf.PID = pid
+		pf.Enabled = enabled
 
 		// Get environment variables for this function
 		envVars, err := db.GetFunctionEnvVars(ctx, pf.ID)
@@ -101,5 +118,98 @@ func (db *DB) ClearProcessPID(ctx context.Context, functionID int) error {
 		return fmt.Errorf("failed to clear process PID: %w", err)
 	}
 	return nil
+}
+
+// SetProcessEnabled sets the enabled flag for a function.
+func (db *DB) SetProcessEnabled(ctx context.Context, functionID int, enabled bool) error {
+	_, err := db.Pool.Exec(ctx,
+		"UPDATE function SET enabled = $1 WHERE id = $2",
+		enabled, functionID)
+	if err != nil {
+		return fmt.Errorf("failed to set process enabled: %w", err)
+	}
+	return nil
+}
+
+// GetProcessEnabled retrieves the enabled state for a function.
+// Returns nil if function not found, true/false if enabled is set, or nil if enabled is NULL (which means enabled).
+func (db *DB) GetProcessEnabled(ctx context.Context, functionID int) (*bool, error) {
+	var enabled *bool
+	err := db.Pool.QueryRow(ctx,
+		"SELECT enabled FROM function WHERE id = $1",
+		functionID).Scan(&enabled)
+	if err == pgx.ErrNoRows {
+		return nil, fmt.Errorf("function not found: id=%d", functionID)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to query process enabled: %w", err)
+	}
+	return enabled, nil
+}
+
+// FunctionOverview represents a function with its process status for the overview endpoint.
+type FunctionOverview struct {
+	Name         string
+	IsProcess    bool
+	ProcessStatus *ProcessStatus
+}
+
+// ProcessStatus represents the process status information.
+type ProcessStatus struct {
+	Enabled      bool
+	RestartCount int
+	Running      bool
+}
+
+// GetAllFunctions retrieves all functions with their process status for the overview endpoint.
+func (db *DB) GetAllFunctions(ctx context.Context) ([]FunctionOverview, error) {
+	rows, err := db.Pool.Query(ctx,
+		`SELECT f.name, f.pid, f.enabled, f.restart_count
+		 FROM function f
+		 ORDER BY f.name`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query functions: %w", err)
+	}
+	defer rows.Close()
+
+	var functions []FunctionOverview
+	for rows.Next() {
+		var name string
+		var pid *int
+		var enabled *bool
+		var restartCount int
+		err := rows.Scan(&name, &pid, &enabled, &restartCount)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan function: %w", err)
+		}
+
+		fo := FunctionOverview{
+			Name: name,
+		}
+
+		// Determine if this is a process (has PID or enabled flag set)
+		isProcess := pid != nil || enabled != nil
+		fo.IsProcess = isProcess
+
+		if isProcess {
+			// Check if process is running
+			running := pid != nil
+			// enabled is true if NULL or true
+			enabledValue := enabled == nil || *enabled
+			fo.ProcessStatus = &ProcessStatus{
+				Enabled:      enabledValue,
+				RestartCount: restartCount,
+				Running:      running,
+			}
+		}
+
+		functions = append(functions, fo)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating functions: %w", err)
+	}
+
+	return functions, nil
 }
 

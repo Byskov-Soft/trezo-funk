@@ -64,13 +64,23 @@ func main() {
 		Status:  "success",
 	}
 
-	// Marshal to JSON and output to STDOUT
+	// Marshal to JSON
 	outputJSON, err := json.Marshal(output)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to marshal output: %v\n", err)
 		os.Exit(1)
 	}
 
-	fmt.Println(string(outputJSON))
+	// Write output to file specified in JSON_OUT environment variable
+	jsonOutPath := os.Getenv("JSON_OUT")
+	if jsonOutPath == "" {
+		fmt.Fprintf(os.Stderr, "JSON_OUT environment variable is not set\n")
+		os.Exit(1)
+	}
+
+	if err := os.WriteFile(jsonOutPath, outputJSON, 0644); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to write output file: %v\n", err)
+		os.Exit(1)
+	}
 }
 

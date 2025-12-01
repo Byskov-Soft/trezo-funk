@@ -73,9 +73,11 @@ func (ps *ProcessScheduler) run(ctx context.Context) {
 	}
 }
 
-// checkProcesses queries all processes and restarts any that have died.
+// checkProcesses queries all enabled processes and starts/restarts them as needed.
+// It handles both stopped processes (no PID) and running processes (has PID).
+// Disabled processes (enabled=false) are excluded from monitoring.
 func (ps *ProcessScheduler) checkProcesses(ctx context.Context) {
-	// Query all functions with non-null PID
+	// Query all enabled process functions (running or stopped)
 	processes, err := ps.db.GetAllProcessFunctions(ctx)
 	if err != nil {
 		log.Printf("Failed to query process functions: %v", err)
@@ -95,17 +97,46 @@ func (ps *ProcessScheduler) checkProcesses(ctx context.Context) {
 
 	for _, pf := range processes {
 		if pf.PID == nil {
+			// Process is stopped but enabled - start it
+			log.Printf("Process for function '%s' (ID: %d) is stopped, starting it", pf.Name, pf.ID)
+
+			// Check restart count against limit
+			if pf.RestartCount >= maxProcessTry {
+				log.Printf("Function '%s' (ID: %d) has exceeded max restart attempts (%d), disabling process", pf.Name, pf.ID, maxProcessTry)
+				// Disable the process instead of clearing PID (since PID is already NULL)
+				if err := ps.db.SetProcessEnabled(ctx, pf.ID, false); err != nil {
+					log.Printf("Failed to disable process for function %d: %v", pf.ID, err)
+				}
+				continue
+			}
+
+			// Increment restart count
+			if err := ps.db.IncrementRestartCount(ctx, pf.ID); err != nil {
+				log.Printf("Failed to increment restart count for function %d: %v", pf.ID, err)
+				continue
+			}
+
+			// Start the process
+			log.Printf("Starting process for function '%s' (ID: %d, restart count: %d)", pf.Name, pf.ID, pf.RestartCount+1)
+			if err := ps.processRunner.StartProcess(ctx, pf.ID, pf.Name, pf.Binary, pf.EnvVars); err != nil {
+				log.Printf("Failed to start process for function '%s' (ID: %d): %v", pf.Name, pf.ID, err)
+			} else {
+				log.Printf("Successfully started process for function '%s' (ID: %d)", pf.Name, pf.ID)
+			}
 			continue
 		}
 
-		// Check if process is still running
+		// Process has PID - check if it's still running
 		if !ps.isProcessRunning(*pf.PID) {
 			log.Printf("Process %d (function '%s', ID: %d) is not running", *pf.PID, pf.Name, pf.ID)
 
 			// Check restart count against limit
 			if pf.RestartCount >= maxProcessTry {
-				log.Printf("Function '%s' (ID: %d) has exceeded max restart attempts (%d), stopping restart attempts", pf.Name, pf.ID, maxProcessTry)
-				// Clear PID to stop monitoring
+				log.Printf("Function '%s' (ID: %d) has exceeded max restart attempts (%d), disabling process", pf.Name, pf.ID, maxProcessTry)
+				// Disable the process and clear PID
+				if err := ps.db.SetProcessEnabled(ctx, pf.ID, false); err != nil {
+					log.Printf("Failed to disable process for function %d: %v", pf.ID, err)
+				}
 				if err := ps.db.ClearProcessPID(ctx, pf.ID); err != nil {
 					log.Printf("Failed to clear PID for function %d: %v", pf.ID, err)
 				}

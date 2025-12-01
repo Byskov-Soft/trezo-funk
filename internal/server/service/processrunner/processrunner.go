@@ -109,6 +109,22 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 	pid := cmd.Process.Pid
 	log.Printf("Started long-running process for function '%s' (ID: %d) with PID: %d", functionName, functionID, pid)
 
+	// Spawn a goroutine to reap the process when it exits (prevents zombie processes)
+	// This must be done on the original cmd object, not os.FindProcess()
+	go func() {
+		waitErr := cmd.Wait()
+		if waitErr != nil {
+			log.Printf("Process %d (function '%s', ID: %d) exited with error: %v", pid, functionName, functionID, waitErr)
+		} else {
+			log.Printf("Process %d (function '%s', ID: %d) exited normally", pid, functionName, functionID)
+		}
+		// Clear PID from database when process exits
+		// Use background context since the original context may be cancelled
+		if err := pr.db.ClearProcessPID(context.Background(), functionID); err != nil {
+			log.Printf("Failed to clear PID from database after process exit: %v", err)
+		}
+	}()
+
 	// Store PID in database
 	log.Printf("Storing PID %d in database for function ID %d", pid, functionID)
 	if err := pr.db.UpdateProcessPID(ctx, functionID, &pid); err != nil {

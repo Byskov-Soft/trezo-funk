@@ -190,9 +190,22 @@ This guide helps you structure a monorepo to efficiently build, test, and deploy
 Functions deployed to trezo-funk must:
 
 1. Be standalone Go binaries (compiled executables)
-2. Accept a JSON file path as the first command-line argument (`os.Args[1]`)
+2. Accept a JSON file path as the first command-line argument (`os.Args[1]`) containing the input data
 3. Read environment variables from the process environment (`os.Environ()`)
-4. Output valid JSON to stdout
+4. Write valid JSON output to the file specified in the `JSON_OUT` environment variable
+
+### Function Execution Contract
+
+When trezo-funk executes your function, it:
+
+1. **Passes input data**: The input JSON is written to a temporary file, and the file path is passed as the first command-line argument (`os.Args[1]`)
+2. **Sets environment variables**:
+   - `JSON_OUT`: The path where your function must write its JSON output
+   - Any custom environment variables configured during deployment
+3. **Expects output**: Your function must write valid JSON to the file specified in `JSON_OUT`
+4. **Validates output**: The runner validates that the output file contains valid JSON
+
+**Important**: Your function **must** write to the file specified in `JSON_OUT`. Writing to stdout will not work - the runner reads the output from the `JSON_OUT` file.
 
 ## Recommended Repository Structure
 
@@ -817,11 +830,19 @@ func ReadInput(path string) (map[string]interface{}, error) {
     return result, nil
 }
 
-// WriteOutput writes JSON output to stdout
+// WriteOutput writes JSON output to the file specified in JSON_OUT environment variable
 func WriteOutput(data interface{}) error {
-    encoder := json.NewEncoder(os.Stdout)
-    encoder.SetIndent("", "  ")
-    return encoder.Encode(data)
+    jsonOutPath := os.Getenv("JSON_OUT")
+    if jsonOutPath == "" {
+        return fmt.Errorf("JSON_OUT environment variable is not set")
+    }
+
+    outputJSON, err := json.Marshal(data)
+    if err != nil {
+        return fmt.Errorf("failed to marshal output: %w", err)
+    }
+
+    return os.WriteFile(jsonOutPath, outputJSON, 0644)
 }
 
 // GetEnvVar retrieves an environment variable with optional default
