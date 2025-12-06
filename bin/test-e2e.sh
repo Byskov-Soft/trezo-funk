@@ -152,13 +152,24 @@ wait_for_server() {
 
 # Main execution
 main() {
+    # Check for optional test name argument
+    TEST_NAME="${1:-}"
+    
     echo -e "${BLUE}Starting E2E test environment...${NC}"
+    if [ -n "$TEST_NAME" ]; then
+        echo -e "${YELLOW}Running single test: $TEST_NAME${NC}"
+    fi
     echo ""
     
     # Generate API key for e2e tests (64 characters) - must be done before starting containers
     E2E_API_KEY=$(openssl rand -hex 32)
     export API_KEY="$E2E_API_KEY"
     echo -e "${BLUE}Generated API key for E2E tests${NC}"
+    
+    # Generate JWT secret for e2e tests (64 characters) - must be done before starting containers
+    E2E_JWT_SECRET=$(openssl rand -hex 32)
+    export JWT_SECRET="$E2E_JWT_SECRET"
+    echo -e "${BLUE}Generated JWT secret for E2E tests${NC}"
     
     # Step 1: Start all services
     echo -e "${BLUE}Step 1: Starting test services...${NC}"
@@ -188,14 +199,37 @@ main() {
         exit 1
     fi
     
-    # Step 5: Build test function binary
+    # Step 5: Build test function binaries
     echo ""
-    echo -e "${BLUE}Step 2: Building test function binary...${NC}"
+    echo -e "${BLUE}Step 2: Building test function binaries...${NC}"
     cd "$PROJECT_ROOT"
-    if go build -o e2e-tests/testdata/test-function e2e-tests/testdata/test-function.go; then
+    # Build for Linux amd64 (server runs in Alpine container, typically amd64)
+    # CGO_ENABLED=0 creates statically linked binaries that work across all Linux distributions
+    if CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o e2e-tests/testdata/test-function e2e-tests/testdata/test-function.go; then
         echo -e "${GREEN}✓ Test function binary built${NC}"
     else
         echo -e "${RED}✗ Failed to build test function binary${NC}"
+        exit 1
+    fi
+    
+    if CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o e2e-tests/testdata/caller-function e2e-tests/testdata/caller-function.go; then
+        echo -e "${GREEN}✓ Caller function binary built${NC}"
+    else
+        echo -e "${RED}✗ Failed to build caller function binary${NC}"
+        exit 1
+    fi
+    
+    if CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o e2e-tests/testdata/process-caller-function e2e-tests/testdata/process-caller-function.go; then
+        echo -e "${GREEN}✓ Process caller function binary built${NC}"
+    else
+        echo -e "${RED}✗ Failed to build process caller function binary${NC}"
+        exit 1
+    fi
+    
+    if CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o e2e-tests/testdata/login-function e2e-tests/testdata/login-function.go; then
+        echo -e "${GREEN}✓ Login function binary built${NC}"
+    else
+        echo -e "${RED}✗ Failed to build login function binary${NC}"
         exit 1
     fi
     
@@ -210,20 +244,35 @@ main() {
     export DB_USER=test_user
     export DB_PASSWORD=test_password
     export DB_NAME=test_db
-    # API_KEY is already exported above
+    # API_KEY and JWT_SECRET are already exported above
     export SERVER_URL="$SERVER_URL"
     
     # Run Go e2e tests
-    if go test ./e2e-tests/... -v; then
-        echo ""
-        echo -e "${GREEN}✓ All E2E tests passed${NC}"
+    if [ -n "$TEST_NAME" ]; then
+        # Run specific test
+        TEST_CMD="go test ./e2e-tests -run \"^${TEST_NAME}$\" -v"
+        echo -e "${BLUE}Running: $TEST_CMD${NC}"
+        if eval "$TEST_CMD"; then
+            echo ""
+            echo -e "${GREEN}✓ Test $TEST_NAME passed${NC}"
+        else
+            echo ""
+            echo -e "${RED}✗ Test $TEST_NAME failed${NC}"
+            exit 1
+        fi
     else
-        echo ""
-        echo -e "${RED}✗ E2E tests failed${NC}"
-        exit 1
+        # Run all tests
+        if go test ./e2e-tests/... -v; then
+            echo ""
+            echo -e "${GREEN}✓ All E2E tests passed${NC}"
+        else
+            echo ""
+            echo -e "${RED}✗ E2E tests failed${NC}"
+            exit 1
+        fi
     fi
 }
 
-# Run main function
-main
+# Run main function with any arguments
+main "$@"
 

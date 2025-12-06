@@ -11,9 +11,11 @@ import (
 
 // Output represents the JSON structure output by the test function
 type Output struct {
-	EnvVars map[string]string `json:"env_vars"`
-	Input   interface{}       `json:"input"`
-	Status  string            `json:"status"`
+	EnvVars    map[string]string `json:"env_vars"`
+	Input      interface{}       `json:"input"`
+	Status     string            `json:"status"`
+	InternalKey string           `json:"internal_key"` // Removed omitempty to always show if INTERNAL_KEY is injected
+	InternalKeyLength int        `json:"internal_key_length"`
 }
 
 func main() {
@@ -57,11 +59,25 @@ func main() {
 		}
 	}
 
+	// Read INTERNAL_KEY if available
+	internalKey := os.Getenv("INTERNAL_KEY")
+	internalKeyLength := 0
+	if internalKey != "" {
+		internalKeyLength = len(internalKey)
+	} else {
+		// Log to stderr if INTERNAL_KEY is missing (for debugging)
+		fmt.Fprintf(os.Stderr, "WARNING: INTERNAL_KEY environment variable is not set\n")
+	}
+
 	// Create output structure
+	// Note: InternalKey uses omitempty, so it will be omitted if empty
+	// This is intentional - we want to see if INTERNAL_KEY is actually injected
 	output := Output{
-		EnvVars: envVars,
-		Input:   input,
-		Status:  "success",
+		EnvVars:          envVars,
+		Input:            input,
+		Status:           "success",
+		InternalKey:       internalKey,
+		InternalKeyLength: internalKeyLength,
 	}
 
 	// Marshal to JSON

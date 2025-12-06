@@ -15,7 +15,8 @@ RUN go mod download
 COPY . .
 
 # Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o /app/server ./cmd/server
+# CGO_ENABLED=0 creates statically linked binaries that work across all Linux distributions
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -o /app/server ./cmd/server
 
 # Runtime stage
 FROM alpine:latest

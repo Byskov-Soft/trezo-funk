@@ -19,16 +19,32 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 	// Public routes (no authentication required)
 	router.Get("/health", api.Health(s.db))
 
+	// Auth login route (public, no authentication required)
+	router.Post("/api/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		api.Login(s.db, s.cfg, s.jwtManager)(w, r)
+	})
+
+	// Block direct access to login function via /api/funk/login
+	router.Post("/api/funk/login", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"error": "not found"}`))
+	})
+
+	// Funk route (handles authentication internally based on function type)
+	// Use closure to access internalKeyManager, jwtManager, and config at request time
+	router.Post("/api/funk/{function-name}", func(w http.ResponseWriter, r *http.Request) {
+		api.Funk(s.db, s.cfg, s.internalKeyManager, s.jwtManager)(w, r)
+	})
+
 		// Protected routes (require authentication)
 		router.Group(func(r chi.Router) {
 			r.Use(middleware.RequireAPIKey(s.cfg))
 			
-			r.Get("/api/test", api.Test())
 			// Use closure to access processManager and processRunner at request time
 			r.Post("/api/deploy", func(w http.ResponseWriter, r *http.Request) {
 				api.Deploy(s.db, s.processManager, s.processRunner)(w, r)
 			})
-			r.Post("/api/funk/{function-name}", api.Funk(s.db, s.cfg))
 			
 			// Resource deletion endpoint (unified endpoint for functions and processes)
 			r.Delete("/api/resource/{name}/delete", func(w http.ResponseWriter, r *http.Request) {

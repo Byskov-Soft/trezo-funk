@@ -136,3 +136,17 @@ func TestClose_RealDatabase(t *testing.T) {
 	}
 }
 
+// setupTestDB creates a database connection and initializes schema for testing
+// This helper function is shared across all query test files
+func setupTestDB(t *testing.T) *DB {
+	t.Helper()
+	ctx := context.Background()
+	cfg := GetTestConfig(t)
+
+	db, err := ConnectAndInitializeSchema(ctx, cfg)
+	if err != nil {
+		t.Fatalf("Failed to setup test database: %v", err)
+	}
+	return db
+}
+

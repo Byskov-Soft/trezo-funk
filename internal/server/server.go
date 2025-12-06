@@ -9,6 +9,8 @@ import (
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/deployer"
+	"trezo-funk/internal/server/service/internalkeymanager"
+	"trezo-funk/internal/server/service/jwtmanager"
 	"trezo-funk/internal/server/service/processmanager"
 
 	"github.com/go-chi/chi/v5"
@@ -24,6 +26,8 @@ type Server struct {
 	processManager        deployer.ProcessManager
 	processRunner         deployer.ProcessRunner
 	processManagementSvc  *processmanager.ProcessManagementService
+	internalKeyManager   *internalkeymanager.InternalKeyManager
+	jwtManager           *jwtmanager.JWTManager
 }
 
 // New creates a new HTTP server with Chi router
@@ -88,6 +92,30 @@ func (s *Server) SetProcessServices(processManager deployer.ProcessManager, proc
 	}
 	
 	log.Printf("Process services configured: processManager=%v, processRunner=%v", processManager != nil, processRunner != nil)
+}
+
+// SetInternalKeyManager sets the internal key manager for function execution.
+func (s *Server) SetInternalKeyManager(ikm *internalkeymanager.InternalKeyManager) {
+	s.internalKeyManager = ikm
+	log.Printf("Internal key manager configured")
+}
+
+// InternalKeyManager returns the internal key manager.
+func (s *Server) InternalKeyManager() *internalkeymanager.InternalKeyManager {
+	return s.internalKeyManager
+}
+
+// SetJWTManager sets the JWT manager for authentication.
+func (s *Server) SetJWTManager(jm *jwtmanager.JWTManager) {
+	s.jwtManager = jm
+	if jm != nil {
+		log.Printf("JWT manager configured")
+	}
+}
+
+// JWTManager returns the JWT manager.
+func (s *Server) JWTManager() *jwtmanager.JWTManager {
+	return s.jwtManager
 }
 
 // Start begins listening for HTTP requests

@@ -13,6 +13,16 @@ type ProcessRunner interface {
 	StopProcess(ctx context.Context, functionID int, pid int) error
 }
 
+// ProcessManagementServiceInterface defines the interface for process management operations.
+// This interface is used by HTTP handlers to enable unit testing with mocks.
+type ProcessManagementServiceInterface interface {
+	DisableProcess(ctx context.Context, functionName string) (*ProcessResult, error)
+	EnableProcess(ctx context.Context, functionName string) (*ProcessResult, error)
+	StartProcess(ctx context.Context, functionName string) (*StartProcessResult, error)
+	StopProcess(ctx context.Context, functionName string) (*StopProcessResult, error)
+	GetProcessOverview(ctx context.Context) ([]database.FunctionOverview, error)
+}
+
 // ProcessManagementService handles process lifecycle management.
 type ProcessManagementService struct {
 	db            database.ProcessManager

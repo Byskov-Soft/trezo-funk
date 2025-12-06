@@ -600,3 +600,70 @@ func TestParseCORSOrigins_WithWhitespace(t *testing.T) {
 	}
 }
 
+func TestLoad_JWTConfiguration(t *testing.T) {
+	os.Clearenv()
+	os.Setenv("DB_USER", "testuser")
+	os.Setenv("DB_PASSWORD", "testpass")
+	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DISABLE_AUTH", "true")
+	os.Setenv("JWT_SECRET", "my-secret-key-that-is-at-least-32-characters-long")
+	os.Setenv("JWT_EXPIRATION", "1h")
+
+	defer os.Clearenv()
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	if cfg.Auth.JWT.Secret != "my-secret-key-that-is-at-least-32-characters-long" {
+		t.Errorf("Expected JWT.Secret to be set, got '%s'", cfg.Auth.JWT.Secret)
+	}
+	if cfg.Auth.JWT.Expiration != 1*time.Hour {
+		t.Errorf("Expected JWT.Expiration to be 1h, got %v", cfg.Auth.JWT.Expiration)
+	}
+}
+
+func TestLoad_JWTConfigurationDefaults(t *testing.T) {
+	os.Clearenv()
+	os.Setenv("DB_USER", "testuser")
+	os.Setenv("DB_PASSWORD", "testpass")
+	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DISABLE_AUTH", "true")
+
+	defer os.Clearenv()
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	if cfg.Auth.JWT.Secret != "" {
+		t.Errorf("Expected JWT.Secret to be empty by default, got '%s'", cfg.Auth.JWT.Secret)
+	}
+	if cfg.Auth.JWT.Expiration != 24*time.Hour {
+		t.Errorf("Expected JWT.Expiration default to be 24h, got %v", cfg.Auth.JWT.Expiration)
+	}
+}
+
+func TestLoad_JWTConfigurationInvalidDuration(t *testing.T) {
+	os.Clearenv()
+	os.Setenv("DB_USER", "testuser")
+	os.Setenv("DB_PASSWORD", "testpass")
+	os.Setenv("DB_NAME", "testdb")
+	os.Setenv("DISABLE_AUTH", "true")
+	os.Setenv("JWT_EXPIRATION", "invalid-duration")
+
+	defer os.Clearenv()
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	// Should use default when invalid duration is provided
+	if cfg.Auth.JWT.Expiration != 24*time.Hour {
+		t.Errorf("Expected JWT.Expiration to default to 24h for invalid value, got %v", cfg.Auth.JWT.Expiration)
+	}
+}
+

@@ -29,7 +29,7 @@ type ProcessStatusInfo struct {
 
 // Status handles GET /api/status requests.
 // It returns an overview of all deployed functions and their process status.
-func Status(service *processmanager.ProcessManagementService) http.HandlerFunc {
+func Status(service processmanager.ProcessManagementServiceInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Create context with timeout
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)

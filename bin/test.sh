@@ -74,7 +74,13 @@ wait_for_db() {
 
 # Main execution
 main() {
+    # Check for optional test name argument
+    TEST_NAME="${1:-}"
+    
     echo -e "${BLUE}Starting test environment...${NC}"
+    if [ -n "$TEST_NAME" ]; then
+        echo -e "${YELLOW}Running single test: $TEST_NAME${NC}"
+    fi
     echo ""
     
     # Step 1: Start test environment
@@ -103,16 +109,30 @@ main() {
     
     # Run Go tests (excluding e2e-tests directory)
     cd "$PROJECT_ROOT"
-    if go test $(go list ./... | grep -v /e2e-tests) -v; then
-        echo ""
-        echo -e "${GREEN}✓ All tests passed${NC}"
+    PACKAGES=$(go list ./... | grep -v /e2e-tests)
+    if [ -n "$TEST_NAME" ]; then
+        # Run specific test
+        if go test $PACKAGES -run "^${TEST_NAME}$" -v; then
+            echo ""
+            echo -e "${GREEN}✓ Test $TEST_NAME passed${NC}"
+        else
+            echo ""
+            echo -e "${RED}✗ Test $TEST_NAME failed${NC}"
+            exit 1
+        fi
     else
-        echo ""
-        echo -e "${RED}✗ Tests failed${NC}"
-        exit 1
+        # Run all tests
+        if go test $PACKAGES -v; then
+            echo ""
+            echo -e "${GREEN}✓ All tests passed${NC}"
+        else
+            echo ""
+            echo -e "${RED}✗ Tests failed${NC}"
+            exit 1
+        fi
     fi
 }
 
-# Run main function
-main
+# Run main function with any arguments
+main "$@"
 

@@ -44,6 +44,98 @@ func addAuthHeader(req *http.Request, apiKey string) {
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", apiKey))
 }
 
+// addJWTHeader adds the Authorization header with a JWT token to an HTTP request
+func addJWTHeader(req *http.Request, token string) {
+	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
+}
+
+// getJWTToken gets a JWT token by calling the login endpoint
+// It ensures the login function is deployed and caches the token for the test duration
+func getJWTToken(t *testing.T) string {
+	t.Helper()
+	
+	// Check cache first (token is valid for test duration)
+	if cachedToken := os.Getenv("E2E_JWT_TOKEN"); cachedToken != "" {
+		return cachedToken
+	}
+	
+	serverURL := getServerURL()
+	client := &http.Client{Timeout: 30 * time.Second}
+	
+	// Ensure login function is deployed
+	ensureLoginFunctionDeployed(t, serverURL, client)
+	
+	// Call login endpoint
+	loginURL := fmt.Sprintf("%s/api/auth/login", serverURL)
+	loginBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"username": "testuser",
+			"password": "testpass",
+		},
+	}
+	loginJSON, err := json.Marshal(loginBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal login request: %v", err)
+	}
+	
+	loginReq, err := http.NewRequest("POST", loginURL, bytes.NewReader(loginJSON))
+	if err != nil {
+		t.Fatalf("Failed to create login request: %v", err)
+	}
+	loginReq.Header.Set("Content-Type", "application/json")
+	
+	loginResp, err := client.Do(loginReq)
+	if err != nil {
+		t.Fatalf("Failed to call login endpoint: %v", err)
+	}
+	defer loginResp.Body.Close()
+	
+	if loginResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(loginResp.Body)
+		t.Fatalf("Login failed with status %d: %s", loginResp.StatusCode, string(body))
+	}
+	
+	var loginResponse struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(loginResp.Body).Decode(&loginResponse); err != nil {
+		t.Fatalf("Failed to parse login response: %v", err)
+	}
+	
+	if loginResponse.Token == "" {
+		t.Fatal("Login returned empty token")
+	}
+	
+	// Cache token in environment for this test run
+	os.Setenv("E2E_JWT_TOKEN", loginResponse.Token)
+	
+	return loginResponse.Token
+}
+
+// ensureLoginFunctionDeployed ensures the login function is deployed
+func ensureLoginFunctionDeployed(t *testing.T, serverURL string, client *http.Client) {
+	t.Helper()
+	
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+	
+	// Try to get login function binary
+	loginBinary := getLoginFunctionBinary(t)
+	
+	// Deploy login function
+	req := createMultipartFormRequest(t, deployURL, "login", "Login function for E2E tests", "{}", loginBinary)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy login function: %v", err)
+	}
+	resp.Body.Close()
+	
+	// Accept both 201 (new) and 200 (update) status codes
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		// If it's 404 or other error, that's okay - function might already exist
+		// We'll try to use it anyway
+	}
+}
+
 // getTestConfig returns database configuration for e2e tests
 func getTestConfig(t *testing.T) config.DatabaseConfig {
 	t.Helper()

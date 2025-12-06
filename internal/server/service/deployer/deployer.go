@@ -377,6 +377,14 @@ func (s *DeploymentService) validateDeploymentRequest(req *DeploymentRequest) er
 		}
 		return errors.New(errorMsg)
 	}
+
+	// Block deployment of "login" function with PROCESS=true
+	if req.Name == "login" {
+		if s.isLongRunningProcess(req.EnvVars) {
+			return errors.New("login function cannot be deployed as a long-running process (PROCESS=true)")
+		}
+	}
+
 	return nil
 }
 

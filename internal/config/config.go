@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"strconv"
 	"time"
@@ -21,6 +22,13 @@ type AuthConfig struct {
 	APIKey             string
 	DisableAuth        bool
 	CORSAllowedOrigins []string
+	JWT                JWTConfig
+}
+
+// JWTConfig holds JWT authentication configuration
+type JWTConfig struct {
+	Secret     string
+	Expiration time.Duration
 }
 
 // ServerConfig holds HTTP server configuration
@@ -76,6 +84,10 @@ func Load() (*Config, error) {
 			APIKey:             os.Getenv("API_KEY"),
 			DisableAuth:        os.Getenv("DISABLE_AUTH") == "true",
 			CORSAllowedOrigins: parseCORSOrigins(os.Getenv("CORS_ALLOWED_ORIGINS")),
+			JWT: JWTConfig{
+				Secret:     os.Getenv("JWT_SECRET"),
+				Expiration: getEnvAsDurationOrDefault("JWT_EXPIRATION", 24*time.Hour),
+			},
 		},
 	}
 
@@ -107,6 +119,11 @@ func (c *Config) Validate() error {
 		if len(c.Auth.APIKey) < 32 {
 			return fmt.Errorf("API_KEY must be at least 32 characters long")
 		}
+	}
+	
+	// Validate JWT configuration (warn if secret is too short, but don't fail)
+	if c.Auth.JWT.Secret != "" && len(c.Auth.JWT.Secret) < 32 {
+		log.Printf("WARNING: JWT_SECRET is less than 32 characters, which may not be secure")
 	}
 	
 	return nil

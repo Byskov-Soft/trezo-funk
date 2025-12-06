@@ -74,7 +74,7 @@ func TestFunkExecution_Success_E2E(t *testing.T) {
 		t.Fatalf("Failed to create funk request: %v", err)
 	}
 	funkReq.Header.Set("Content-Type", "application/json")
-	addAuthHeader(funkReq, getAPIKey(t))
+	addJWTHeader(funkReq, getJWTToken(t))
 
 	funkResp, err := client.Do(funkReq)
 	if err != nil {
@@ -154,7 +154,7 @@ func TestFunkExecution_NotFound_E2E(t *testing.T) {
 		t.Fatalf("Failed to create funk request: %v", err)
 	}
 	funkReq.Header.Set("Content-Type", "application/json")
-	addAuthHeader(funkReq, getAPIKey(t))
+	addJWTHeader(funkReq, getJWTToken(t))
 
 	funkResp, err := client.Do(funkReq)
 	if err != nil {
@@ -239,7 +239,7 @@ func TestFunkExecution_MissingDataField_E2E(t *testing.T) {
 		t.Fatalf("Failed to create funk request: %v", err)
 	}
 	funkReq.Header.Set("Content-Type", "application/json")
-	addAuthHeader(funkReq, getAPIKey(t))
+	addJWTHeader(funkReq, getJWTToken(t))
 
 	funkResp, err := client.Do(funkReq)
 	if err != nil {
@@ -319,7 +319,7 @@ func TestFunkExecution_InvalidJSON_E2E(t *testing.T) {
 		t.Fatalf("Failed to create funk request: %v", err)
 	}
 	funkReq.Header.Set("Content-Type", "application/json")
-	addAuthHeader(funkReq, getAPIKey(t))
+	addJWTHeader(funkReq, getJWTToken(t))
 
 	funkResp, err := client.Do(funkReq)
 	if err != nil {
@@ -411,7 +411,7 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 		t.Fatalf("Failed to create first funk request: %v", err)
 	}
 	funkReq1.Header.Set("Content-Type", "application/json")
-	addAuthHeader(funkReq1, getAPIKey(t))
+	addJWTHeader(funkReq1, getJWTToken(t))
 
 	funkResp1, err := client.Do(funkReq1)
 	if err != nil {
@@ -463,7 +463,7 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 		t.Fatalf("Failed to create second funk request: %v", err)
 	}
 	funkReq2.Header.Set("Content-Type", "application/json")
-	addAuthHeader(funkReq2, getAPIKey(t))
+	addJWTHeader(funkReq2, getJWTToken(t))
 
 	funkResp2, err := client.Do(funkReq2)
 	if err != nil {
@@ -481,9 +481,622 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 		t.Fatalf("Failed to stat binary file after second execution: %v", err)
 	}
 
-	if !binaryInfo1.ModTime().Equal(binaryInfo2.ModTime()) {
+		if !binaryInfo1.ModTime().Equal(binaryInfo2.ModTime()) {
 		t.Errorf("Expected binary file to be reused (same modification time), got %v != %v",
 			binaryInfo1.ModTime(), binaryInfo2.ModTime())
+	}
+}
+
+// TestFunkExecution_INTERNAL_KEY_E2E tests that INTERNAL_KEY is automatically injected
+func TestFunkExecution_INTERNAL_KEY_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for cleanup
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data
+	name := fmt.Sprintf("test-e2e-funk-internal-key-%d", time.Now().UnixNano())
+	description := "E2E test function for INTERNAL_KEY injection"
+	envJSON := `{"TEST_KEY":"value"}`
+
+	// Read test function binary
+	binary := getTestFunctionBinary(t)
+
+	// Clean up after test
+	ctx := context.Background()
+	defer func() {
+		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+	}()
+
+	// Deploy function
+	req := createMultipartFormRequest(t, deployURL, name, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy function: %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for deploy, got %d", resp.StatusCode)
+	}
+
+	// Execute function with JSON payload
+	funkURL := fmt.Sprintf("%s/api/funk/%s", serverURL, name)
+	requestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"message": "test internal key",
+		},
+	}
+	requestJSON, err := json.Marshal(requestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal request body: %v", err)
+	}
+
+	funkReq, err := http.NewRequest("POST", funkURL, bytes.NewReader(requestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create funk request: %v", err)
+	}
+	funkReq.Header.Set("Content-Type", "application/json")
+	addJWTHeader(funkReq, getJWTToken(t))
+
+	funkResp, err := client.Do(funkReq)
+	if err != nil {
+		t.Fatalf("Failed to execute function: %v", err)
+	}
+	defer funkResp.Body.Close()
+
+	// Verify response status
+	if funkResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(funkResp.Body)
+		t.Fatalf("Expected status code 200, got %d. Response: %s", funkResp.StatusCode, string(body))
+	}
+
+	// Parse response JSON
+	var responseData map[string]interface{}
+	if err := json.NewDecoder(funkResp.Body).Decode(&responseData); err != nil {
+		t.Fatalf("Failed to parse response JSON: %v", err)
+	}
+
+	// Verify INTERNAL_KEY is present
+	internalKey, ok := responseData["internal_key"].(string)
+	if !ok {
+		t.Fatalf("Expected internal_key in response, got: %v", responseData)
+	}
+
+	if internalKey == "" {
+		t.Error("INTERNAL_KEY should not be empty")
+	}
+
+	// Verify INTERNAL_KEY format (64-character hex)
+	if len(internalKey) != 64 {
+		t.Errorf("Expected INTERNAL_KEY length 64, got %d", len(internalKey))
+	}
+
+	// Verify internal_key_length matches
+	internalKeyLength, ok := responseData["internal_key_length"].(float64)
+	if !ok {
+		t.Fatalf("Expected internal_key_length in response, got: %v", responseData)
+	}
+	if int(internalKeyLength) != 64 {
+		t.Errorf("Expected internal_key_length 64, got %v", internalKeyLength)
+	}
+
+	// Verify INTERNAL_KEY is hex format (basic check - all characters are 0-9a-f)
+	hexPattern := "0123456789abcdef"
+	for _, char := range internalKey {
+		found := false
+		for _, hexChar := range hexPattern {
+			if char == hexChar {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("INTERNAL_KEY contains non-hex character: %c", char)
+		}
+	}
+}
+
+// TestFunkExecution_FunctionToFunction_E2E tests function-to-function calls using INTERNAL_KEY
+func TestFunkExecution_FunctionToFunction_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for cleanup
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data - create two functions: callee and caller
+	calleeName := fmt.Sprintf("test-e2e-callee-%d", time.Now().UnixNano())
+	callerName := fmt.Sprintf("test-e2e-caller-%d", time.Now().UnixNano())
+	description := "E2E test function for function-to-function calls"
+	envJSON := `{"TEST_KEY":"value"}`
+
+	// Read test function binaries
+	calleeBinary := getTestFunctionBinary(t)
+	callerBinary := getCallerFunctionBinary(t)
+
+	// Clean up after test
+	ctx := context.Background()
+	defer func() {
+		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
+		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", callerName)
+	}()
+
+	// Deploy callee function (the function that will be called)
+	calleeReq := createMultipartFormRequest(t, deployURL, calleeName, description, envJSON, calleeBinary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	calleeResp, err := client.Do(calleeReq)
+	if err != nil {
+		t.Fatalf("Failed to deploy callee function: %v", err)
+	}
+	calleeResp.Body.Close()
+
+	if calleeResp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for callee deploy, got %d", calleeResp.StatusCode)
+	}
+
+	// Deploy caller function (the function that will call the callee)
+	// Note: Functions run inside the Docker container, so use internal port 8080, not external 8081
+	// Caller function will use INTERNAL_KEY from environment for function-to-function calls
+	containerServerURL := "http://localhost:8080" // Internal container URL
+	callerEnvJSON := fmt.Sprintf(`{"TEST_KEY":"value","SERVER_URL":"%s"}`, containerServerURL)
+	callerReq := createMultipartFormRequest(t, deployURL, callerName, description, callerEnvJSON, callerBinary)
+	callerResp, err := client.Do(callerReq)
+	if err != nil {
+		t.Fatalf("Failed to deploy caller function: %v", err)
+	}
+	callerResp.Body.Close()
+
+	if callerResp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for caller deploy, got %d", callerResp.StatusCode)
+	}
+
+	// Execute caller function with target function name and call data
+	callerFunkURL := fmt.Sprintf("%s/api/funk/%s", serverURL, callerName)
+	requestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"target_function": calleeName,
+			"call_data": map[string]interface{}{
+				"message": "hello from caller",
+				"value":   123,
+			},
+		},
+	}
+	requestJSON, err := json.Marshal(requestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal request body: %v", err)
+	}
+
+	callerFunkReq, err := http.NewRequest("POST", callerFunkURL, bytes.NewReader(requestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create caller funk request: %v", err)
+	}
+	callerFunkReq.Header.Set("Content-Type", "application/json")
+	addJWTHeader(callerFunkReq, getJWTToken(t))
+
+	callerFunkResp, err := client.Do(callerFunkReq)
+	if err != nil {
+		t.Fatalf("Failed to execute caller function: %v", err)
+	}
+	defer callerFunkResp.Body.Close()
+
+	// Verify response status
+	if callerFunkResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(callerFunkResp.Body)
+		t.Fatalf("Expected status code 200, got %d. Response: %s", callerFunkResp.StatusCode, string(body))
+	}
+
+	// Parse response JSON
+	var callerResponse map[string]interface{}
+	if err := json.NewDecoder(callerFunkResp.Body).Decode(&callerResponse); err != nil {
+		t.Fatalf("Failed to parse caller response JSON: %v", err)
+	}
+
+	// Verify caller response status
+	if callerResponse["status"] != "success" {
+		t.Errorf("Expected caller status=success, got %v", callerResponse["status"])
+	}
+
+	// Verify INTERNAL_KEY was used
+	internalKey, ok := callerResponse["internal_key"].(string)
+	if !ok || internalKey == "" {
+		t.Error("INTERNAL_KEY should be present in caller response")
+	}
+
+	// Verify target function name
+	targetFunction, ok := callerResponse["target_function"].(string)
+	if !ok || targetFunction != calleeName {
+		t.Errorf("Expected target_function=%s, got %v", calleeName, targetFunction)
+	}
+
+	// Verify call result (response from callee)
+	callResult, ok := callerResponse["call_result"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("Expected call_result in response, got: %v", callerResponse)
+	}
+
+	// Verify callee's response contains the input data we sent
+	calleeInput, ok := callResult["input"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("Expected input in call_result, got: %v", callResult)
+	}
+
+	if calleeInput["message"] != "hello from caller" {
+		t.Errorf("Expected message='hello from caller', got %v", calleeInput["message"])
+	}
+
+	if calleeInput["value"] != float64(123) {
+		t.Errorf("Expected value=123, got %v", calleeInput["value"])
+	}
+
+	// Verify callee's response status
+	if callResult["status"] != "success" {
+		t.Errorf("Expected callee status=success, got %v", callResult["status"])
+	}
+}
+
+// getCallerFunctionBinary reads the caller function binary from the testdata directory
+func getCallerFunctionBinary(t *testing.T) []byte {
+	t.Helper()
+
+	// Try multiple possible paths
+	possiblePaths := []string{
+		"e2e-tests/testdata/caller-function",
+		"testdata/caller-function",
+		"../e2e-tests/testdata/caller-function",
+	}
+
+	for _, path := range possiblePaths {
+		binary, err := os.ReadFile(path)
+		if err == nil {
+			return binary
+		}
+	}
+
+	t.Fatalf("Failed to find caller function binary. Tried paths: %v", possiblePaths)
+	return nil
+}
+
+// TestInternalFunction_ValidInternalKey_E2E tests calling an internal function with a valid internal key
+func TestInternalFunction_ValidInternalKey_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for cleanup
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data
+	internalFunctionName := fmt.Sprintf("test-internal-funk-%d", time.Now().UnixNano())
+	callerFunctionName := fmt.Sprintf("test-caller-funk-%d", time.Now().UnixNano())
+	description := "E2E test internal function"
+	envJSON := `{"INTERNAL":"true"}`
+
+	// Read test function binary
+	binary := getTestFunctionBinary(t)
+
+	// Clean up after test
+	ctx := context.Background()
+	defer func() {
+		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1 OR name = $2", internalFunctionName, callerFunctionName)
+	}()
+
+	// Deploy internal function
+	req := createMultipartFormRequest(t, deployURL, internalFunctionName, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy internal function: %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for deploy, got %d", resp.StatusCode)
+	}
+
+	// Deploy caller function (uses process-caller-function that can call other functions)
+	callerBinary := getCallerFunctionBinary(t)
+	callerEnvJSON := `{}`
+	callerReq := createMultipartFormRequest(t, deployURL, callerFunctionName, "E2E test caller function", callerEnvJSON, callerBinary)
+	callerResp, err := client.Do(callerReq)
+	if err != nil {
+		t.Fatalf("Failed to deploy caller function: %v", err)
+	}
+	callerResp.Body.Close()
+
+	if callerResp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for deploy caller, got %d", callerResp.StatusCode)
+	}
+
+	// Execute caller function which will call the internal function using INTERNAL_KEY
+	// The caller function reads INTERNAL_KEY from environment and uses it to call the target function
+	funkURL := fmt.Sprintf("%s/api/funk/%s", serverURL, callerFunctionName)
+	requestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"target_function": internalFunctionName,
+			"message":         "hello from caller",
+			"value":           123,
+		},
+	}
+	requestJSON, err := json.Marshal(requestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal request body: %v", err)
+	}
+
+	funkReq, err := http.NewRequest("POST", funkURL, bytes.NewReader(requestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create funk request: %v", err)
+	}
+	funkReq.Header.Set("Content-Type", "application/json")
+	addJWTHeader(funkReq, getJWTToken(t))
+
+	funkResp, err := client.Do(funkReq)
+	if err != nil {
+		t.Fatalf("Failed to execute caller function: %v", err)
+	}
+	defer funkResp.Body.Close()
+
+	// Verify response status
+	if funkResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(funkResp.Body)
+		t.Fatalf("Expected status code 200, got %d. Response: %s", funkResp.StatusCode, string(body))
+	}
+
+	// Parse response JSON
+	var responseData map[string]interface{}
+	if err := json.NewDecoder(funkResp.Body).Decode(&responseData); err != nil {
+		t.Fatalf("Failed to parse response JSON: %v", err)
+	}
+
+	// Verify caller response status
+	if responseData["status"] != "success" {
+		t.Errorf("Expected caller status=success, got %v", responseData["status"])
+	}
+
+	// Verify target function name
+	targetFunction, ok := responseData["target_function"].(string)
+	if !ok || targetFunction != internalFunctionName {
+		t.Errorf("Expected target_function=%s, got %v", internalFunctionName, targetFunction)
+	}
+
+	// Verify call result (response from internal function)
+	callResult, ok := responseData["call_result"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("Expected call_result in response, got: %v", responseData)
+	}
+
+	// Verify internal function was called successfully
+	if callResult["status"] != "success" {
+		t.Errorf("Expected internal function status=success, got %v", callResult["status"])
+	}
+}
+
+// TestInternalFunction_APIKey_E2E tests calling an internal function with an API key (should fail)
+func TestInternalFunction_APIKey_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for cleanup
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data
+	internalFunctionName := fmt.Sprintf("test-internal-funk-api-key-%d", time.Now().UnixNano())
+	description := "E2E test internal function"
+	envJSON := `{"INTERNAL":"true"}`
+
+	// Read test function binary
+	binary := getTestFunctionBinary(t)
+
+	// Clean up after test
+	ctx := context.Background()
+	defer func() {
+		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", internalFunctionName)
+	}()
+
+	// Deploy internal function
+	req := createMultipartFormRequest(t, deployURL, internalFunctionName, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy internal function: %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for deploy, got %d", resp.StatusCode)
+	}
+
+	// Try to execute internal function with API key (should fail)
+	funkURL := fmt.Sprintf("%s/api/funk/%s", serverURL, internalFunctionName)
+	requestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"message": "hello",
+			"value":   42,
+		},
+	}
+	requestJSON, err := json.Marshal(requestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal request body: %v", err)
+	}
+
+	funkReq, err := http.NewRequest("POST", funkURL, bytes.NewReader(requestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create funk request: %v", err)
+	}
+	funkReq.Header.Set("Content-Type", "application/json")
+	addJWTHeader(funkReq, getJWTToken(t)) // Using API key instead of internal key
+
+	funkResp, err := client.Do(funkReq)
+	if err != nil {
+		t.Fatalf("Failed to execute function: %v", err)
+	}
+	defer funkResp.Body.Close()
+
+	// Verify response status is 401 Unauthorized
+	if funkResp.StatusCode != http.StatusUnauthorized {
+		body, _ := io.ReadAll(funkResp.Body)
+		t.Fatalf("Expected status code 401, got %d. Response: %s", funkResp.StatusCode, string(body))
+	}
+}
+
+// TestInternalFunction_NoKey_E2E tests calling an internal function without any key (should fail)
+func TestInternalFunction_NoKey_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for cleanup
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data
+	internalFunctionName := fmt.Sprintf("test-internal-funk-no-key-%d", time.Now().UnixNano())
+	description := "E2E test internal function"
+	envJSON := `{"INTERNAL":"true"}`
+
+	// Read test function binary
+	binary := getTestFunctionBinary(t)
+
+	// Clean up after test
+	ctx := context.Background()
+	defer func() {
+		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", internalFunctionName)
+	}()
+
+	// Deploy internal function
+	req := createMultipartFormRequest(t, deployURL, internalFunctionName, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy internal function: %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for deploy, got %d", resp.StatusCode)
+	}
+
+	// Try to execute internal function without any key (should fail)
+	funkURL := fmt.Sprintf("%s/api/funk/%s", serverURL, internalFunctionName)
+	requestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"message": "hello",
+			"value":   42,
+		},
+	}
+	requestJSON, err := json.Marshal(requestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal request body: %v", err)
+	}
+
+	funkReq, err := http.NewRequest("POST", funkURL, bytes.NewReader(requestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create funk request: %v", err)
+	}
+	funkReq.Header.Set("Content-Type", "application/json")
+	// No authentication header
+
+	funkResp, err := client.Do(funkReq)
+	if err != nil {
+		t.Fatalf("Failed to execute function: %v", err)
+	}
+	defer funkResp.Body.Close()
+
+	// Verify response status is 401 Unauthorized
+	if funkResp.StatusCode != http.StatusUnauthorized {
+		body, _ := io.ReadAll(funkResp.Body)
+		t.Fatalf("Expected status code 401, got %d. Response: %s", funkResp.StatusCode, string(body))
+	}
+}
+
+// TestNonInternalFunction_JWT_E2E tests calling a non-internal function with JWT token (should work)
+func TestNonInternalFunction_JWT_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for cleanup
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data
+	functionName := fmt.Sprintf("test-non-internal-funk-%d", time.Now().UnixNano())
+	description := "E2E test non-internal function"
+	envJSON := `{}` // No INTERNAL flag
+
+	// Read test function binary
+	binary := getTestFunctionBinary(t)
+
+	// Clean up after test
+	ctx := context.Background()
+	defer func() {
+		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", functionName)
+	}()
+
+	// Deploy non-internal function
+	req := createMultipartFormRequest(t, deployURL, functionName, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy function: %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected status code 201 for deploy, got %d", resp.StatusCode)
+	}
+
+	// Execute non-internal function with API key (should work)
+	funkURL := fmt.Sprintf("%s/api/funk/%s", serverURL, functionName)
+	requestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"message": "hello",
+			"value":   42,
+		},
+	}
+	requestJSON, err := json.Marshal(requestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal request body: %v", err)
+	}
+
+	funkReq, err := http.NewRequest("POST", funkURL, bytes.NewReader(requestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create funk request: %v", err)
+	}
+	funkReq.Header.Set("Content-Type", "application/json")
+	addJWTHeader(funkReq, getJWTToken(t))
+
+	funkResp, err := client.Do(funkReq)
+	if err != nil {
+		t.Fatalf("Failed to execute function: %v", err)
+	}
+	defer funkResp.Body.Close()
+
+	// Verify response status is 200 OK
+	if funkResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(funkResp.Body)
+		t.Fatalf("Expected status code 200, got %d. Response: %s", funkResp.StatusCode, string(body))
 	}
 }
 

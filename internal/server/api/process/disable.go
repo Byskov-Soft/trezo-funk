@@ -14,7 +14,7 @@ import (
 
 // ProcessDisable handles POST /api/process/{function-name}/disable requests.
 // It disables a process so the scheduler ignores it.
-func ProcessDisable(service *processmanager.ProcessManagementService) http.HandlerFunc {
+func ProcessDisable(service processmanager.ProcessManagementServiceInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Extract function name from URL path
 		functionName := chi.URLParam(r, "function-name")

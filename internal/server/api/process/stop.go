@@ -14,7 +14,7 @@ import (
 
 // ProcessStop handles POST /api/process/{function-name}/stop requests.
 // It stops a running process for a function.
-func ProcessStop(service *processmanager.ProcessManagementService) http.HandlerFunc {
+func ProcessStop(service processmanager.ProcessManagementServiceInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Extract function name from URL path
 		functionName := chi.URLParam(r, "function-name")

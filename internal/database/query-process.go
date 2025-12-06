@@ -20,11 +20,14 @@ type ProcessFunction struct {
 
 // UpdateProcessPID updates the PID for a function.
 func (db *DB) UpdateProcessPID(ctx context.Context, functionID int, pid *int) error {
-	_, err := db.Pool.Exec(ctx,
+	tag, err := db.Pool.Exec(ctx,
 		"UPDATE function SET pid = $1 WHERE id = $2",
 		pid, functionID)
 	if err != nil {
 		return fmt.Errorf("failed to update process PID: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("function not found: id=%d", functionID)
 	}
 	return nil
 }

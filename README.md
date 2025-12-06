@@ -47,6 +47,15 @@ cp .env-example .env
 
 See the respective guides for detailed setup instructions.
 
+## User Documentation
+
+For function and process creators, see the **[User Documentation Index](docs/user/INDEX.md)** which covers:
+
+- Deploying and managing functions and processes
+- Function implementation details (payload handling, function-to-function calls)
+- Process implementation details (configuration, lifecycle, invoking functions)
+- User authentication setup (JWT-based login functions)
+
 ## Project Structure
 
 ```

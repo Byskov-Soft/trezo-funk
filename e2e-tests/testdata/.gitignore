@@ -1,2 +1,5 @@
-# Test function binary (compiled from test-function.go)
+# We don't want to commit the test function binaries
+caller-function
+login-function
+process-caller-function
 test-function

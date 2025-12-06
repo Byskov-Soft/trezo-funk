@@ -75,7 +75,7 @@ echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
 		},
 	}
 
-	runner := NewFunctionRunner(mockDB, createTestConfig())
+	runner := NewFunctionRunner(mockDB, createTestConfig(), nil)
 
 	requestData := map[string]interface{}{
 		"data": map[string]interface{}{
@@ -105,7 +105,7 @@ func TestRun_FunctionNotFound(t *testing.T) {
 		},
 	}
 
-	runner := NewFunctionRunner(mockDB, createTestConfig())
+	runner := NewFunctionRunner(mockDB, createTestConfig(), nil)
 
 	requestData := map[string]interface{}{
 		"data": map[string]interface{}{"key": "value"},
@@ -141,7 +141,7 @@ func TestRun_MissingDataField(t *testing.T) {
 		},
 	}
 
-	runner := NewFunctionRunner(mockDB, createTestConfig())
+	runner := NewFunctionRunner(mockDB, createTestConfig(), nil)
 
 	// Request without "data" field
 	requestData := map[string]interface{}{
@@ -172,7 +172,7 @@ func TestRun_DatabaseError(t *testing.T) {
 		},
 	}
 
-	runner := NewFunctionRunner(mockDB, createTestConfig())
+	runner := NewFunctionRunner(mockDB, createTestConfig(), nil)
 
 	requestData := map[string]interface{}{
 		"data": map[string]interface{}{"key": "value"},

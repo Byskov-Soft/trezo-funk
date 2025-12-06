@@ -13,18 +13,23 @@ import (
 
 	"trezo-funk/internal/binary"
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/server/service/internalkeymanager"
 )
 
 const processCacheDir = "/tmp/trezo-funk-processes"
 
 // ProcessRunner handles spawning and managing long-running processes.
 type ProcessRunner struct {
-	db database.ProcessManager
+	db                database.ProcessManager
+	internalKeyManager *internalkeymanager.InternalKeyManager
 }
 
 // New creates a new ProcessRunner instance.
-func New(db database.ProcessManager) *ProcessRunner {
-	return &ProcessRunner{db: db}
+func New(db database.ProcessManager, ikm *internalkeymanager.InternalKeyManager) *ProcessRunner {
+	return &ProcessRunner{
+		db:                db,
+		internalKeyManager: ikm,
+	}
 }
 
 // StartProcess starts a long-running process for a function.
@@ -81,6 +86,19 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 		return fmt.Errorf("failed to make binary executable: %w", err)
 	}
 
+	// Get internal key for this process (StartProcess is only called for processes)
+	var internalKey string
+	if pr.internalKeyManager != nil {
+		var err error
+		internalKey, err = pr.internalKeyManager.GetKey(functionID, functionName)
+		if err != nil {
+			os.Remove(binaryPath)
+			return fmt.Errorf("failed to get internal key: %w", err)
+		}
+		// Add INTERNAL_KEY to environment variables
+		envVars["INTERNAL_KEY"] = internalKey
+	}
+
 	// Build environment variables slice for exec.Cmd
 	env := os.Environ() // Start with current environment
 	envVarCount := 0
@@ -118,6 +136,12 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 		} else {
 			log.Printf("Process %d (function '%s', ID: %d) exited normally", pid, functionName, functionID)
 		}
+		
+		// Release internal key if it was allocated
+		if internalKey != "" && pr.internalKeyManager != nil {
+			pr.internalKeyManager.ReleaseKey(internalKey)
+		}
+		
 		// Clear PID from database when process exits
 		// Use background context since the original context may be cancelled
 		if err := pr.db.ClearProcessPID(context.Background(), functionID); err != nil {

@@ -14,7 +14,7 @@ import (
 
 // ProcessEnable handles POST /api/process/{function-name}/enable requests.
 // It enables a disabled process.
-func ProcessEnable(service *processmanager.ProcessManagementService) http.HandlerFunc {
+func ProcessEnable(service processmanager.ProcessManagementServiceInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Extract function name from URL path
 		functionName := chi.URLParam(r, "function-name")

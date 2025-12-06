@@ -14,7 +14,7 @@ import (
 
 // ProcessStart handles POST /api/process/{function-name}/start requests.
 // It manually starts a process for a function, bypassing MAX_PROCESS_TRY limit.
-func ProcessStart(service *processmanager.ProcessManagementService) http.HandlerFunc {
+func ProcessStart(service processmanager.ProcessManagementServiceInterface) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Extract function name from URL path
 		functionName := chi.URLParam(r, "function-name")

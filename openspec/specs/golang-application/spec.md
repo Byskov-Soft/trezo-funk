@@ -714,3 +714,199 @@ The application SHALL organize common API handler patterns into shared utilities
 - **AND** utilities can be tested independently of HTTP handlers
 - **AND** all existing handler tests continue to pass after refactoring
 
+### Requirement: Internal Key Pool Management
+
+The application SHALL provide an internal key pool management component for secure function-to-function communication.
+
+#### Scenario: InternalKeyManager service structure
+
+- **WHEN** InternalKeyManager service is examined
+- **THEN** service exists in `internal/server/service/internalkeymanager/internalkeymanager.go`
+- **AND** service follows existing service patterns (similar to ProcessRunner, FunctionRunner)
+- **AND** service provides thread-safe key pool management
+- **AND** service initializes pool with fixed size of 50 keys on creation via `New()` constructor
+- **AND** service generates cryptographically secure random keys
+
+#### Scenario: Key pool initialization
+
+- **WHEN** InternalKeyManager service is created
+- **THEN** pool is initialized with fixed size of 50 keys (not configurable)
+- **AND** all keys are initially unlocked and available for allocation
+- **AND** each key is a 64-character hexadecimal string
+- **AND** keys are generated using cryptographically secure random number generation
+
+#### Scenario: Key allocation
+
+- **WHEN** key is requested from the pool for function execution
+- **THEN** component returns the oldest available unlocked key
+- **AND** key is locked (marked as in use)
+- **AND** key is associated with the function ID and function name
+- **AND** locked key cannot be allocated to another function execution
+
+#### Scenario: Orphaned key detection
+
+- **WHEN** key is requested for a function ID/name
+- **THEN** component checks if there's already a locked key associated with that function ID/name
+- **AND** if locked key is found, it is identified as potentially orphaned
+- **AND** orphaned key can be removed and replaced with a new unlocked key
+
+#### Scenario: Key cleanup before process start
+
+- **WHEN** process is started (initial start, restart after crash, or server startup)
+- **THEN** system checks if there's a locked key already associated with that function ID/name
+- **AND** if locked key is found, it is removed from the pool
+- **AND** a new unlocked key is generated and added to the pool (maintaining pool size)
+- **AND** system then gets the oldest available unlocked key from the pool
+- **AND** that key is locked and associated with the function ID/name
+
+#### Scenario: Key release for regular functions
+
+- **WHEN** regular function execution completes (success or failure)
+- **THEN** key is unlocked and released back to the pool
+- **AND** key becomes available for future allocations
+- **AND** function association is cleared from the key
+
+#### Scenario: Key removal and replacement
+
+- **WHEN** locked key is removed from pool (e.g., orphaned key cleanup)
+- **THEN** a new unlocked key is generated
+- **AND** new key is added to the pool
+- **AND** pool size is maintained (removed key is replaced, not just deleted)
+
+#### Scenario: Key release for long-running processes
+
+- **WHEN** long-running process is started with `PROCESS=true`
+- **THEN** key remains locked while process is running
+- **AND** key is not released immediately after process start
+- **WHEN** process exits (normal exit or crash)
+- **THEN** key is unlocked and released back to the pool
+- **AND** key becomes available for future allocations
+- **AND** function association is cleared from the key
+
+#### Scenario: Thread-safe key management
+
+- **WHEN** multiple function executions request keys concurrently
+- **THEN** key pool operations are protected by mutex
+- **AND** no two executions receive the same key simultaneously
+- **AND** key allocation and release operations are atomic
+
+#### Scenario: Key pool lifecycle
+
+- **WHEN** server starts
+- **THEN** internal key pool is initialized with fixed size
+- **AND** pool is available to function runner and process runner services
+- **AND** pool persists for the lifetime of the server process
+
+#### Scenario: Key format and security
+
+- **WHEN** key is generated
+- **THEN** key is exactly 64 characters long
+- **AND** key contains only hexadecimal characters (0-9, a-f)
+- **AND** key is generated using cryptographically secure random number generation
+- **AND** keys are unique within the pool
+
+#### Scenario: Key validation for internal function calls
+
+- **WHEN** `ValidateKey(key string) (bool, error)` is called with a key string
+- **THEN** method searches the key pool for a matching key
+- **AND** if key is not found in pool, method returns `false, nil` (key is invalid)
+- **AND** if key is found but is unlocked, method returns `false, nil` (key is suspicious, may have been leaked)
+- **AND** if key is found and is locked, method returns `true, nil` (key is valid)
+- **AND** if key is valid (locked), method removes the key from the pool
+- **AND** method generates a new unlocked key and adds it to the pool (maintaining pool size)
+- **AND** key validation is thread-safe (protected by mutex)
+
+#### Scenario: Key consumption on validation
+
+- **WHEN** key is validated for an internal function call and is found to be valid (locked)
+- **THEN** validated key is removed from the pool
+- **AND** a new unlocked key is generated and added to the pool
+- **AND** pool size is maintained (removed key is replaced)
+- **AND** key cannot be reused after validation
+
+### Requirement: JWT Manager Service
+
+The application SHALL provide a JWT manager service component that handles token generation and validation.
+
+#### Scenario: JWT manager service structure
+
+- **WHEN** JWT manager code is examined
+- **THEN** `internal/server/service/jwtmanager/` directory exists
+- **AND** service provides a `JWTManager` struct
+- **AND** service accepts JWT configuration (secret, expiration) in constructor
+- **AND** service provides `GenerateToken` method for creating JWTs
+- **AND** service provides `ValidateToken` method for verifying JWTs
+
+#### Scenario: Token generation
+
+- **WHEN** `GenerateToken(userID string, claims map[string]interface{})` is called
+- **THEN** service creates JWT with standard claims:
+  - `sub`: userID parameter
+  - `iat`: current timestamp
+  - `exp`: current timestamp plus configured expiration
+- **AND** custom claims from parameter are merged into token
+- **AND** token is signed using HMAC-SHA256 with configured secret
+- **AND** signed token string is returned
+
+#### Scenario: Token validation
+
+- **WHEN** `ValidateToken(tokenString string)` is called
+- **THEN** service parses token string
+- **AND** service verifies signature using configured secret
+- **AND** service checks token is not expired (`exp` claim)
+- **AND** if valid, returns parsed claims including `sub` (user ID)
+- **AND** if invalid, returns error with reason (expired, invalid signature, malformed)
+
+#### Scenario: Claims struct
+
+- **WHEN** JWT manager types are examined
+- **THEN** `Claims` struct is defined with:
+  - `UserID` (string) - from `sub` claim
+  - `ExpiresAt` (time.Time) - from `exp` claim
+  - `IssuedAt` (time.Time) - from `iat` claim
+  - `Custom` (map[string]interface{}) - custom claims from login function
+
+#### Scenario: JWT manager testability
+
+- **WHEN** JWT manager is tested
+- **THEN** service can be tested with known secret and expiration
+- **AND** token generation produces valid, parseable tokens
+- **AND** token validation correctly identifies expired and invalid tokens
+- **AND** all edge cases are tested (missing claims, tampered tokens)
+
+#### Scenario: JWT manager nil handling
+
+- **WHEN** JWT manager is not initialized (JWT_SECRET not configured)
+- **THEN** service is nil
+- **AND** callers must check for nil before using service
+- **AND** auth endpoint returns 503 when JWT manager is nil
+
+### Requirement: Auth Handler Component
+
+The application SHALL provide an auth handler component for the login endpoint.
+
+#### Scenario: Auth handler structure
+
+- **WHEN** auth handler code is examined
+- **THEN** `internal/server/api/auth.go` file exists
+- **AND** handler provides `Login` function that returns `http.HandlerFunc`
+- **AND** handler accepts JWT manager and function runner as dependencies
+- **AND** handler executes "login" function and processes result
+
+#### Scenario: Login response parsing
+
+- **WHEN** auth handler processes login function output
+- **THEN** handler parses JSON output from login function
+- **AND** handler checks for `login` field (required)
+- **AND** handler checks for `user_id` field (required on success)
+- **AND** handler extracts optional `claims` field
+- **AND** handler extracts optional `reason` field (on failure)
+
+#### Scenario: Auth handler error handling
+
+- **WHEN** auth handler encounters errors
+- **THEN** function execution errors return 500 Internal Server Error
+- **AND** login function not found returns 503 Service Unavailable
+- **AND** invalid login function response returns 500 Internal Server Error
+- **AND** login failure returns 401 Unauthorized with reason
+

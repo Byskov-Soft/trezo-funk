@@ -12,6 +12,8 @@ import (
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server"
+	"trezo-funk/internal/server/service/internalkeymanager"
+	"trezo-funk/internal/server/service/jwtmanager"
 	"trezo-funk/internal/server/service/processrunner"
 	"trezo-funk/internal/server/service/scheduler"
 )
@@ -41,13 +43,27 @@ func main() {
 
 	defer db.Close()
 
+	// Create internal key manager
+	internalKeyManager := internalkeymanager.New()
+
+	// Create JWT manager if JWT_SECRET is configured
+	var jwtMgr *jwtmanager.JWTManager
+	if cfg.Auth.JWT.Secret != "" {
+		jwtMgr = jwtmanager.NewJWTManager(cfg.Auth.JWT.Secret, cfg.Auth.JWT.Expiration)
+		log.Printf("JWT manager initialized (expiration: %v)", cfg.Auth.JWT.Expiration)
+	} else {
+		log.Printf("JWT_SECRET not configured, JWT authentication disabled")
+	}
+
 	// Create process runner and scheduler
-	processRunner := processrunner.New(db)
+	processRunner := processrunner.New(db, internalKeyManager)
 	processScheduler := scheduler.New(db, processRunner, cfg)
 
 	// Create and start HTTP server
 	srv := server.New(cfg, db)
 	srv.SetProcessServices(db, processRunner)
+	srv.SetInternalKeyManager(internalKeyManager)
+	srv.SetJWTManager(jwtMgr)
 
 	// Create context for scheduler (will be cancelled on shutdown)
 	schedulerCtx, cancelScheduler := context.WithCancel(context.Background())

@@ -14,6 +14,7 @@ import (
 	"trezo-funk/internal/binary"
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/server/service/internalkeymanager"
 	"trezo-funk/internal/utils"
 )
 
@@ -21,19 +22,21 @@ import (
 // FunctionRunner handles function execution logic including binary caching,
 // environment setup, process execution, and output validation.
 type FunctionRunner struct {
-	db      database.FunctionRepository
-	timeout time.Duration
+	db                database.FunctionRepository
+	timeout           time.Duration
+	internalKeyManager *internalkeymanager.InternalKeyManager
 }
 
 // NewFunctionRunner creates a new FunctionRunner instance.
-func NewFunctionRunner(db database.FunctionRepository, cfg *config.Config) *FunctionRunner {
+func NewFunctionRunner(db database.FunctionRepository, cfg *config.Config, ikm *internalkeymanager.InternalKeyManager) *FunctionRunner {
 	timeout := cfg.Server.FunctionExecutionTimeout
 	if timeout == 0 {
 		timeout = 30 * time.Second // Default fallback
 	}
 	return &FunctionRunner{
-		db:      db,
-		timeout: timeout,
+		db:                db,
+		timeout:           timeout,
+		internalKeyManager: ikm,
 	}
 }
 
@@ -192,6 +195,22 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 	envVars, err := fr.getFunctionEnvironment(ctx, functionID)
 	if err != nil {
 		return "", err
+	}
+
+	// Get internal key and inject it as INTERNAL_KEY environment variable
+	if fr.internalKeyManager != nil {
+		internalKey, err := fr.internalKeyManager.GetKey(functionID, functionName)
+		if err != nil {
+			return "", &ExecutionError{
+				Type:    "InternalKey",
+				Message: "failed to get internal key",
+				Err:     err,
+			}
+		}
+		envVars["INTERNAL_KEY"] = internalKey
+
+		// Release key after execution completes (use defer for cleanup)
+		defer fr.internalKeyManager.ReleaseKey(internalKey)
 	}
 
 	// Log environment variable keys

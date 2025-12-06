@@ -75,7 +75,7 @@ func TestDelete_Success_E2E(t *testing.T) {
 		t.Fatalf("Failed to create funk request: %v", err)
 	}
 	funkReq.Header.Set("Content-Type", "application/json")
-	addAuthHeader(funkReq, getAPIKey(t))
+	addJWTHeader(funkReq, getJWTToken(t))
 
 	funkResp, err := client.Do(funkReq)
 	if err != nil {

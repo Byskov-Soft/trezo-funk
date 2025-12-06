@@ -210,12 +210,46 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 
 The application SHALL provide a POST endpoint at `/api/funk/<function-name>` for executing deployed functions by name.
 
-#### Scenario: Authentication required
+#### Scenario: JWT authentication required (no INTERNAL_ID)
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** `INTERNAL_ID` header is not provided
+- **THEN** request must include valid JWT in `Authorization: Bearer <token>` header
+- **AND** JWT must be signed with configured `JWT_SECRET`
+- **AND** JWT must not be expired
+- **AND** request fails with 401 Unauthorized if JWT is missing, invalid, or expired
+- **NOTE**: Functions are not inherently "internal" or "user-facing" - authentication method is determined by whether `INTERNAL_ID` is provided in the request
+
+#### Scenario: JWT validation (when INTERNAL_ID not provided)
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** `INTERNAL_ID` header is not provided
+- **AND** `Authorization: Bearer <token>` header is present
+- **AND** token has JWT format (three dot-separated parts)
+- **THEN** token is validated as JWT
+- **AND** signature is verified using `JWT_SECRET`
+- **AND** expiration (`exp` claim) is checked
+- **AND** if validation fails, response status is 401 Unauthorized
+
+#### Scenario: Internal key authentication (INTERNAL_ID provided)
+
+- **WHEN** POST request is made to `/api/funk/<function-name>`
+- **AND** `INTERNAL_ID` header is provided (or `Authorization: Bearer <internal-key>` with internal key)
+- **THEN** internal key is validated against internal key pool
+- **AND** key must be locked (currently in use by a running function)
+- **AND** JWT validation is skipped
+- **AND** request fails with 401 Unauthorized if internal key is missing, invalid, or unlocked
+- **NOTE**: This allows any function to be called by other functions using internal keys, regardless of function properties
+
+#### Scenario: Authentication method selection
 
 - **WHEN** POST request is made to `/api/funk/<function-name>`
 - **AND** authentication is enabled
-- **THEN** request must include valid `Authorization: Bearer <key>` header
+- **THEN** authentication method is determined by request context:
+  - If `INTERNAL_ID` header is present → validate internal key
+  - If `INTERNAL_ID` header is absent → require JWT authentication
 - **AND** request fails with 401 Unauthorized if authentication fails
+- **NOTE**: Functions are not marked as "internal" or "user-facing" - they can be called in either context
 
 #### Scenario: Successful function execution
 
@@ -826,4 +860,107 @@ The application SHALL provide a DELETE endpoint at `/api/resource/<name>/delete`
 - **AND** deletion business logic is delegated to deletion service
 - **AND** process stopping logic is delegated to process management service
 - **AND** handler receives structured result from service and formats HTTP response
+
+### Requirement: Auth Login Endpoint
+
+The application SHALL provide a POST endpoint at `/api/auth/login` for authenticating users and issuing JWT tokens.
+
+#### Scenario: No authentication required
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **THEN** no authentication is required
+- **AND** request is allowed without `Authorization` header
+
+#### Scenario: Successful login
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **AND** request body contains valid JSON with credentials in "data" field
+- **AND** "login" function exists in database
+- **AND** "login" function returns `{ "login": "success", "user_id": "...", "claims": {...} }`
+- **THEN** response status is 200 OK
+- **AND** response body contains JSON with `token` (JWT string) and `expires_at` (ISO 8601 timestamp)
+- **AND** JWT contains `sub` claim with user_id value
+- **AND** JWT contains `iat` claim with issued timestamp
+- **AND** JWT contains `exp` claim with expiration timestamp
+- **AND** JWT contains custom claims from login function response
+
+#### Scenario: Login failure
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **AND** "login" function returns `{ "login": "failure", "reason": "..." }`
+- **THEN** response status is 401 Unauthorized
+- **AND** response body contains JSON with `error` field containing the reason
+
+#### Scenario: Login function not deployed
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **AND** "login" function does not exist in database
+- **THEN** response status is 503 Service Unavailable
+- **AND** response body contains JSON error message indicating login is not configured
+
+#### Scenario: Login function execution error
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **AND** "login" function execution fails (non-zero exit, invalid output)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message
+
+#### Scenario: Invalid login function response
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **AND** "login" function returns JSON without required `login` field
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message indicating invalid login function response
+
+#### Scenario: Missing user_id on success
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **AND** "login" function returns `{ "login": "success" }` without `user_id`
+- **THEN** response status is 500 Internal Server Error
+- **AND** response body contains JSON error message indicating user_id is required
+
+#### Scenario: JWT not configured
+
+- **WHEN** POST request is made to `/api/auth/login`
+- **AND** `JWT_SECRET` environment variable is not configured
+- **THEN** response status is 503 Service Unavailable
+- **AND** response body contains JSON error message indicating JWT is not configured
+
+### Requirement: Reserved Login Function Name
+
+The application SHALL reserve the function name "login" for authentication purposes.
+
+#### Scenario: Block direct login function execution
+
+- **WHEN** POST request is made to `/api/funk/login`
+- **THEN** response status is 404 Not Found
+- **AND** response body contains JSON error message
+- **AND** login function is not executed
+
+#### Scenario: Login function accessible only via auth endpoint
+
+- **WHEN** login function is deployed
+- **THEN** function can only be executed via `POST /api/auth/login`
+- **AND** function cannot be executed via `POST /api/funk/login`
+
+### Requirement: Login Function Deployment Restrictions
+
+The application SHALL enforce restrictions on how the "login" function can be deployed.
+
+#### Scenario: Block login function as process
+
+- **WHEN** POST request is made to `/api/deploy`
+- **AND** function name is "login"
+- **AND** environment variables include `PROCESS=true`
+- **THEN** response status is 400 Bad Request
+- **AND** response body contains JSON error message indicating login function cannot be a process
+- **AND** function is not deployed
+
+#### Scenario: Allow login function deployment
+
+- **WHEN** POST request is made to `/api/deploy`
+- **AND** function name is "login"
+- **AND** environment variables do not include `PROCESS=true`
+- **THEN** deployment proceeds normally
+- **AND** function is stored in database
 

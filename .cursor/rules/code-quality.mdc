@@ -1,0 +1,10 @@
+---
+description: "Code quality guidelines for testability and test structure"
+globs: ["**/*.go"]
+alwaysApply: true
+---
+
+# Code Quality Guidelines
+
+- When adding new files, assess if using interfaces will make code more testable.
+- It is preferred to use a test file per implementation file instead of a big test file for multiple files.

@@ -27,6 +27,17 @@ This project uses environment variables for configuration. Most settings have se
 - `API_KEY` - API key for authentication (required unless `DISABLE_AUTH=true`, minimum 32 characters)
   - Generate with: `openssl rand -hex 32`
   - Example: `a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2`
+  - **Note**: API keys are used for management endpoints (deploy, process control, status, test). Function execution endpoints now use JWT authentication (see below).
+
+- `JWT_SECRET` - Secret key for signing JWT tokens (optional, required for JWT authentication)
+  - Generate with: `openssl rand -hex 32`
+  - Must be at least 32 characters for security
+  - Example: `a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2`
+  - **Note**: If not set, JWT authentication is disabled and function execution endpoints will return 503 Service Unavailable
+
+- `JWT_EXPIRATION` - Token expiration duration (optional, default: `24h`)
+  - Examples: `1h`, `24h`, `7d`, `30d`
+  - Format: Go duration string (e.g., `1h30m` for 1 hour 30 minutes)
 
 ## Optional Variables
 
@@ -80,6 +91,42 @@ This project uses environment variables for configuration. Most settings have se
   - Common values: `development`, `test`, `production`
   - This variable is inherited by all functions when they execute
 
+### Function Execution Authentication
+
+Function execution endpoints (`POST /api/funk/{function-name}`) use request-based authentication:
+
+- **Function-to-function calls**: If `INTERNAL_KEY` header is provided (or `Authorization: Bearer <internal-key>`), the request is authenticated using internal keys
+- **End-user calls**: If `INTERNAL_KEY` header is absent, the request requires JWT authentication via `Authorization: Bearer <jwt-token>` header
+- **JWT Format**: JWT tokens are detected by structure (three dot-separated parts: `header.payload.signature`)
+- **Breaking Change**: Function execution endpoints no longer accept API keys. Use JWT tokens for end-user calls or internal keys for function-to-function calls.
+
+### Function-Specific Environment Variables
+
+These environment variables can be set during function deployment to control function behavior:
+
+- `INTERNAL` - Marks a function as internal (default: not set)
+  - Set to `true` or `1` to mark a function as internal
+  - Internal functions can only be called by other functions using internal keys
+  - Internal functions reject API keys and JWT tokens (returns 401 Unauthorized)
+  - **Purpose**: Provides security isolation between user-facing functions and internal infrastructure functions
+  - **Authentication**: Internal functions require an `INTERNAL_KEY` header (or `Authorization: Bearer <internal-key>` header)
+  - **Key Validation**: Only locked keys (currently in use by running functions) are accepted
+  - **Error Codes**: Returns 401 Unauthorized for missing keys, invalid keys, unlocked keys, or wrong authentication types
+
+### Automatic Environment Variables
+
+The following environment variables are automatically injected into all function executions (both regular functions and long-running processes):
+
+- `INTERNAL_KEY` - A cryptographically secure 64-character hexadecimal key for function-to-function calls
+  - Automatically generated and injected at execution time
+  - Unique per execution (keys are pooled and reused after execution completes)
+  - For regular functions: Key is released after execution completes
+  - For long-running processes: Key remains available for the lifetime of the process
+  - **Purpose**: Enables secure function-to-function calls without exposing management API keys
+  - **Format**: 64-character hexadecimal string (e.g., `a1b2c3d4e5f6...`)
+  - **Note**: Pool size is fixed at 50 keys (not configurable)
+  - **Usage for Internal Functions**: When calling an internal function, provide this key in the `INTERNAL_KEY` header or `Authorization: Bearer <internal-key>` header
+
 ## Development vs Production
 
 ### Development
@@ -112,3 +159,63 @@ The `.env` file is automatically loaded by the application in development. Make 
 ## Docker Compose Integration
 
 When using Docker Compose for local development, the environment variables in `.env` are automatically used by `docker-compose.yml`. The compose file uses sensible defaults for optional variables.
+
+## JWT Authentication and Login Function
+
+### Login Function Contract
+
+The server delegates authentication to a user-deployed "login" function. This function must be deployed with the name "login" and cannot be deployed as a long-running process (`PROCESS=true` is blocked).
+
+**Input Format** (server sends to function):
+```json
+{
+  "data": {
+    "username": "...",
+    "password": "...",
+    ...any additional fields
+  }
+}
+```
+
+**Success Response** (function must return):
+```json
+{
+  "login": "success",
+  "user_id": "user123",
+  "claims": {
+    "role": "admin",
+    ...any custom claims
+  }
+}
+```
+
+**Failure Response** (function must return):
+```json
+{
+  "login": "failure",
+  "reason": "invalid credentials"
+}
+```
+
+**Required Fields**:
+- `login`: Must be `"success"` or `"failure"`
+- `user_id`: Required on success. Embedded in the JWT `sub` claim
+- `claims`: Optional. Custom claims embedded in the JWT payload
+- `reason`: Optional on failure. Returned to the client
+
+### Migration from API Key to JWT
+
+To migrate from API key authentication to JWT authentication for function execution:
+
+1. **Deploy login function**: Create and deploy a function named "login" that validates credentials against your authentication backend (LDAP, OAuth, database, etc.)
+
+2. **Configure JWT**: Set `JWT_SECRET` and optionally `JWT_EXPIRATION` in your environment variables
+
+3. **Update clients**:
+   - Call `POST /api/auth/login` with credentials to get JWT token
+   - Use JWT token in `Authorization: Bearer <token>` header for function calls
+   - Remove API key usage from function execution clients
+
+4. **Function-to-function calls**: Continue using `INTERNAL_KEY` header (or `Authorization: Bearer <internal-key>`) for function-to-function calls
+
+**Note**: Management endpoints (deploy, process control, status, test) continue to use API key authentication and are not affected by this change.

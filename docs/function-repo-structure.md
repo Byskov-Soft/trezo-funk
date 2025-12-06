@@ -201,6 +201,7 @@ When trezo-funk executes your function, it:
 1. **Passes input data**: The input JSON is written to a temporary file, and the file path is passed as the first command-line argument (`os.Args[1]`)
 2. **Sets environment variables**:
    - `JSON_OUT`: The path where your function must write its JSON output
+   - `INTERNAL_KEY`: A cryptographically secure 64-character hex key automatically injected for function-to-function calls (available to all functions)
    - Any custom environment variables configured during deployment
 3. **Expects output**: Your function must write valid JSON to the file specified in `JSON_OUT`
 4. **Validates output**: The runner validates that the output file contains valid JSON
