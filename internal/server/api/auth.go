@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -143,27 +144,54 @@ func Login(db *database.DB, cfg *config.Config, jwtMgr *jwtmanager.JWTManager) h
 			return
 		}
 
-		// Parse login function response
-		var loginResp LoginFunctionResponse
-		if err := json.Unmarshal([]byte(result.Output), &loginResp); err != nil {
+		// Parse login function response - first check if it's valid JSON
+		var rawResponse map[string]interface{}
+		if err := json.Unmarshal([]byte(result.Output), &rawResponse); err != nil {
 			log.Printf("Failed to parse login function response as JSON: %v", err)
 			log.Printf("Login function output: %s", result.Output)
-			utils.RespondError(w, http.StatusInternalServerError, "login function returned invalid response")
+			utils.RespondError(w, http.StatusInternalServerError, "login function returned invalid JSON response")
+			return
+		}
+
+		// Check if 'login' field exists
+		loginValue, hasLoginField := rawResponse["login"]
+		if !hasLoginField {
+			log.Printf("Login function returned invalid response: missing 'login' field")
+			log.Printf("Login function output: %s", result.Output)
+			utils.RespondError(w, http.StatusInternalServerError, "login function returned invalid response: missing required 'login' field")
+			return
+		}
+
+		// Parse into structured response for easier access
+		var loginResp LoginFunctionResponse
+		if err := json.Unmarshal([]byte(result.Output), &loginResp); err != nil {
+			// This shouldn't happen since we already validated JSON, but handle it anyway
+			log.Printf("Failed to parse login function response into struct: %v", err)
+			log.Printf("Login function output: %s", result.Output)
+			utils.RespondError(w, http.StatusInternalServerError, "login function returned invalid response format")
 			return
 		}
 
 		// Check login status
 		if loginResp.Login != "success" {
-			// Login failed
-			errorResp := LoginErrorResponse{
-				Error:  "authentication failed",
-				Reason: loginResp.Reason,
+			// Check if it's a valid failure response
+			if loginResp.Login == "failure" {
+				// Login failed - return 401
+				errorResp := LoginErrorResponse{
+					Error:  "authentication failed",
+					Reason: loginResp.Reason,
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				if err := json.NewEncoder(w).Encode(errorResp); err != nil {
+					log.Printf("Failed to encode error response: %v", err)
+				}
+				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusUnauthorized)
-			if err := json.NewEncoder(w).Encode(errorResp); err != nil {
-				log.Printf("Failed to encode error response: %v", err)
-			}
+			// Invalid login value (not "success" or "failure")
+			log.Printf("Login function returned invalid 'login' value: %q (expected 'success' or 'failure')", loginValue)
+			log.Printf("Login function output: %s", result.Output)
+			utils.RespondError(w, http.StatusInternalServerError, fmt.Sprintf("login function returned invalid 'login' value: %q (expected 'success' or 'failure')", loginValue))
 			return
 		}
 

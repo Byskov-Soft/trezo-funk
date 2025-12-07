@@ -3,10 +3,11 @@ package binary
 import (
 	"bytes"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"strings"
+
+	"trezo-funk/internal/utils"
 )
 
 // BinaryCheckResult contains comprehensive diagnostic information about a binary.
@@ -222,7 +223,7 @@ func detectScript(fileData []byte) scriptInfo {
 // It only checks what can be validated from the binary data itself.
 func ValidateBinaryInMemory(binaryData []byte) {
 	if len(binaryData) == 0 {
-		log.Printf("Binary validation: empty binary data")
+		utils.Debug("Binary validation: empty binary data")
 		return
 	}
 
@@ -230,27 +231,27 @@ func ValidateBinaryInMemory(binaryData []byte) {
 	script := detectScript(binaryData)
 	
 	if script.isScript {
-		log.Printf("Binary validation (in-memory): detected %s script, size=%d bytes, shebang=%s", 
+		utils.Debug("Binary validation (in-memory): detected %s script, size=%d bytes, shebang=%s", 
 			script.scriptType, len(binaryData), script.shebang)
 		if script.interpreter != "" {
 			if script.interpreterExists {
-				log.Printf("Binary validation (in-memory): script interpreter '%s' exists", script.interpreter)
+				utils.Debug("Binary validation (in-memory): script interpreter '%s' exists", script.interpreter)
 			} else {
-				log.Printf("WARNING: Script interpreter '%s' not found - script may fail to execute", script.interpreter)
+				utils.Warn("Script interpreter '%s' not found - script may fail to execute", script.interpreter)
 			}
 		}
 	} else if len(binaryData) >= 4 {
-		log.Printf("Binary validation (in-memory): size=%d bytes, ELF magic=%v (bytes: %x)", len(binaryData), elf.isELF, elf.magicBytes)
+		utils.Debug("Binary validation (in-memory): size=%d bytes, ELF magic=%v (bytes: %x)", len(binaryData), elf.isELF, elf.magicBytes)
 		if !elf.isELF {
-			log.Printf("WARNING: Binary does not appear to be a valid ELF executable or script (magic bytes: %x)", elf.magicBytes)
+			utils.Warn("Binary does not appear to be a valid ELF executable or script (magic bytes: %x)", elf.magicBytes)
 		}
 
 		if len(binaryData) >= 64 && elf.isELF {
-			log.Printf("Binary validation (in-memory): ELF class=%s, encoding=%s, version=%d, OS/ABI=%d",
+			utils.Debug("Binary validation (in-memory): ELF class=%s, encoding=%s, version=%d, OS/ABI=%d",
 				elf.class, elf.encoding, elf.version, elf.osABI)
 		}
 	} else {
-		log.Printf("WARNING: Binary data too small to validate (size: %d bytes)", len(binaryData))
+		utils.Warn("Binary data too small to validate (size: %d bytes)", len(binaryData))
 	}
 }
 
@@ -268,7 +269,7 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 	// Check if file exists
 	if info, err := os.Stat(binaryPath); err != nil {
 		result.Errors = append(result.Errors, fmt.Sprintf("file does not exist: %v", err))
-		log.Printf("Binary check: file does not exist: %s", binaryPath)
+		utils.Error("Binary check: file does not exist: %s", binaryPath)
 		return result, nil
 	} else {
 		result.Exists = true
@@ -277,7 +278,7 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 		result.IsExecutable = info.Mode()&0111 != 0
 		result.IsDirectory = info.IsDir()
 		
-		log.Printf("Binary check: file exists, size=%d bytes, mode=%s, executable=%v, isDir=%v",
+		utils.Debug("Binary check: file exists, size=%d bytes, mode=%s, executable=%v, isDir=%v",
 			result.Size, result.Mode, result.IsExecutable, result.IsDirectory)
 		
 		if result.IsDirectory {
@@ -289,7 +290,7 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 	fileData, err := os.ReadFile(binaryPath)
 	if err != nil {
 		result.Errors = append(result.Errors, fmt.Sprintf("failed to read file: %v", err))
-		log.Printf("Binary check: failed to read file: %v", err)
+		utils.Error("Binary check: failed to read file: %v", err)
 		return result, nil
 	}
 	
@@ -311,18 +312,18 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 	result.ELFOSABI = elf.osABI
 	
 	if script.isScript {
-		log.Printf("Binary check: detected %s script, size=%d bytes, shebang=%s",
+		utils.Debug("Binary check: detected %s script, size=%d bytes, shebang=%s",
 			result.ScriptType, len(fileData), result.Shebang)
 		if result.ScriptInterpreter != "" {
 			if result.ScriptInterpreterExists {
-				log.Printf("Binary check: script interpreter '%s' exists", result.ScriptInterpreter)
+				utils.Debug("Binary check: script interpreter '%s' exists", result.ScriptInterpreter)
 			} else {
 				result.Errors = append(result.Errors, fmt.Sprintf("script interpreter '%s' not found - script will fail to execute", result.ScriptInterpreter))
-				log.Printf("Binary check: ERROR: Script interpreter '%s' not found - script will fail to execute", result.ScriptInterpreter)
+				utils.Error("Binary check: Script interpreter '%s' not found - script will fail to execute", result.ScriptInterpreter)
 			}
 		}
 	} else if len(fileData) >= 4 {
-		log.Printf("Binary check: ELF magic=%v (bytes: %x), size=%d bytes",
+		utils.Debug("Binary check: ELF magic=%v (bytes: %x), size=%d bytes",
 			result.IsELF, result.ELFMagicBytes, len(fileData))
 		
 		if !result.IsELF {
@@ -336,12 +337,12 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 				elfClass = fileData[4]
 				elfData = fileData[5]
 			}
-			log.Printf("Binary check: ELF header details: class=%s (%d), encoding=%s (%d), version=%d, OS/ABI=%d",
+			utils.Debug("Binary check: ELF header details: class=%s (%d), encoding=%s (%d), version=%d, OS/ABI=%d",
 				result.ELFClass, elfClass, result.ELFEncoding, elfData, result.ELFVersion, result.ELFOSABI)
 		}
 	} else {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("file data too small to validate (size: %d bytes)", len(fileData)))
-		log.Printf("Binary check: file data too small to validate (size: %d bytes)", len(fileData))
+		utils.Debug("Binary check: file data too small to validate (size: %d bytes)", len(fileData))
 	}
 	
 	// Check tool availability and perform architecture detection
@@ -351,18 +352,18 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 		output, err := cmd.CombinedOutput()
 		if err == nil {
 			result.BinaryArchitecture = strings.TrimSpace(string(output))
-			log.Printf("Binary check: file type: %s", result.BinaryArchitecture)
+			utils.Debug("Binary check: file type: %s", result.BinaryArchitecture)
 			
 			// Check for architecture mismatches
 			if strings.Contains(result.BinaryArchitecture, "ARM") || strings.Contains(result.BinaryArchitecture, "aarch64") {
 				result.Warnings = append(result.Warnings, "binary appears to be ARM architecture")
 			}
 			if strings.Contains(result.BinaryArchitecture, "x86-64") || strings.Contains(result.BinaryArchitecture, "amd64") {
-				log.Printf("Binary check: binary is x86-64/amd64 architecture")
+				utils.Debug("Binary check: binary is x86-64/amd64 architecture")
 			}
 		}
 	} else {
-		log.Printf("Binary check: file command not available")
+		utils.Debug("Binary check: file command not available")
 	}
 	
 	// Check system architecture
@@ -372,10 +373,10 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 		output, err := cmd.CombinedOutput()
 		if err == nil {
 			result.SystemArchitecture = strings.TrimSpace(string(output))
-			log.Printf("Binary check: container architecture: %s", result.SystemArchitecture)
+			utils.Debug("Binary check: container architecture: %s", result.SystemArchitecture)
 		}
 	} else {
-		log.Printf("Binary check: uname command not available")
+		utils.Debug("Binary check: uname command not available")
 	}
 	
 	// Check binary dependencies using readelf
@@ -385,12 +386,12 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 		output, err := cmd.CombinedOutput()
 		if err == nil {
 			outputStr := string(output)
-			log.Printf("Binary check: dynamic section (readelf -d):\n%s", outputStr)
+			utils.Debug("Binary check: dynamic section (readelf -d):\n%s", outputStr)
 			
 			// Check for NEEDED libraries
 			if strings.Contains(outputStr, "NEEDED") {
 				result.IsDynamicallyLinked = true
-				log.Printf("Binary check: binary requires shared libraries (dynamically linked)")
+				utils.Debug("Binary check: binary requires shared libraries (dynamically linked)")
 				
 				// Extract library names
 				lines := strings.Split(outputStr, "\n")
@@ -398,11 +399,11 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 					if strings.Contains(line, "NEEDED") {
 						trimmed := strings.TrimSpace(line)
 						result.NeededLibraries = append(result.NeededLibraries, trimmed)
-						log.Printf("Binary check:   %s", trimmed)
+						utils.Debug("Binary check:   %s", trimmed)
 					}
 				}
 			} else {
-				log.Printf("Binary check: binary appears to be statically linked (no NEEDED entries)")
+				utils.Debug("Binary check: binary appears to be statically linked (no NEEDED entries)")
 			}
 			
 			// Check for interpreter (dynamic linker)
@@ -410,7 +411,7 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 				lines := strings.Split(outputStr, "\n")
 				for _, line := range lines {
 					if strings.Contains(line, "INTERP") || strings.Contains(line, "Requesting program interpreter") {
-						log.Printf("Binary check:   %s", strings.TrimSpace(line))
+						utils.Debug("Binary check:   %s", strings.TrimSpace(line))
 						
 						// Extract the interpreter path
 						if strings.Contains(line, "[") && strings.Contains(line, "]") {
@@ -418,15 +419,15 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 							end := strings.Index(line, "]")
 							if start >= 0 && end > start {
 								result.Interpreter = line[start+1 : end]
-								log.Printf("Binary check: binary requires interpreter: %s", result.Interpreter)
+								utils.Debug("Binary check: binary requires interpreter: %s", result.Interpreter)
 								
 								// Check if interpreter exists
 								if _, err := os.Stat(result.Interpreter); err != nil {
 									result.Errors = append(result.Errors, fmt.Sprintf("required interpreter '%s' is MISSING - this will cause 'no such file or directory' errors", result.Interpreter))
-									log.Printf("Binary check: ERROR: Required interpreter '%s' is MISSING - this will cause 'no such file or directory' errors", result.Interpreter)
+									utils.Error("Binary check: Required interpreter '%s' is MISSING - this will cause 'no such file or directory' errors", result.Interpreter)
 								} else {
 									result.InterpreterExists = true
-									log.Printf("Binary check: required interpreter '%s' exists", result.Interpreter)
+									utils.Debug("Binary check: required interpreter '%s' exists", result.Interpreter)
 								}
 							}
 						}
@@ -435,7 +436,7 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 			}
 		}
 	} else {
-		log.Printf("Binary check: readelf command not available in container")
+		utils.Debug("Binary check: readelf command not available in container")
 	}
 	
 	// Fallback to ldd if available
@@ -448,39 +449,41 @@ func CheckBinary(binaryPath string) (*BinaryCheckResult, error) {
 			// Exit status 127 means ldd not found or binary format issue
 			if exitError, ok := err.(*exec.ExitError); ok {
 				if exitError.ExitCode() == 1 {
-					log.Printf("Binary check: ldd confirms binary is statically linked (exit code 1)")
+					utils.Debug("Binary check: ldd confirms binary is statically linked (exit code 1)")
 				} else {
-					log.Printf("Binary check: ldd check failed with exit code %d: %v", exitError.ExitCode(), err)
+					utils.Debug("Binary check: ldd check failed with exit code %d: %v", exitError.ExitCode(), err)
 				}
 			} else {
-				log.Printf("Binary check: ldd check failed: %v", err)
+				utils.Debug("Binary check: ldd check failed: %v", err)
 			}
 		} else {
 			lddOutput := string(output)
-			log.Printf("Binary check: binary dependencies (ldd output):\n%s", lddOutput)
+			utils.Debug("Binary check: binary dependencies (ldd output):\n%s", lddOutput)
 			
 			// Check for "not found" in ldd output which indicates missing libraries
 			if strings.Contains(lddOutput, "not found") {
 				result.Errors = append(result.Errors, "binary has missing shared library dependencies - this will cause 'no such file or directory' errors")
-				log.Printf("Binary check: ERROR: Binary has missing shared library dependencies - this will cause 'no such file or directory' errors")
+				utils.Error("Binary check: Binary has missing shared library dependencies - this will cause 'no such file or directory' errors")
 			}
 			
 			// Check if it's dynamically linked (has dependencies)
 			if strings.Contains(lddOutput, "=>") {
 				result.IsDynamicallyLinked = true
-				log.Printf("Binary check: binary is dynamically linked with shared libraries")
+				utils.Debug("Binary check: binary is dynamically linked with shared libraries")
 			}
 		}
 	} else {
-		log.Printf("Binary check: ldd command not available")
+		utils.Debug("Binary check: ldd command not available")
 	}
 	
-	// Log summary
+	// Log summary - only show 1-2 lines at info level
 	if result.IsScript {
-		log.Printf("Binary check summary for %s: Script=%v (type=%s), size=%d, executable=%v, interpreter_exists=%v",
+		utils.Info("Binary check: %s script, size=%d bytes", result.ScriptType, result.Size)
+		utils.Debug("Binary check summary for %s: Script=%v (type=%s), size=%d, executable=%v, interpreter_exists=%v",
 			binaryPath, result.IsScript, result.ScriptType, result.Size, result.IsExecutable, result.ScriptInterpreterExists)
 	} else {
-		log.Printf("Binary check summary for %s: ELF=%v, size=%d, executable=%v, dynamically_linked=%v, interpreter_exists=%v",
+		utils.Info("Binary check: ELF executable, size=%d bytes", result.Size)
+		utils.Debug("Binary check summary for %s: ELF=%v, size=%d, executable=%v, dynamically_linked=%v, interpreter_exists=%v",
 			binaryPath, result.IsELF, result.Size, result.IsExecutable, result.IsDynamicallyLinked, result.InterpreterExists)
 	}
 	
@@ -501,7 +504,7 @@ func EnsureExecutable(binaryPath string) error {
 		if err := os.Chmod(binaryPath, info.Mode()|0111); err != nil {
 			return fmt.Errorf("failed to make binary executable: %s: %w", binaryPath, err)
 		}
-		log.Printf("Made binary executable: %s", binaryPath)
+		utils.Debug("Made binary executable: %s", binaryPath)
 	}
 
 	return nil

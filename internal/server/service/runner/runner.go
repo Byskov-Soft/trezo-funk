@@ -214,12 +214,12 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 		defer fr.internalKeyManager.ReleaseKey(internalKey)
 	}
 
-	// Log environment variable keys
+	// Log environment variable keys (debug level)
 	envKeys := make([]string, 0, len(envVars))
 	for k := range envVars {
 		envKeys = append(envKeys, k)
 	}
-	log.Printf("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
+	utils.Debug("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
 
 	// Execute the binary (function writes output to JSON_OUT file) with timeout
 	if err := fr.runBinary(ctx, binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
@@ -272,7 +272,7 @@ func (fr *FunctionRunner) ensureBinaryReadyForExecution(functionID int, binaryPa
 		return err
 	}
 
-	log.Printf("Binary instantiated on filesystem: %s (size: %d bytes)", binaryPath, len(binaryData))
+	utils.Debug("Binary instantiated on filesystem: %s (size: %d bytes)", binaryPath, len(binaryData))
 	return nil
 }
 
@@ -321,18 +321,18 @@ func captureCommandOutput(stdout, stderr io.ReadCloser) ([]byte, []byte, error) 
 
 	// Check for read errors
 	if stdoutErr != nil {
-		log.Printf("Failed to read stdout: %v", stdoutErr)
+		utils.Debug("Failed to read stdout: %v", stdoutErr)
 	}
 	if stderrErr != nil {
-		log.Printf("Failed to read stderr: %v", stderrErr)
+		utils.Debug("Failed to read stderr: %v", stderrErr)
 	}
 
-	// Log any stdout/stderr output for debugging
+	// Log any stdout/stderr output from the function (info level - this is the function's own logging)
 	if len(stdoutData) > 0 {
-		log.Printf("Function stdout: %s", string(stdoutData))
+		utils.Info("%s", string(stdoutData))
 	}
 	if len(stderrData) > 0 {
-		log.Printf("Function stderr: %s", string(stderrData))
+		utils.Info("%s", string(stderrData))
 	}
 
 	return stdoutData, stderrData, nil
@@ -380,15 +380,15 @@ func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, j
 	cmd := exec.CommandContext(execCtx, binaryPath, jsonPath)
 	cmd.Env = env
 
-	// Log exact command for debugging
-	log.Printf("Executing command: %s %s", binaryPath, jsonPath)
-	log.Printf("Command path: %s", cmd.Path)
-	log.Printf("Command args: %v", cmd.Args)
-	log.Printf("JSON_OUT environment variable: %s", jsonOutPath)
-	log.Printf("Working directory: %s", cmd.Dir)
+	// Log exact command for debugging (debug level)
+	utils.Debug("Executing command: %s %s", binaryPath, jsonPath)
+	utils.Debug("Command path: %s", cmd.Path)
+	utils.Debug("Command args: %v", cmd.Args)
+	utils.Debug("JSON_OUT environment variable: %s", jsonOutPath)
+	utils.Debug("Working directory: %s", cmd.Dir)
 	if cmd.Dir == "" {
 		if wd, err := os.Getwd(); err == nil {
-			log.Printf("Current working directory: %s", wd)
+			utils.Debug("Current working directory: %s", wd)
 		}
 	}
 
@@ -497,14 +497,14 @@ func validateBinaryOnFilesystem(binaryPath string) error {
 	// These are checks that require the file to be on disk, not done during in-memory validation
 	checkResult, err := binary.CheckBinary(binaryPath)
 	if err != nil {
-		log.Printf("WARNING: Binary check failed: %v", err)
+		utils.Warn("Binary check failed: %v", err)
 	} else if checkResult != nil {
-		// Log all diagnostic information
+		// Log all diagnostic information (debug level)
 		for _, warning := range checkResult.Warnings {
-			log.Printf("Binary check warning: %s", warning)
+			utils.Debug("Binary check warning: %s", warning)
 		}
 		for _, checkErr := range checkResult.Errors {
-			log.Printf("Binary check error: %s", checkErr)
+			utils.Error("Binary check error: %s", checkErr)
 		}
 	}
 

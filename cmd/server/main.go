@@ -16,6 +16,7 @@ import (
 	"trezo-funk/internal/server/service/jwtmanager"
 	"trezo-funk/internal/server/service/processrunner"
 	"trezo-funk/internal/server/service/scheduler"
+	"trezo-funk/internal/utils"
 )
 
 func main() {
@@ -25,6 +26,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
+
+	// Initialize logger with configured log level
+	utils.InitLogger(cfg.Server.LogLevel)
 
 	// Initialize database connection and schema
 	ctx := context.Background()

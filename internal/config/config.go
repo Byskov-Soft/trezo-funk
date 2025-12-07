@@ -40,6 +40,7 @@ type ServerConfig struct {
 	IdleTimeout             time.Duration
 	MaxProcessTry           int
 	FunctionExecutionTimeout time.Duration
+	LogLevel                string
 }
 
 // DatabaseConfig holds PostgreSQL connection configuration
@@ -69,6 +70,7 @@ func Load() (*Config, error) {
 			IdleTimeout:             getEnvAsDurationOrDefault("SERVER_IDLE_TIMEOUT", 60*time.Second),
 			MaxProcessTry:           getEnvAsIntOrDefault("MAX_PROCESS_TRY", 10),
 			FunctionExecutionTimeout: getEnvAsDurationOrDefault("FUNCTION_EXECUTION_TIMEOUT", 30*time.Second),
+			LogLevel:                getEnvOrDefault("LOG_LEVEL", "info"),
 		},
 		Database: DatabaseConfig{
 			Host:        getEnvOrDefault("FUNK_DB_HOST", "localhost"),

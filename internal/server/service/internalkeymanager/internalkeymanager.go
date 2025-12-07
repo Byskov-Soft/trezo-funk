@@ -141,14 +141,15 @@ func (ikm *InternalKeyManager) cleanupOrphanedKey(functionID int, functionName s
 // ValidateKey validates an internal key for use in calling internal functions.
 // It searches the key pool for a matching key and checks if it's locked.
 // Only locked keys (currently in use by running functions) are considered valid.
-// If the key is valid, it's removed from the pool and replaced with a new unlocked key.
+// The key remains in the pool and locked until the function completes and releases it,
+// allowing the same function to make multiple function-to-function calls.
 // Returns true if the key is valid (found and locked), false otherwise.
 func (ikm *InternalKeyManager) ValidateKey(key string) (bool, error) {
 	ikm.mu.Lock()
 	defer ikm.mu.Unlock()
 
 	// Search for the key in the pool
-	for i, keyEntry := range ikm.keys {
+	for _, keyEntry := range ikm.keys {
 		if keyEntry.Key == key {
 			// Key found - check if it's locked
 			if !keyEntry.Locked {
@@ -156,13 +157,8 @@ func (ikm *InternalKeyManager) ValidateKey(key string) (bool, error) {
 				return false, nil
 			}
 
-			// Key is valid (found and locked) - remove it and replace with new unlocked key
-			newKey := ikm.generateKey()
-			ikm.keys[i] = &KeyEntry{
-				Key:       newKey,
-				Locked:    false,
-				CreatedAt: time.Now(),
-			}
+			// Key is valid (found and locked) - return true without removing it
+			// The key remains locked until the function completes and releases it
 			return true, nil
 		}
 	}

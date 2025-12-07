@@ -49,6 +49,7 @@ services:
       trezo-funk-db:
         condition: service_healthy
     environment:
+      LOG_LEVEL: info
       FUNK_DB_HOST: trezo-funk-db
       FUNK_DB_PORT: 5432
       FUNK_DB_USER: ${FUNK_DB_USER}
