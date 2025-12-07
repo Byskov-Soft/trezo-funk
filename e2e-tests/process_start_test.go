@@ -37,7 +37,7 @@ func TestProcessStart_Success_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function as a process
@@ -132,7 +132,7 @@ func TestProcessStart_AlreadyRunning_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function as a process (will start automatically)
@@ -267,7 +267,7 @@ func TestProcessStart_NonProcessFunction_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function as regular function (not a process)

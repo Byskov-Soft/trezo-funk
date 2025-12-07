@@ -10,7 +10,7 @@ The system SHALL provide end-to-end testing infrastructure that validates the co
 - **THEN** script `bin/test-e2e.sh` starts all services from `docker-compose-test.yml` (database, builder, server)
 - **AND** script waits for database healthcheck to pass
 - **AND** script waits for server to be ready (checks `/health` endpoint)
-- **AND** script sets environment variables for tests (DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME)
+- **AND** script sets environment variables for tests (FUNK_DB_HOST, FUNK_DB_PORT, FUNK_DB_USER, FUNK_DB_PASSWORD, FUNK_DB_NAME)
 - **AND** script runs e2e tests with `go test` command
 - **AND** script cleans up containers and volumes on exit (handles EXIT, INT, TERM signals)
 
@@ -63,4 +63,3 @@ The system SHALL provide an end-to-end test for the deploy endpoint that validat
 - **THEN** script stops all containers with `docker-compose -f docker-compose-test.yml down`
 - **AND** script removes test volume `trezo-funk_postgres_test_data`
 - **AND** script ensures clean state for next test run
-

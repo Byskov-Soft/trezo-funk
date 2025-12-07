@@ -140,9 +140,9 @@ The function's JSON output (status 200 OK on success).
    {
      "name": "login",
      "env": {
-       "DB_HOST": "localhost",
-       "DB_USER": "myuser",
-       "DB_PASSWORD": "mypass"
+       "DATABASE_HOST": "localhost",
+       "DATABASE_USER": "myuser",
+       "DATABASE_PASSWORD": "mypass"
      }
    }
    ```

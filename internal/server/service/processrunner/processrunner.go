@@ -154,7 +154,9 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 	if err := pr.db.UpdateProcessPID(ctx, functionID, &pid); err != nil {
 		log.Printf("Failed to store PID in database: %v, killing process", err)
 		// Try to kill the process we just started
-		cmd.Process.Kill()
+		if killErr := cmd.Process.Kill(); killErr != nil {
+			log.Printf("Failed to kill process after PID storage failure: %v", killErr)
+		}
 		os.Remove(binaryPath)
 		return fmt.Errorf("failed to store process PID: %w", err)
 	}

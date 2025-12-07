@@ -178,12 +178,14 @@ curl -X POST http://localhost:8080/api/deploy \
 ### Process Lifecycle
 
 1. **Deployment**: When you deploy with `PROCESS=true`, the system:
+
    - Validates the binary (full filesystem checks)
    - Stops any existing process for that function (if re-deploying)
    - Starts the new process in the background
    - Stores the process PID in the database
 
 2. **Monitoring**: A background scheduler:
+
    - Checks process health every 30 seconds
    - Detects if processes have crashed (PID no longer exists)
    - Automatically restarts failed processes
@@ -215,16 +217,16 @@ The worker will start immediately and run continuously. If it crashes, it will b
 
 ### Database Configuration
 
-| Variable           | Description                 | Default     |
-| ------------------ | --------------------------- | ----------- |
-| `DB_HOST`          | Database host               | `localhost` |
-| `DB_PORT`          | Database port               | `5432`      |
-| `DB_USER`          | Database user               | _required_  |
-| `DB_PASSWORD`      | Database password           | _required_  |
-| `DB_NAME`          | Database name               | _required_  |
-| `DB_MAX_CONNS`     | Maximum connections in pool | `10`        |
-| `DB_MIN_CONNS`     | Minimum connections in pool | `2`         |
-| `DB_MAX_IDLE_TIME` | Connection idle timeout     | `10m`       |
+| Variable                | Description                 | Default     |
+| ----------------------- | --------------------------- | ----------- |
+| `FUNK_DB_HOST`          | Database host               | `localhost` |
+| `FUNK_DB_PORT`          | Database port               | `5432`      |
+| `FUNK_DB_USER`          | Database user               | _required_  |
+| `FUNK_DB_PASSWORD`      | Database password           | _required_  |
+| `FUNK_FUNK_DB_NAME`     | Database name               | _required_  |
+| `FUNK_DB_MAX_CONNS`     | Maximum connections in pool | `10`        |
+| `FUNK_DB_MIN_CONNS`     | Minimum connections in pool | `2`         |
+| `FUNK_DB_MAX_IDLE_TIME` | Connection idle timeout     | `10m`       |
 
 ### HTTP Server Configuration
 
@@ -238,27 +240,27 @@ The worker will start immediately and run continuously. If it crashes, it will b
 
 ### Authentication Configuration
 
-| Variable               | Description                                  | Default |
-| ---------------------- | -------------------------------------------- | ------- |
+| Variable               | Description                                  | Default                               |
+| ---------------------- | -------------------------------------------- | ------------------------------------- |
 | `API_KEY`              | API key for authentication (min 32 chars)    | _required (unless DISABLE_AUTH=true)_ |
-| `DISABLE_AUTH`         | Disable authentication (testing only)        | `false` |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins | `*`     |
+| `DISABLE_AUTH`         | Disable authentication (testing only)        | `false`                               |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins | `*`                                   |
 
 ### Function Execution Configuration
 
-| Variable                  | Description                                    | Default |
-| ------------------------- | ---------------------------------------------- | ------- |
-| `FUNCTION_EXECUTION_TIMEOUT` | Maximum execution time for regular function executions | `30s` |
-| - Only applies to regular function executions via `/api/funk/{function-name}` |
-| - Long-running processes (`PROCESS=true`) are not affected |
-| - Functions exceeding this timeout are automatically terminated |
+| Variable                                                                                     | Description                                            | Default |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------- |
+| `FUNCTION_EXECUTION_TIMEOUT`                                                                 | Maximum execution time for regular function executions | `30s`   |
+| - Only applies to regular function executions via `/api/funk/{function-name}`                |
+| - Long-running processes (`PROCESS=true`) are not affected                                   |
+| - Functions exceeding this timeout are automatically terminated                              |
 | - **Client Note**: Configure your HTTP client timeout to match or slightly exceed this value |
 
 ### Process Management Configuration
 
-| Variable          | Description                                    | Default |
-| ----------------- | ----------------------------------------------- | ------- |
-| `MAX_PROCESS_TRY` | Maximum restart attempts for long-running processes | `10`   |
+| Variable          | Description                                         | Default |
+| ----------------- | --------------------------------------------------- | ------- |
+| `MAX_PROCESS_TRY` | Maximum restart attempts for long-running processes | `10`    |
 
 **Security Notes:**
 

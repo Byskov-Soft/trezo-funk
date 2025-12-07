@@ -65,14 +65,17 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 		stopReq, _ := http.NewRequest("POST", stopURL, nil)
 		addAuthHeader(stopReq, getAPIKey(t))
 		client := &http.Client{Timeout: 5 * time.Second}
-		client.Do(stopReq)
+		resp, _ := client.Do(stopReq)
+		if resp != nil {
+			resp.Body.Close()
+		}
 
 		// Clean up output file
 		os.Remove(outputPath)
 
 		// Clean up database
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", callerName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", callerName)
 	}()
 
 	// Deploy callee function (the function that will be called)
@@ -247,14 +250,17 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 		stopReq, _ := http.NewRequest("POST", stopURL, nil)
 		addAuthHeader(stopReq, getAPIKey(t))
 		client := &http.Client{Timeout: 5 * time.Second}
-		client.Do(stopReq)
+		resp, _ := client.Do(stopReq)
+		if resp != nil {
+			resp.Body.Close()
+		}
 
 		// Clean up output files
 		os.Remove(outputPath1)
 
 		// Clean up database
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", callerName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", callerName)
 	}()
 
 	// Deploy callee function
@@ -288,7 +294,10 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	stopURL := fmt.Sprintf("%s/api/process/%s/stop", serverURL, callerName)
 	stopReq, _ := http.NewRequest("POST", stopURL, nil)
 	addAuthHeader(stopReq, getAPIKey(t))
-	client.Do(stopReq)
+	stopResp, _ := client.Do(stopReq)
+	if stopResp != nil {
+		stopResp.Body.Close()
+	}
 	time.Sleep(1 * time.Second)
 
 	startURL := fmt.Sprintf("%s/api/process/%s/start", serverURL, callerName)
@@ -331,7 +340,10 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	// Stop the process
 	stopReq2, _ := http.NewRequest("POST", stopURL, nil)
 	addAuthHeader(stopReq2, getAPIKey(t))
-	client.Do(stopReq2)
+	stopResp2, _ := client.Do(stopReq2)
+	if stopResp2 != nil {
+		stopResp2.Body.Close()
+	}
 	time.Sleep(1 * time.Second)
 
 	// Restart the process (should get a new INTERNAL_KEY)

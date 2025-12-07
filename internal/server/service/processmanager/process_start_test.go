@@ -540,3 +540,4 @@ func TestEnsureProcessEnabled_SetEnabledError(t *testing.T) {
 	}
 }
 
+

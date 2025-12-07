@@ -88,11 +88,11 @@ Expected response:
 Ensure your `.env` file has the correct database connection settings:
 
 ```env
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=postgres
-DB_NAME=trezo_funk
+FUNK_DB_HOST=localhost
+FUNK_DB_PORT=5432
+FUNK_DB_USER=postgres
+FUNK_DB_PASSWORD=postgres
+FUNK_DB_NAME=trezo_funk
 ```
 
 If using Docker for PostgreSQL only, these default values will work. For other PostgreSQL installations, adjust accordingly.

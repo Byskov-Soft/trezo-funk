@@ -38,17 +38,17 @@ func createTestDeployRequest(name, description, envJSON string, fileContent []by
 	writer := multipart.NewWriter(body)
 	
 	if name != "" {
-		writer.WriteField("name", name)
+		_ = writer.WriteField("name", name)
 	}
 	if description != "" {
-		writer.WriteField("description", description)
+		_ = writer.WriteField("description", description)
 	}
 	if envJSON != "" {
-		writer.WriteField("env", envJSON)
+		_ = writer.WriteField("env", envJSON)
 	}
 	if fileContent != nil {
 		fileWriter, _ := writer.CreateFormFile("file", "test.bin")
-		fileWriter.Write(fileContent)
+		_, _ = fileWriter.Write(fileContent)
 	}
 	writer.Close()
 

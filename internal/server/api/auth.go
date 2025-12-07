@@ -119,7 +119,9 @@ func Login(db *database.DB, cfg *config.Config, jwtMgr *jwtmanager.JWTManager) h
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
-			json.NewEncoder(w).Encode(errorResp)
+			if err := json.NewEncoder(w).Encode(errorResp); err != nil {
+				log.Printf("Failed to encode error response: %v", err)
+			}
 			return
 		}
 
@@ -144,7 +146,9 @@ func Login(db *database.DB, cfg *config.Config, jwtMgr *jwtmanager.JWTManager) h
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(response)
+		if err := json.NewEncoder(w).Encode(response); err != nil {
+			log.Printf("Failed to encode login response: %v", err)
+		}
 	}
 }
 

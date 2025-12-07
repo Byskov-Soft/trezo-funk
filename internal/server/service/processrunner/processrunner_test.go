@@ -142,7 +142,7 @@ func TestStartProcess_Success(t *testing.T) {
 	}
 
 	// Clean up: kill the process
-	process.Kill()
+	_ = process.Kill()
 	time.Sleep(100 * time.Millisecond) // Give it time to exit
 
 	// Verify internal key was released (wait a bit for goroutine to complete)
@@ -382,7 +382,7 @@ func TestStopProcess_SignalFailure(t *testing.T) {
 	pid := cmd.Process.Pid
 
 	// Kill it immediately so signal will fail
-	cmd.Process.Kill()
+	_ = cmd.Process.Kill()
 	time.Sleep(50 * time.Millisecond) // Wait for it to die
 
 	pidCleared := false
@@ -440,7 +440,7 @@ func TestStopProcess_DatabaseClearFailure(t *testing.T) {
 	// Clean up: kill the process
 	process, _ := os.FindProcess(pid)
 	if process != nil {
-		process.Kill()
+		_ = process.Kill()
 	}
 	time.Sleep(100 * time.Millisecond)
 }

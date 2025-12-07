@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"trezo-funk/internal/server/api"
@@ -28,7 +29,9 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 	router.Post("/api/funk/login", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		w.Write([]byte(`{"error": "not found"}`))
+		if _, err := w.Write([]byte(`{"error": "not found"}`)); err != nil {
+			log.Printf("Failed to write response: %v", err)
+		}
 	})
 
 	// Funk route (handles authentication internally based on function type)
@@ -61,7 +64,9 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 				if s.processManagementSvc == nil {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusServiceUnavailable)
-					json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"})
+					if err := json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"}); err != nil {
+						log.Printf("Failed to encode error response: %v", err)
+					}
 					return
 				}
 				process.ProcessStart(s.processManagementSvc)(w, r)
@@ -70,7 +75,9 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 				if s.processManagementSvc == nil {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusServiceUnavailable)
-					json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"})
+					if err := json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"}); err != nil {
+						log.Printf("Failed to encode error response: %v", err)
+					}
 					return
 				}
 				process.ProcessStop(s.processManagementSvc)(w, r)
@@ -79,7 +86,9 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 				if s.processManagementSvc == nil {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusServiceUnavailable)
-					json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"})
+					if err := json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"}); err != nil {
+						log.Printf("Failed to encode error response: %v", err)
+					}
 					return
 				}
 				process.ProcessDisable(s.processManagementSvc)(w, r)
@@ -88,7 +97,9 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 				if s.processManagementSvc == nil {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusServiceUnavailable)
-					json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"})
+					if err := json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"}); err != nil {
+						log.Printf("Failed to encode error response: %v", err)
+					}
 					return
 				}
 				process.ProcessEnable(s.processManagementSvc)(w, r)
@@ -97,7 +108,9 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 				if s.processManagementSvc == nil {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusServiceUnavailable)
-					json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"})
+					if err := json.NewEncoder(w).Encode(map[string]string{"error": "process management service not available"}); err != nil {
+						log.Printf("Failed to encode error response: %v", err)
+					}
 					return
 				}
 				api.Status(s.processManagementSvc)(w, r)

@@ -19,24 +19,24 @@ func GetTestConfig(t *testing.T) config.DatabaseConfig {
 	t.Helper()
 
 	cfg := config.DatabaseConfig{
-		Host:        getEnvOrDefault("DB_HOST", "localhost"),
-		Port:        getEnvAsIntOrDefault("DB_PORT", 5555),
-		User:        getEnvOrDefault("DB_USER", "test_user"),
-		Password:    getEnvOrDefault("DB_PASSWORD", "test_password"),
-		Database:    getEnvOrDefault("DB_NAME", "test_db"),
+		Host:        getEnvOrDefault("FUNK_DB_HOST", "localhost"),
+		Port:        getEnvAsIntOrDefault("FUNK_DB_PORT", 5555),
+		User:        getEnvOrDefault("FUNK_DB_USER", "test_user"),
+		Password:    getEnvOrDefault("FUNK_DB_PASSWORD", "test_password"),
+		Database:    getEnvOrDefault("FUNK_DB_NAME", "test_db"),
 		MaxConns:    10,
 		MinConns:    2,
 		MaxIdleTime: 10 * time.Minute,
 	}
 
 	if cfg.User == "" {
-		t.Fatal("DB_USER is required for integration tests")
+		t.Fatal("FUNK_DB_USER is required for integration tests")
 	}
 	if cfg.Password == "" {
-		t.Fatal("DB_PASSWORD is required for integration tests")
+		t.Fatal("FUNK_DB_PASSWORD is required for integration tests")
 	}
 	if cfg.Database == "" {
-		t.Fatal("DB_NAME is required for integration tests")
+		t.Fatal("FUNK_DB_NAME is required for integration tests")
 	}
 
 	return cfg

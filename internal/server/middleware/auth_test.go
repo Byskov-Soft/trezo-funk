@@ -20,7 +20,7 @@ func TestRequireAPIKey_Success(t *testing.T) {
 
 	handler := RequireAPIKey(cfg)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("success"))
+		_, _ = w.Write([]byte("success"))
 	}))
 
 	req := httptest.NewRequest("GET", "/test", nil)
@@ -135,7 +135,7 @@ func TestRequireAPIKey_DisabledAuth(t *testing.T) {
 
 	handler := RequireAPIKey(cfg)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("success"))
+		_, _ = w.Write([]byte("success"))
 	}))
 
 	// Request without Authorization header should succeed when auth is disabled

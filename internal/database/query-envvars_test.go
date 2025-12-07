@@ -16,9 +16,17 @@ func TestGetFunctionEnvVars_WithMultipleVariables_Integration(t *testing.T) {
 
 	name := "test-function-env-vars"
 	defer func() {
-		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		cleanupTx, err := db.Pool.Begin(ctx)
+		if err != nil {
+			t.Logf("Failed to begin cleanup transaction: %v", err)
+			return
+		}
+		if _, err := cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name); err != nil {
+			t.Logf("Failed to delete function during cleanup: %v", err)
+		}
+		if err := cleanupTx.Commit(ctx); err != nil {
+			t.Logf("Failed to commit cleanup transaction: %v", err)
+		}
 	}()
 
 	// Insert a function with multiple environment variables
@@ -63,9 +71,17 @@ func TestGetFunctionEnvVars_EmptyResult_Integration(t *testing.T) {
 
 	name := "test-function-no-env"
 	defer func() {
-		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		cleanupTx, err := db.Pool.Begin(ctx)
+		if err != nil {
+			t.Logf("Failed to begin cleanup transaction: %v", err)
+			return
+		}
+		if _, err := cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name); err != nil {
+			t.Logf("Failed to delete function during cleanup: %v", err)
+		}
+		if err := cleanupTx.Commit(ctx); err != nil {
+			t.Logf("Failed to commit cleanup transaction: %v", err)
+		}
 	}()
 
 	// Insert a function with no environment variables
@@ -92,3 +108,4 @@ func TestGetFunctionEnvVars_EmptyResult_Integration(t *testing.T) {
 		t.Errorf("Expected empty map, got %d variables", len(envVarsResult))
 	}
 }
+

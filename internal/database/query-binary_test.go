@@ -16,9 +16,17 @@ func TestGetFunctionBinary_ExistingFunction_Integration(t *testing.T) {
 
 	name := "test-function-binary"
 	defer func() {
-		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		cleanupTx, err := db.Pool.Begin(ctx)
+		if err != nil {
+			t.Logf("Failed to begin cleanup transaction: %v", err)
+			return
+		}
+		if _, err := cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name); err != nil {
+			t.Logf("Failed to delete function during cleanup: %v", err)
+		}
+		if err := cleanupTx.Commit(ctx); err != nil {
+			t.Logf("Failed to commit cleanup transaction: %v", err)
+		}
 	}()
 
 	// Insert a function first
@@ -64,3 +72,4 @@ func TestGetFunctionBinary_NonExistentFunction_Integration(t *testing.T) {
 		t.Errorf("Expected error '%s', got '%s'", expectedError, err.Error())
 	}
 }
+

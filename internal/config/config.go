@@ -71,14 +71,14 @@ func Load() (*Config, error) {
 			FunctionExecutionTimeout: getEnvAsDurationOrDefault("FUNCTION_EXECUTION_TIMEOUT", 30*time.Second),
 		},
 		Database: DatabaseConfig{
-			Host:        getEnvOrDefault("DB_HOST", "localhost"),
-			Port:        getEnvAsIntOrDefault("DB_PORT", 5432),
-			User:        os.Getenv("DB_USER"),
-			Password:    os.Getenv("DB_PASSWORD"),
-			Database:    os.Getenv("DB_NAME"),
-			MaxConns:    getEnvAsIntOrDefault("DB_MAX_CONNS", 10),
-			MinConns:    getEnvAsIntOrDefault("DB_MIN_CONNS", 2),
-			MaxIdleTime: getEnvAsDurationOrDefault("DB_MAX_IDLE_TIME", 10*time.Minute),
+			Host:        getEnvOrDefault("FUNK_DB_HOST", "localhost"),
+			Port:        getEnvAsIntOrDefault("FUNK_DB_PORT", 5432),
+			User:        os.Getenv("FUNK_DB_USER"),
+			Password:    os.Getenv("FUNK_DB_PASSWORD"),
+			Database:    os.Getenv("FUNK_DB_NAME"),
+			MaxConns:    getEnvAsIntOrDefault("FUNK_DB_MAX_CONNS", 10),
+			MinConns:    getEnvAsIntOrDefault("FUNK_DB_MIN_CONNS", 2),
+			MaxIdleTime: getEnvAsDurationOrDefault("FUNK_DB_MAX_IDLE_TIME", 10*time.Minute),
 		},
 		Auth: AuthConfig{
 			APIKey:             os.Getenv("API_KEY"),
@@ -102,13 +102,13 @@ func Load() (*Config, error) {
 // Validate checks that all required configuration values are present
 func (c *Config) Validate() error {
 	if c.Database.User == "" {
-		return fmt.Errorf("DB_USER is required")
+		return fmt.Errorf("FUNK_DB_USER is required")
 	}
 	if c.Database.Password == "" {
-		return fmt.Errorf("DB_PASSWORD is required")
+		return fmt.Errorf("FUNK_DB_PASSWORD is required")
 	}
 	if c.Database.Database == "" {
-		return fmt.Errorf("DB_NAME is required")
+		return fmt.Errorf("FUNK_DB_NAME is required")
 	}
 	
 	// Validate authentication configuration

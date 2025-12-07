@@ -27,8 +27,8 @@ func TestUpsertFunction_InsertNewFunctionWithEnvVars_Integration(t *testing.T) {
 	// Clean up after test
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	// Insert function
@@ -115,8 +115,8 @@ func TestUpsertFunction_UpdateExistingFunction_Integration(t *testing.T) {
 	name := "test-function-update"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	// First, insert a function
@@ -221,8 +221,8 @@ func TestUpsertFunction_EmptyEnvironmentVariables_Integration(t *testing.T) {
 	name := "test-function-empty-env"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	description := "Test function with no env vars"
@@ -259,8 +259,8 @@ func TestUpsertFunction_TransactionRollback_Integration(t *testing.T) {
 	name := "test-function-rollback"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	description := "Test function"
@@ -325,9 +325,9 @@ func TestDataConsistency_RelatedTables_Integration(t *testing.T) {
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
 		for _, fn := range functions {
-			cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name)
+			_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name)
 		}
-		cleanupTx.Commit(ctx)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	results := make([]*FunctionResult, len(functions))
@@ -415,7 +415,9 @@ func TestForeignKeyCascadeDelete_Integration(t *testing.T) {
 	}
 	_, err = deleteTx.Exec(ctx, "DELETE FROM function WHERE id = $1", insertResult.ID)
 	if err != nil {
-		deleteTx.Rollback(ctx)
+		if rbErr := deleteTx.Rollback(ctx); rbErr != nil {
+			t.Logf("Failed to rollback delete transaction: %v", rbErr)
+		}
 		t.Fatalf("Failed to delete function: %v", err)
 	}
 	if err := deleteTx.Commit(ctx); err != nil {
@@ -441,3 +443,4 @@ func TestForeignKeyCascadeDelete_Integration(t *testing.T) {
 		t.Errorf("Expected environment variables to be cascade deleted, but %d still exist", envCount)
 	}
 }
+

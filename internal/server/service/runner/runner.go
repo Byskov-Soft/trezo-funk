@@ -133,7 +133,7 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 
 // getFunctionEnvironment retrieves environment variables from database.
 func (fr *FunctionRunner) getFunctionEnvironment(ctx context.Context, functionID int) (map[string]string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	envVars, err := fr.db.GetFunctionEnvVars(ctx, functionID)

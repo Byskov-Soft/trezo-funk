@@ -11,35 +11,35 @@ import (
 
 func TestLoad_AllEnvironmentVariablesSet(t *testing.T) {
 	// Set all environment variables
-	os.Setenv("SERVER_HOST", "127.0.0.1")
-	os.Setenv("SERVER_PORT", "9090")
-	os.Setenv("SERVER_READ_TIMEOUT", "30s")
-	os.Setenv("SERVER_WRITE_TIMEOUT", "30s")
-	os.Setenv("SERVER_IDLE_TIMEOUT", "120s")
-	os.Setenv("DB_HOST", "db.example.com")
-	os.Setenv("DB_PORT", "5433")
-	os.Setenv("DB_USER", "testuser")
-	os.Setenv("DB_PASSWORD", "testpass")
-	os.Setenv("DB_NAME", "testdb")
-	os.Setenv("DB_MAX_CONNS", "20")
-	os.Setenv("DB_MIN_CONNS", "5")
-	os.Setenv("DB_MAX_IDLE_TIME", "15m")
-	os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("SERVER_HOST", "127.0.0.1")
+	_ = os.Setenv("SERVER_PORT", "9090")
+	_ = os.Setenv("SERVER_READ_TIMEOUT", "30s")
+	_ = os.Setenv("SERVER_WRITE_TIMEOUT", "30s")
+	_ = os.Setenv("SERVER_IDLE_TIMEOUT", "120s")
+	_ = os.Setenv("FUNK_DB_HOST", "db.example.com")
+	_ = os.Setenv("FUNK_DB_PORT", "5433")
+	_ = os.Setenv("FUNK_DB_USER", "testuser")
+	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+	_ = os.Setenv("FUNK_DB_NAME", "testdb")
+	_ = os.Setenv("FUNK_DB_MAX_CONNS", "20")
+	_ = os.Setenv("FUNK_DB_MIN_CONNS", "5")
+	_ = os.Setenv("FUNK_DB_MAX_IDLE_TIME", "15m")
+	_ = os.Setenv("DISABLE_AUTH", "true")
 
 	defer func() {
-		os.Unsetenv("SERVER_HOST")
-		os.Unsetenv("SERVER_PORT")
-		os.Unsetenv("SERVER_READ_TIMEOUT")
-		os.Unsetenv("SERVER_WRITE_TIMEOUT")
-		os.Unsetenv("SERVER_IDLE_TIMEOUT")
-		os.Unsetenv("DB_HOST")
-		os.Unsetenv("DB_PORT")
-		os.Unsetenv("DB_USER")
-		os.Unsetenv("DB_PASSWORD")
-		os.Unsetenv("DB_NAME")
-		os.Unsetenv("DB_MAX_CONNS")
-		os.Unsetenv("DB_MIN_CONNS")
-		os.Unsetenv("DB_MAX_IDLE_TIME")
+		_ = os.Unsetenv("SERVER_HOST")
+		_ = os.Unsetenv("SERVER_PORT")
+		_ = os.Unsetenv("SERVER_READ_TIMEOUT")
+		_ = os.Unsetenv("SERVER_WRITE_TIMEOUT")
+		_ = os.Unsetenv("SERVER_IDLE_TIMEOUT")
+		_ = os.Unsetenv("FUNK_DB_HOST")
+		_ = os.Unsetenv("FUNK_DB_PORT")
+		_ = os.Unsetenv("FUNK_DB_USER")
+		_ = os.Unsetenv("FUNK_DB_PASSWORD")
+		_ = os.Unsetenv("FUNK_DB_NAME")
+		_ = os.Unsetenv("FUNK_DB_MAX_CONNS")
+		_ = os.Unsetenv("FUNK_DB_MIN_CONNS")
+		_ = os.Unsetenv("FUNK_DB_MAX_IDLE_TIME")
 	}()
 
 	cfg, err := Load()
@@ -85,10 +85,10 @@ func TestLoad_AllEnvironmentVariablesSet(t *testing.T) {
 func TestLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
 	// Clear all environment variables except required ones
 	os.Clearenv()
-	os.Setenv("DB_USER", "testuser")
-	os.Setenv("DB_PASSWORD", "testpass")
-	os.Setenv("DB_NAME", "testdb")
-	os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("FUNK_DB_USER", "testuser")
+	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+	_ = os.Setenv("FUNK_DB_NAME", "testdb")
+	_ = os.Setenv("DISABLE_AUTH", "true")
 
 	defer func() {
 		os.Clearenv()
@@ -140,14 +140,14 @@ func TestLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
 
 func TestLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
 	os.Clearenv()
-	os.Setenv("DB_USER", "testuser")
-	os.Setenv("DB_PASSWORD", "testpass")
-	os.Setenv("DB_NAME", "testdb")
-	os.Setenv("DISABLE_AUTH", "true")
-	os.Setenv("SERVER_PORT", "invalid")
-	os.Setenv("DB_PORT", "not-a-number")
-	os.Setenv("DB_MAX_CONNS", "abc")
-	os.Setenv("DB_MIN_CONNS", "xyz")
+	_ = os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("SERVER_PORT", "invalid")
+	_ = os.Setenv("FUNK_DB_USER", "testuser")
+	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+	_ = os.Setenv("FUNK_DB_NAME", "testdb")
+	_ = os.Setenv("FUNK_DB_PORT", "not-a-number")
+	_ = os.Setenv("FUNK_DB_MAX_CONNS", "abc")
+	_ = os.Setenv("FUNK_DB_MIN_CONNS", "xyz")
 
 	defer func() {
 		os.Clearenv()
@@ -175,14 +175,14 @@ func TestLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
 
 func TestLoad_InvalidDurationValuesUsesDefaults(t *testing.T) {
 	os.Clearenv()
-	os.Setenv("DB_USER", "testuser")
-	os.Setenv("DB_PASSWORD", "testpass")
-	os.Setenv("DB_NAME", "testdb")
-	os.Setenv("DISABLE_AUTH", "true")
-	os.Setenv("SERVER_READ_TIMEOUT", "invalid-duration")
-	os.Setenv("SERVER_WRITE_TIMEOUT", "not-a-duration")
-	os.Setenv("SERVER_IDLE_TIMEOUT", "bad")
-	os.Setenv("DB_MAX_IDLE_TIME", "xyz")
+	_ = os.Setenv("FUNK_DB_USER", "testuser")
+	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+	_ = os.Setenv("FUNK_DB_NAME", "testdb")
+	_ = os.Setenv("FUNK_DB_MAX_IDLE_TIME", "xyz")
+	_ = os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("SERVER_READ_TIMEOUT", "invalid-duration")
+	_ = os.Setenv("SERVER_WRITE_TIMEOUT", "not-a-duration")
+	_ = os.Setenv("SERVER_IDLE_TIMEOUT", "bad")
 
 	defer func() {
 		os.Clearenv()
@@ -236,10 +236,10 @@ func TestValidate_MissingDB_USER(t *testing.T) {
 
 	err := cfg.Validate()
 	if err == nil {
-		t.Error("Validate() should return error when DB_USER is missing")
+		t.Error("Validate() should return error when FUNK_DB_USER is missing")
 	}
-	if err.Error() != "DB_USER is required" {
-		t.Errorf("Expected error message 'DB_USER is required', got: %v", err)
+	if err.Error() != "FUNK_DB_USER is required" {
+		t.Errorf("Expected error message 'FUNK_DB_USER is required', got: %v", err)
 	}
 }
 
@@ -253,10 +253,10 @@ func TestValidate_MissingDB_PASSWORD(t *testing.T) {
 
 	err := cfg.Validate()
 	if err == nil {
-		t.Error("Validate() should return error when DB_PASSWORD is missing")
+		t.Error("Validate() should return error when FUNK_DB_PASSWORD is missing")
 	}
-	if err.Error() != "DB_PASSWORD is required" {
-		t.Errorf("Expected error message 'DB_PASSWORD is required', got: %v", err)
+	if err.Error() != "FUNK_DB_PASSWORD is required" {
+		t.Errorf("Expected error message 'FUNK_DB_PASSWORD is required', got: %v", err)
 	}
 }
 
@@ -270,10 +270,10 @@ func TestValidate_MissingDB_NAME(t *testing.T) {
 
 	err := cfg.Validate()
 	if err == nil {
-		t.Error("Validate() should return error when DB_NAME is missing")
+		t.Error("Validate() should return error when FUNK_DB_NAME is missing")
 	}
-	if err.Error() != "DB_NAME is required" {
-		t.Errorf("Expected error message 'DB_NAME is required', got: %v", err)
+	if err.Error() != "FUNK_DB_NAME is required" {
+		t.Errorf("Expected error message 'FUNK_DB_NAME is required', got: %v", err)
 	}
 }
 
@@ -308,11 +308,11 @@ func TestGetEnvOrDefault(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			key := "TEST_ENV_VAR"
 			if tt.envValue != "" {
-				os.Setenv(key, tt.envValue)
+				_ = os.Setenv(key, tt.envValue)
 			} else {
-				os.Unsetenv(key)
+				_ = os.Unsetenv(key)
 			}
-			defer os.Unsetenv(key)
+			defer func() { _ = os.Unsetenv(key) }()
 
 			result := getEnvOrDefault(key, tt.defaultValue)
 			if result != tt.expected {
@@ -359,11 +359,11 @@ func TestGetEnvAsIntOrDefault(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			key := "TEST_INT_VAR"
 			if tt.envValue != "" {
-				os.Setenv(key, tt.envValue)
+				_ = os.Setenv(key, tt.envValue)
 			} else {
-				os.Unsetenv(key)
+				_ = os.Unsetenv(key)
 			}
-			defer os.Unsetenv(key)
+			defer func() { _ = os.Unsetenv(key) }()
 
 			result := getEnvAsIntOrDefault(key, tt.defaultValue)
 			if result != tt.expected {
@@ -410,11 +410,11 @@ func TestGetEnvAsDurationOrDefault(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			key := "TEST_DURATION_VAR"
 			if tt.envValue != "" {
-				os.Setenv(key, tt.envValue)
+				_ = os.Setenv(key, tt.envValue)
 			} else {
-				os.Unsetenv(key)
+				_ = os.Unsetenv(key)
 			}
-			defer os.Unsetenv(key)
+			defer func() { _ = os.Unsetenv(key) }()
 
 			result := getEnvAsDurationOrDefault(key, tt.defaultValue)
 			if result != tt.expected {
@@ -547,15 +547,15 @@ func TestLoad_DisableAuthExactMatch(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			os.Clearenv()
-			os.Setenv("DB_USER", "testuser")
-			os.Setenv("DB_PASSWORD", "testpass")
-			os.Setenv("DB_NAME", "testdb")
+			_ = os.Setenv("FUNK_DB_USER", "testuser")
+			_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+			_ = os.Setenv("FUNK_DB_NAME", "testdb")
 			if tt.envValue != "" {
-				os.Setenv("DISABLE_AUTH", tt.envValue)
+				_ = os.Setenv("DISABLE_AUTH", tt.envValue)
 			}
 			if !tt.expected {
 				// Need valid API key when auth is enabled
-				os.Setenv("API_KEY", "12345678901234567890123456789012")
+				_ = os.Setenv("API_KEY", "12345678901234567890123456789012")
 			}
 
 			defer os.Clearenv()
@@ -602,12 +602,12 @@ func TestParseCORSOrigins_WithWhitespace(t *testing.T) {
 
 func TestLoad_JWTConfiguration(t *testing.T) {
 	os.Clearenv()
-	os.Setenv("DB_USER", "testuser")
-	os.Setenv("DB_PASSWORD", "testpass")
-	os.Setenv("DB_NAME", "testdb")
-	os.Setenv("DISABLE_AUTH", "true")
-	os.Setenv("JWT_SECRET", "my-secret-key-that-is-at-least-32-characters-long")
-	os.Setenv("JWT_EXPIRATION", "1h")
+	_ = os.Setenv("FUNK_DB_USER", "testuser")
+	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+	_ = os.Setenv("FUNK_DB_NAME", "testdb")
+	_ = os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("JWT_SECRET", "my-secret-key-that-is-at-least-32-characters-long")
+	_ = os.Setenv("JWT_EXPIRATION", "1h")
 
 	defer os.Clearenv()
 
@@ -626,10 +626,10 @@ func TestLoad_JWTConfiguration(t *testing.T) {
 
 func TestLoad_JWTConfigurationDefaults(t *testing.T) {
 	os.Clearenv()
-	os.Setenv("DB_USER", "testuser")
-	os.Setenv("DB_PASSWORD", "testpass")
-	os.Setenv("DB_NAME", "testdb")
-	os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("FUNK_DB_USER", "testuser")
+	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+	_ = os.Setenv("FUNK_DB_NAME", "testdb")
+	_ = os.Setenv("DISABLE_AUTH", "true")
 
 	defer os.Clearenv()
 
@@ -648,11 +648,11 @@ func TestLoad_JWTConfigurationDefaults(t *testing.T) {
 
 func TestLoad_JWTConfigurationInvalidDuration(t *testing.T) {
 	os.Clearenv()
-	os.Setenv("DB_USER", "testuser")
-	os.Setenv("DB_PASSWORD", "testpass")
-	os.Setenv("DB_NAME", "testdb")
-	os.Setenv("DISABLE_AUTH", "true")
-	os.Setenv("JWT_EXPIRATION", "invalid-duration")
+	_ = os.Setenv("FUNK_DB_USER", "testuser")
+	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
+	_ = os.Setenv("FUNK_DB_NAME", "testdb")
+	_ = os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("JWT_EXPIRATION", "invalid-duration")
 
 	defer os.Clearenv()
 

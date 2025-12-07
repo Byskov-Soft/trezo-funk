@@ -1,18 +1,21 @@
 ## 1. Implementation
 
 - [x] 1.1 Create `bin/test-e2e.sh` script that:
+
   - Starts all services from `docker-compose-test.yml` (database, builder, server)
   - Waits for database healthcheck
   - Waits for server to be ready (health endpoint check)
-  - Sets environment variables for tests (DB_HOST, DB_PORT, etc.)
+  - Sets environment variables for tests (FUNK_DB_HOST, FUNK_DB_PORT, etc.)
   - Runs e2e tests with `go test`
   - Cleans up containers and volumes on exit (trap signals)
 
 - [x] 1.2 Create e2e test directory structure:
+
   - Create `e2e-tests/` directory at project root
   - Add package declaration and test file structure
 
 - [x] 1.3 Implement deploy e2e test:
+
   - Test makes real HTTP POST request to `http://localhost:8081/api/deploy`
   - Test creates multipart form with function name, description, binary file, and env vars
   - Test verifies 201 Created response for new function
@@ -22,6 +25,7 @@
   - Test verifies 200 OK response for function update (upsert behavior)
 
 - [x] 1.4 Add test helper utilities:
+
   - Helper function to create multipart form requests
   - Helper function to wait for server readiness
   - Helper function to query database for verification
@@ -36,4 +40,3 @@
 - [x] 2.3 Verify deploy e2e test passes against running server
 - [x] 2.4 Verify cleanup removes containers and volumes
 - [x] 2.5 Verify script handles errors gracefully
-

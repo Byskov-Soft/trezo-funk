@@ -124,11 +124,19 @@ func TestDeleteFunction_MultipleFunctions_Integration(t *testing.T) {
 
 	// Clean up after test
 	defer func() {
-		cleanupTx, _ := db.Pool.Begin(ctx)
-		for _, fn := range functions {
-			cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name)
+		cleanupTx, err := db.Pool.Begin(ctx)
+		if err != nil {
+			t.Logf("Failed to begin cleanup transaction: %v", err)
+			return
 		}
-		cleanupTx.Commit(ctx)
+		for _, fn := range functions {
+			if _, err := cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name); err != nil {
+				t.Logf("Failed to delete function %s during cleanup: %v", fn.name, err)
+			}
+		}
+		if err := cleanupTx.Commit(ctx); err != nil {
+			t.Logf("Failed to commit cleanup transaction: %v", err)
+		}
 	}()
 
 	// Delete only "test-funk"
@@ -163,3 +171,4 @@ func TestDeleteFunction_MultipleFunctions_Integration(t *testing.T) {
 		}
 	}
 }
+

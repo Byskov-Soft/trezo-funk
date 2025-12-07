@@ -56,7 +56,9 @@ func RequireAPIKey(cfg *config.Config) func(http.Handler) http.Handler {
 func unauthorized(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnauthorized)
-	json.NewEncoder(w).Encode(map[string]string{"error": "unauthorized"})
+	if err := json.NewEncoder(w).Encode(map[string]string{"error": "unauthorized"}); err != nil {
+		log.Printf("Failed to encode unauthorized response: %v", err)
+	}
 }
 
 // secureCompare performs constant-time string comparison

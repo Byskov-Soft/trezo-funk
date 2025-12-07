@@ -62,11 +62,11 @@ func TestDeploy_Success(t *testing.T) {
 	// Create multipart form request
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	writer.WriteField("name", "test-function")
-	writer.WriteField("description", "test description")
-	writer.WriteField("env", `{"KEY":"value"}`)
+	_ = writer.WriteField("name", "test-function")
+	_ = writer.WriteField("description", "test description")
+	_ = writer.WriteField("env", `{"KEY":"value"}`)
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
-	fileWriter.Write([]byte("binary data"))
+	_, _ = fileWriter.Write([]byte("binary data"))
 	writer.Close()
 
 	req := httptest.NewRequest("POST", "/api/deploy", body)
@@ -100,9 +100,9 @@ func TestDeploy_DatabaseError(t *testing.T) {
 	// Create multipart form request
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	writer.WriteField("name", "test-function")
+	_ = writer.WriteField("name", "test-function")
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
-	fileWriter.Write([]byte("binary data"))
+	_, _ = fileWriter.Write([]byte("binary data"))
 	writer.Close()
 
 	req := httptest.NewRequest("POST", "/api/deploy", body)
@@ -129,9 +129,9 @@ func TestDeploy_ValidationError(t *testing.T) {
 	longName := strings.Repeat("a", 256)
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	writer.WriteField("name", longName) // Name too long will fail validation (max=255)
+	_ = writer.WriteField("name", longName) // Name too long will fail validation (max=255)
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
-	fileWriter.Write([]byte("binary data"))
+	_, _ = fileWriter.Write([]byte("binary data"))
 	writer.Close()
 
 	req := httptest.NewRequest("POST", "/api/deploy", body)
@@ -169,10 +169,10 @@ func TestDeploy_UpdateExistingFunction(t *testing.T) {
 	// Create multipart form request
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	writer.WriteField("name", "existing-function")
-	writer.WriteField("description", "updated description")
+	_ = writer.WriteField("name", "existing-function")
+	_ = writer.WriteField("description", "updated description")
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
-	fileWriter.Write([]byte("updated binary data"))
+	_, _ = fileWriter.Write([]byte("updated binary data"))
 	writer.Close()
 
 	req := httptest.NewRequest("POST", "/api/deploy", body)
@@ -205,13 +205,13 @@ func TestDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	writer.WriteField("name", "login")
-	writer.WriteField("description", "Login function")
-	writer.WriteField("env", `{"PROCESS": "true"}`)
+	_ = writer.WriteField("name", "login")
+	_ = writer.WriteField("description", "Login function")
+	_ = writer.WriteField("env", `{"PROCESS": "true"}`)
 
 	// Create a dummy binary file
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
-	fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
+	_, _ = fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
 
 	writer.Close()
 
@@ -260,13 +260,13 @@ func TestDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	writer.WriteField("name", "login")
-	writer.WriteField("description", "Login function")
-	writer.WriteField("env", `{"KEY": "value"}`)
+	_ = writer.WriteField("name", "login")
+	_ = writer.WriteField("description", "Login function")
+	_ = writer.WriteField("env", `{"KEY": "value"}`)
 
 	// Create a dummy binary file
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
-	fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
+	_, _ = fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
 
 	writer.Close()
 

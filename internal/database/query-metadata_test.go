@@ -17,8 +17,8 @@ func TestGetFunctionMetadata_ExistingFunction_Integration(t *testing.T) {
 	name := "test-function-metadata"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	// Insert a function first
@@ -67,3 +67,4 @@ func TestGetFunctionMetadata_NonExistentFunction_Integration(t *testing.T) {
 		t.Errorf("Expected error '%s', got '%s'", expectedError, err.Error())
 	}
 }
+

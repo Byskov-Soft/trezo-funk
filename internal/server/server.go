@@ -26,8 +26,8 @@ type Server struct {
 	processManager        deployer.ProcessManager
 	processRunner         deployer.ProcessRunner
 	processManagementSvc  *processmanager.ProcessManagementService
-	internalKeyManager   *internalkeymanager.InternalKeyManager
-	jwtManager           *jwtmanager.JWTManager
+	internalKeyManager    *internalkeymanager.InternalKeyManager
+	jwtManager            *jwtmanager.JWTManager
 }
 
 // New creates a new HTTP server with Chi router

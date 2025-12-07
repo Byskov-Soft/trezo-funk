@@ -335,7 +335,11 @@ func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, e
 	if err := s.parseMultipartForm(r); err != nil {
 		return nil, err
 	}
-	defer r.MultipartForm.RemoveAll()
+	defer func() {
+		if err := r.MultipartForm.RemoveAll(); err != nil {
+			log.Printf("Failed to remove multipart form: %v", err)
+		}
+	}()
 
 	// Extract form fields
 	name, description, err := s.extractFormFields(r)
@@ -367,7 +371,7 @@ func (s *DeploymentService) parseRequest(r *http.Request) (*DeploymentRequest, e
 func (s *DeploymentService) validateDeploymentRequest(req *DeploymentRequest) error {
 	if err := s.validator.Struct(req); err != nil {
 		// Format validation errors
-		errorMsg := "validation failed"
+		var errorMsg string
 		if validationErrs, ok := err.(interface {
 			Error() string
 		}); ok {

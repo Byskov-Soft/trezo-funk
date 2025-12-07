@@ -18,8 +18,8 @@ func TestUpdateProcessPID_ExistingFunction_Integration(t *testing.T) {
 	name := "test-process-pid"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -70,8 +70,8 @@ func TestGetProcessPID_WithPID_Integration(t *testing.T) {
 	name := "test-process-get-pid"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -108,8 +108,8 @@ func TestGetProcessPID_WithoutPID_Integration(t *testing.T) {
 	name := "test-process-no-pid"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -156,8 +156,8 @@ func TestIncrementRestartCount_Integration(t *testing.T) {
 	name := "test-process-restart"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -194,8 +194,8 @@ func TestResetRestartCount_Integration(t *testing.T) {
 	name := "test-process-reset"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -245,8 +245,8 @@ func TestClearProcessPID_Integration(t *testing.T) {
 	name := "test-process-clear"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -301,8 +301,8 @@ func TestSetProcessEnabled_Integration(t *testing.T) {
 	name := "test-process-enabled"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -357,8 +357,8 @@ func TestGetProcessEnabled_Integration(t *testing.T) {
 	name := "test-process-get-enabled"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	result, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -437,9 +437,9 @@ func TestGetAllProcessFunctions_Integration(t *testing.T) {
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
 		for _, fn := range functions {
-			cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name)
+			_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name)
 		}
-		cleanupTx.Commit(ctx)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	// Insert functions
@@ -528,8 +528,8 @@ func TestGetAllProcessFunctions_EmptyResult_Integration(t *testing.T) {
 	name := "regular-function"
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
-		cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
-		cleanupTx.Commit(ctx)
+		_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	_, err := db.UpsertFunction(ctx, name, "Test function", []byte("binary"), map[string]string{})
@@ -571,9 +571,9 @@ func TestGetAllFunctions_Integration(t *testing.T) {
 	defer func() {
 		cleanupTx, _ := db.Pool.Begin(ctx)
 		for _, fn := range functions {
-			cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name)
+			_, _ = cleanupTx.Exec(ctx, "DELETE FROM function WHERE name = $1", fn.name)
 		}
-		cleanupTx.Commit(ctx)
+		_ = cleanupTx.Commit(ctx)
 	}()
 
 	// Insert functions
@@ -692,3 +692,4 @@ func intPtr(i int) *int {
 func boolPtr(b bool) *bool {
 	return &b
 }
+

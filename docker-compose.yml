@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${FUNK_DB_USER}
       POSTGRES_PASSWORD: ${FUNK_DB_PASSWORD}
     ports:
-      - "${FUNK_DB_PORT}:5432"
+      - "${FUNK_DB_PORT_EXTERNAL}:5432"
     volumes:
       - trezo-funk-db:/var/lib/postgresql
     healthcheck:
@@ -28,7 +28,7 @@ services:
       POSTGRES_USER: ${DATA_DB_USER}
       POSTGRES_PASSWORD: ${DATA_DB_PASSWORD}
     ports:
-      - "${DATA_DB_PORT}:5432"
+      - "${DATA_DB_PORT_EXTERNAL}:5432"
     volumes:
       - trezo-data-db:/var/lib/postgresql
     networks:
@@ -49,11 +49,11 @@ services:
       trezo-funk-db:
         condition: service_healthy
     environment:
-      DB_HOST: trezo-funk-db
-      DB_PORT: 5432
-      DB_USER: ${FUNK_DB_USER}
-      DB_PASSWORD: ${FUNK_DB_PASSWORD}
-      DB_NAME: ${FUNK_DB_NAME}
+      FUNK_DB_HOST: trezo-funk-db
+      FUNK_DB_PORT: 5432
+      FUNK_DB_USER: ${FUNK_DB_USER}
+      FUNK_DB_PASSWORD: ${FUNK_DB_PASSWORD}
+      FUNK_DB_NAME: ${FUNK_DB_NAME}
       SERVER_HOST: 0.0.0.0
       API_KEY: ${API_KEY}
       DISABLE_AUTH: ${DISABLE_AUTH}
@@ -62,7 +62,7 @@ services:
       GO_ENV: ${GO_ENV}
       FUNCTION_EXECUTION_TIMEOUT: ${FUNCTION_EXECUTION_TIMEOUT}
     ports:
-      - "${SERVER_PORT}:8080"
+      - "${SERVER_PORT_EXTERNAL}:${SERVER_PORT}"
       - "2345:2345" # Delve debugger port
     volumes:
       - .:/app

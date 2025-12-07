@@ -18,18 +18,20 @@ This project uses environment variables for configuration. Most settings have se
 
 ### Database Configuration
 
-- `DB_USER` - PostgreSQL username (required)
-- `DB_PASSWORD` - PostgreSQL password (required)
-- `DB_NAME` - PostgreSQL database name (required)
+- `FUNK_DB_USER` - PostgreSQL username (required)
+- `FUNK_DB_PASSWORD` - PostgreSQL password (required)
+- `FUNK_DB_NAME` - PostgreSQL database name (required)
 
 ### Authentication Configuration
 
 - `API_KEY` - API key for authentication (required unless `DISABLE_AUTH=true`, minimum 32 characters)
+
   - Generate with: `openssl rand -hex 32`
   - Example: `a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2`
   - **Note**: API keys are used for management endpoints (deploy, process control, status, test). Function execution endpoints now use JWT authentication (see below).
 
 - `JWT_SECRET` - Secret key for signing JWT tokens (optional, required for JWT authentication)
+
   - Generate with: `openssl rand -hex 32`
   - Must be at least 32 characters for security
   - Example: `a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2`
@@ -43,11 +45,11 @@ This project uses environment variables for configuration. Most settings have se
 
 ### Database Configuration
 
-- `DB_HOST` - PostgreSQL server hostname (default: `localhost`)
-- `DB_PORT` - PostgreSQL server port (default: `5432`)
-- `DB_MAX_CONNS` - Maximum connections in pool (default: `10`)
-- `DB_MIN_CONNS` - Minimum connections in pool (default: `2`)
-- `DB_MAX_IDLE_TIME` - Connection idle timeout (default: `10m`)
+- `FUNK_DB_HOST` - PostgreSQL server hostname (default: `localhost`)
+- `FUNK_DB_PORT` - PostgreSQL server port (default: `5432`)
+- `FUNK_DB_MAX_CONNS` - Maximum connections in pool (default: `10`)
+- `FUNK_DB_MIN_CONNS` - Minimum connections in pool (default: `2`)
+- `FUNK_DB_MAX_IDLE_TIME` - Connection idle timeout (default: `10m`)
 
 ### Data Database Configuration
 
@@ -133,7 +135,7 @@ The following environment variables are automatically injected into all function
 
 For local development, you typically only need to set:
 
-- `DB_USER`, `DB_PASSWORD`, `DB_NAME` (required)
+- `FUNK_DB_USER`, `FUNK_DB_PASSWORD`, `FUNK_DB_NAME` (required)
 - `API_KEY` (required unless `DISABLE_AUTH=true`)
 - `DATA_DB_*` variables if using the data database
 
@@ -167,6 +169,7 @@ When using Docker Compose for local development, the environment variables in `.
 The server delegates authentication to a user-deployed "login" function. This function must be deployed with the name "login" and cannot be deployed as a long-running process (`PROCESS=true` is blocked).
 
 **Input Format** (server sends to function):
+
 ```json
 {
   "data": {
@@ -178,6 +181,7 @@ The server delegates authentication to a user-deployed "login" function. This fu
 ```
 
 **Success Response** (function must return):
+
 ```json
 {
   "login": "success",
@@ -190,6 +194,7 @@ The server delegates authentication to a user-deployed "login" function. This fu
 ```
 
 **Failure Response** (function must return):
+
 ```json
 {
   "login": "failure",
@@ -198,6 +203,7 @@ The server delegates authentication to a user-deployed "login" function. This fu
 ```
 
 **Required Fields**:
+
 - `login`: Must be `"success"` or `"failure"`
 - `user_id`: Required on success. Embedded in the JWT `sub` claim
 - `claims`: Optional. Custom claims embedded in the JWT payload
@@ -212,6 +218,7 @@ To migrate from API key authentication to JWT authentication for function execut
 2. **Configure JWT**: Set `JWT_SECRET` and optionally `JWT_EXPIRATION` in your environment variables
 
 3. **Update clients**:
+
    - Call `POST /api/auth/login` with credentials to get JWT token
    - Use JWT token in `Authorization: Bearer <token>` header for function calls
    - Remove API key usage from function execution clients

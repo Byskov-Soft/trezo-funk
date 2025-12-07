@@ -1,6 +1,7 @@
 # Testing Specification
 
 ## Purpose
+
 This specification defines the testing strategy and requirements for the trezo-funk application, organized into logical batches that build upon each other.
 
 ## ADDED Requirements
@@ -40,9 +41,9 @@ The application SHALL have unit tests for configuration loading and validation.
 
 - **WHEN** configuration validation tests are run
 - **THEN** `Validate()` is tested with all required fields present (succeeds)
-- **AND** `Validate()` is tested with missing DB_USER (returns error)
-- **AND** `Validate()` is tested with missing DB_PASSWORD (returns error)
-- **AND** `Validate()` is tested with missing DB_NAME (returns error)
+- **AND** `Validate()` is tested with missing FUNK_DB_USER (returns error)
+- **AND** `Validate()` is tested with missing FUNK_DB_PASSWORD (returns error)
+- **AND** `Validate()` is tested with missing FUNK_DB_NAME (returns error)
 
 #### Scenario: Configuration helper function tests
 
@@ -124,4 +125,3 @@ Unit tests SHALL be isolated from external dependencies and integration test inf
 - **AND** connection pool creation is mocked
 - **AND** SQL execution is mocked
 - **AND** no actual database queries are executed
-

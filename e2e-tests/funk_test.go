@@ -40,7 +40,7 @@ func TestFunkExecution_Success_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function
@@ -208,7 +208,7 @@ func TestFunkExecution_MissingDataField_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function
@@ -294,7 +294,7 @@ func TestFunkExecution_InvalidJSON_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function
@@ -373,7 +373,7 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function
@@ -510,7 +510,7 @@ func TestFunkExecution_INTERNAL_KEY_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function
@@ -628,8 +628,8 @@ func TestFunkExecution_FunctionToFunction_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", callerName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", callerName)
 	}()
 
 	// Deploy callee function (the function that will be called)
@@ -791,7 +791,7 @@ func TestInternalFunction_ValidInternalKey_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1 OR name = $2", internalFunctionName, callerFunctionName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1 OR name = $2", internalFunctionName, callerFunctionName)
 	}()
 
 	// Deploy internal function
@@ -907,7 +907,7 @@ func TestInternalFunction_APIKey_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", internalFunctionName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", internalFunctionName)
 	}()
 
 	// Deploy internal function
@@ -979,7 +979,7 @@ func TestInternalFunction_NoKey_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", internalFunctionName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", internalFunctionName)
 	}()
 
 	// Deploy internal function
@@ -1051,7 +1051,7 @@ func TestNonInternalFunction_JWT_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", functionName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", functionName)
 	}()
 
 	// Deploy non-internal function

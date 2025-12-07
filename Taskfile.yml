@@ -6,6 +6,11 @@ tasks:
     cmds:
       - task --list
 
+  lint:
+    desc: Run linting
+    cmds:
+      - ~/go/bin/golangci-lint run
+
   build:
     desc: Build the Go server binary
     cmds:

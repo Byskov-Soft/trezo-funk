@@ -33,7 +33,9 @@ func (db *DB) UpsertFunction(ctx context.Context, name, description string, bina
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() {
+		_ = tx.Rollback(ctx) // Ignore rollback error if transaction was committed successfully
+	}()
 
 	var functionID int
 	var createdAt, updatedAt time.Time

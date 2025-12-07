@@ -1,8 +1,11 @@
 # testing Specification
 
 ## Purpose
+
 TBD - created by archiving change add-config-database-foundation-tests. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Unit Test Infrastructure
 
 The application SHALL provide unit testing infrastructure for testing individual components in isolation.
@@ -38,9 +41,9 @@ The application SHALL have unit tests for configuration loading and validation.
 
 - **WHEN** configuration validation tests are run
 - **THEN** `Validate()` is tested with all required fields present (succeeds)
-- **AND** `Validate()` is tested with missing DB_USER (returns error)
-- **AND** `Validate()` is tested with missing DB_PASSWORD (returns error)
-- **AND** `Validate()` is tested with missing DB_NAME (returns error)
+- **AND** `Validate()` is tested with missing FUNK_DB_USER (returns error)
+- **AND** `Validate()` is tested with missing FUNK_DB_PASSWORD (returns error)
+- **AND** `Validate()` is tested with missing FUNK_DB_NAME (returns error)
 
 #### Scenario: Configuration helper function tests
 
@@ -549,7 +552,7 @@ The system SHALL provide end-to-end testing infrastructure that validates the co
 - **THEN** script `bin/test-e2e.sh` starts all services from `docker-compose-test.yml` (database, builder, server)
 - **AND** script waits for database healthcheck to pass
 - **AND** script waits for server to be ready (checks `/health` endpoint)
-- **AND** script sets environment variables for tests (DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME)
+- **AND** script sets environment variables for tests (FUNK_DB_HOST, FUNK_DB_PORT, FUNK_DB_USER, FUNK_DB_PASSWORD, FUNK_DB_NAME)
 - **AND** script runs e2e tests with `go test` command
 - **AND** script cleans up containers and volumes on exit (handles EXIT, INT, TERM signals)
 
@@ -924,4 +927,3 @@ The system SHALL provide an end-to-end test for the status overview endpoint tha
 - **THEN** test makes real HTTP GET request to `http://localhost:8081/api/status` without `Authorization` header
 - **AND** test verifies response status is 401 Unauthorized
 - **AND** test verifies response JSON contains `{"error": "unauthorized"}`
-

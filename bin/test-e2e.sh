@@ -239,11 +239,11 @@ main() {
     echo ""
     
     # Set environment variables for tests
-    export DB_HOST=localhost
-    export DB_PORT=5555
-    export DB_USER=test_user
-    export DB_PASSWORD=test_password
-    export DB_NAME=test_db
+    export FUNK_DB_HOST=localhost
+    export FUNK_DB_PORT=5555
+    export FUNK_DB_USER=test_user
+    export FUNK_DB_PASSWORD=test_password
+    export FUNK_DB_NAME=test_db
     # API_KEY and JWT_SECRET are already exported above
     export SERVER_URL="$SERVER_URL"
     

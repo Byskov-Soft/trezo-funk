@@ -122,16 +122,12 @@ func TestFunk_Returns400BadRequestForInvalidJSON(t *testing.T) {
 		},
 	}
 
-	// Mock function exists (called twice - once for existence check, once for internal check)
+	// Mock function exists (for handler's existence check)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, time.Now()))
-	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
-		WithArgs("test-function").
-		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
-			AddRow(1, time.Now()))
-	// Mock environment variables (for internal check)
+	// Mock environment variables (for internal check - handler checks this before JSON parsing)
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
@@ -350,16 +346,12 @@ func TestFunk_InternalFunction_RequiresInternalKey(t *testing.T) {
 		},
 	}
 
-	// Mock function exists (called twice - once for existence check, once for internal check)
+	// Mock function exists (for handler's existence check)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("internal-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, time.Now()))
-	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
-		WithArgs("internal-function").
-		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
-			AddRow(1, time.Now()))
-	// Mock environment variables - function is internal
+	// Mock environment variables - function is internal (handler checks this before JSON parsing)
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}).
@@ -408,16 +400,12 @@ func TestFunk_UserToFunction_ValidJWT(t *testing.T) {
 		t.Fatalf("Failed to generate JWT token: %v", err)
 	}
 
-	// Mock function exists (called twice - once for existence check, once for internal check)
+	// Mock function exists (for handler's existence check)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, time.Now()))
-	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
-		WithArgs("test-function").
-		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
-			AddRow(1, time.Now()))
-	// Mock environment variables - function is NOT internal
+	// Mock environment variables - function is NOT internal (handler checks this before JWT validation)
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
@@ -458,16 +446,12 @@ func TestFunk_UserToFunction_InvalidJWT(t *testing.T) {
 
 	jwtMgr := jwtmanager.NewJWTManager("test-secret-key-that-is-at-least-32-characters-long", 1*time.Hour)
 
-	// Mock function exists (called twice - once for existence check, once for internal check)
+	// Mock function exists (for handler's existence check)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, time.Now()))
-	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
-		WithArgs("test-function").
-		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
-			AddRow(1, time.Now()))
-	// Mock environment variables - function is NOT internal
+	// Mock environment variables - function is NOT internal (handler checks this before JWT validation)
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
@@ -507,16 +491,12 @@ func TestFunk_UserToFunction_MissingJWT(t *testing.T) {
 
 	jwtMgr := jwtmanager.NewJWTManager("test-secret-key-that-is-at-least-32-characters-long", 1*time.Hour)
 
-	// Mock function exists (called twice - once for existence check, once for internal check)
+	// Mock function exists (for handler's existence check)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, time.Now()))
-	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
-		WithArgs("test-function").
-		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
-			AddRow(1, time.Now()))
-	// Mock environment variables - function is NOT internal
+	// Mock environment variables - function is NOT internal (handler checks this before JWT validation)
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
@@ -554,16 +534,12 @@ func TestFunk_UserToFunction_JWTManagerNotConfigured(t *testing.T) {
 		},
 	}
 
-	// Mock function exists (called twice - once for existence check, once for internal check)
+	// Mock function exists (for handler's existence check)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, time.Now()))
-	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
-		WithArgs("test-function").
-		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
-			AddRow(1, time.Now()))
-	// Mock environment variables - function is NOT internal
+	// Mock environment variables - function is NOT internal (handler checks this before JWT validation)
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
@@ -603,16 +579,12 @@ func TestFunk_UserToFunction_InvalidAuthorizationFormat(t *testing.T) {
 
 	jwtMgr := jwtmanager.NewJWTManager("test-secret-key-that-is-at-least-32-characters-long", 1*time.Hour)
 
-	// Mock function exists (called twice - once for existence check, once for internal check)
+	// Mock function exists (for handler's existence check)
 	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
 		WithArgs("test-function").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
 			AddRow(1, time.Now()))
-	mock.ExpectQuery("SELECT id, updated_at FROM function WHERE name = \\$1").
-		WithArgs("test-function").
-		WillReturnRows(pgxmock.NewRows([]string{"id", "updated_at"}).
-			AddRow(1, time.Now()))
-	// Mock environment variables - function is NOT internal
+	// Mock environment variables - function is NOT internal (handler checks this before JWT validation)
 	mock.ExpectQuery("SELECT key, value FROM environment WHERE function_id = \\$1").
 		WithArgs(1).
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))

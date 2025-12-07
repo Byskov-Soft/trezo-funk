@@ -130,10 +130,9 @@ func ensureLoginFunctionDeployed(t *testing.T, serverURL string, client *http.Cl
 	resp.Body.Close()
 	
 	// Accept both 201 (new) and 200 (update) status codes
-	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		// If it's 404 or other error, that's okay - function might already exist
-		// We'll try to use it anyway
-	}
+	// If it's 404 or other error, that's okay - function might already exist
+	// We'll try to use it anyway
+	_ = resp.StatusCode
 }
 
 // getTestConfig returns database configuration for e2e tests
@@ -141,24 +140,24 @@ func getTestConfig(t *testing.T) config.DatabaseConfig {
 	t.Helper()
 
 	cfg := config.DatabaseConfig{
-		Host:        getEnvOrDefault("DB_HOST", "localhost"),
-		Port:        getEnvAsIntOrDefault("DB_PORT", 5555),
-		User:        getEnvOrDefault("DB_USER", "test_user"),
-		Password:    getEnvOrDefault("DB_PASSWORD", "test_password"),
-		Database:    getEnvOrDefault("DB_NAME", "test_db"),
+		Host:        getEnvOrDefault("FUNK_DB_HOST", "localhost"),
+		Port:        getEnvAsIntOrDefault("FUNK_DB_PORT", 5555),
+		User:        getEnvOrDefault("FUNK_DB_USER", "test_user"),
+		Password:    getEnvOrDefault("FUNK_DB_PASSWORD", "test_password"),
+		Database:    getEnvOrDefault("FUNK_DB_NAME", "test_db"),
 		MaxConns:    10,
 		MinConns:    2,
 		MaxIdleTime: 10 * time.Minute,
 	}
 
 	if cfg.User == "" {
-		t.Fatal("DB_USER is required for e2e tests")
+		t.Fatal("FUNK_DB_USER is required for e2e tests")
 	}
 	if cfg.Password == "" {
-		t.Fatal("DB_PASSWORD is required for e2e tests")
+		t.Fatal("FUNK_DB_PASSWORD is required for e2e tests")
 	}
 	if cfg.Database == "" {
-		t.Fatal("DB_NAME is required for e2e tests")
+		t.Fatal("FUNK_DB_NAME is required for e2e tests")
 	}
 
 	return cfg
@@ -367,7 +366,7 @@ func TestDeploy_NewFunction_E2E(t *testing.T) {
 	ctx := context.Background()
 	defer func() {
 		// Delete function (which will cascade delete env vars)
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Create multipart form request
@@ -472,7 +471,7 @@ func TestDeploy_UpdateFunction_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	client := &http.Client{Timeout: 30 * time.Second}

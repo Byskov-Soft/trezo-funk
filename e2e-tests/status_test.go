@@ -102,7 +102,7 @@ func TestStatus_RegularFunction_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function as regular function
@@ -188,7 +188,7 @@ func TestStatus_LongRunningProcess_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", name)
 	}()
 
 	// Deploy function as a process
@@ -260,10 +260,8 @@ func TestStatus_LongRunningProcess_E2E(t *testing.T) {
 				t.Errorf("Expected process_status object for process function, got null")
 			} else {
 				// Verify process_status fields
-				if f.ProcessStatus.Enabled == false {
-					// Enabled defaults to true, but could be false if explicitly disabled
-					// This is acceptable
-				}
+				// Enabled defaults to true, but could be false if explicitly disabled
+				// This is acceptable - no need to check Enabled value
 				// restart_count can be any non-negative integer
 				if f.ProcessStatus.RestartCount < 0 {
 					t.Errorf("Expected restart_count >= 0, got %d", f.ProcessStatus.RestartCount)
@@ -303,7 +301,7 @@ func TestStatus_MixedFunctionsAndProcesses_E2E(t *testing.T) {
 	// Clean up after test
 	ctx := context.Background()
 	defer func() {
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1 OR name = $2", regularName, processName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1 OR name = $2", regularName, processName)
 	}()
 
 	client := &http.Client{Timeout: 30 * time.Second}

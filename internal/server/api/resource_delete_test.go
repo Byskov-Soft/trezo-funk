@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"trezo-funk/internal/database"
-	"trezo-funk/internal/server/service/processmanager"
 	"trezo-funk/internal/utils"
 
 	"github.com/go-chi/chi/v5"
@@ -29,13 +28,6 @@ func createMockDBForResourceDelete(t *testing.T) (pgxmock.PgxPoolIface, *databas
 	}
 	db := &database.DB{Pool: mock}
 	return mock, db
-}
-
-// createMockProcessManagementService creates a mock ProcessManagementService for testing
-func createMockProcessManagementService() *processmanager.ProcessManagementService {
-	// For testing, we'll use nil since the handler checks for nil
-	// In real tests, we'd need to create a proper mock or use a test implementation
-	return nil
 }
 
 func TestResourceDelete_SuccessfulDeletion_Returns200OK(t *testing.T) {

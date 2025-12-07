@@ -11,9 +11,9 @@
 - [x] 2.4 Test `Load()` with invalid integer values (uses defaults)
 - [x] 2.5 Test `Load()` with invalid duration values (uses defaults)
 - [x] 2.6 Test `Validate()` with all required fields present
-- [x] 2.7 Test `Validate()` with missing DB_USER
-- [x] 2.8 Test `Validate()` with missing DB_PASSWORD
-- [x] 2.9 Test `Validate()` with missing DB_NAME
+- [x] 2.7 Test `Validate()` with missing FUNK_DB_USER
+- [x] 2.8 Test `Validate()` with missing FUNK_DB_PASSWORD
+- [x] 2.9 Test `Validate()` with missing FUNK_DB_NAME
 - [x] 2.10 Test `getEnvOrDefault()` helper function
 - [x] 2.11 Test `getEnvAsIntOrDefault()` helper function
 - [x] 2.12 Test `getEnvAsDurationOrDefault()` helper function

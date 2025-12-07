@@ -1,7 +1,6 @@
 package api
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"io"
 	"log"
@@ -204,21 +203,13 @@ func Funk(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalK
 		// Note: result.Output is already JSON, so we write it directly
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(result.Output))
+		if _, err := w.Write([]byte(result.Output)); err != nil {
+			log.Printf("Failed to write response: %v", err)
+		}
 
 		// Defer cleanup of old binary files (keep only latest) after response is sent
 		go functionRunner.CleanupOldBinaries(result.Metadata.ID)
 	}
-}
-
-// secureCompare performs constant-time string comparison
-func secureCompare(a, b string) bool {
-	// If lengths differ, still do comparison to maintain constant time
-	// subtle.ConstantTimeCompare requires equal length, so we pad if needed
-	if len(a) != len(b) {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
 // isJWTFormat checks if a token string has JWT format (three dot-separated parts)

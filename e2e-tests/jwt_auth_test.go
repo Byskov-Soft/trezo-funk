@@ -16,16 +16,6 @@ import (
 	"time"
 )
 
-// getJWTSecret returns the JWT secret for e2e tests
-func getJWTSecret(t *testing.T) string {
-	t.Helper()
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		t.Fatal("JWT_SECRET environment variable is required for JWT e2e tests")
-	}
-	return secret
-}
-
 // getLoginFunctionBinary returns the compiled login function binary
 func getLoginFunctionBinary(t *testing.T) []byte {
 	t.Helper()
@@ -139,7 +129,7 @@ func TestLoginFlow_E2E(t *testing.T) {
 
 	defer func() {
 		ctx := context.Background()
-		db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", testFunctionName)
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", testFunctionName)
 	}()
 
 	// Call function with JWT token
