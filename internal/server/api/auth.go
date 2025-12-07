@@ -63,8 +63,33 @@ func parseAuthRequest(r *http.Request) (map[string]interface{}, error) {
 }
 
 // handleExecutionError maps runner.ExecutionError types to HTTP status codes and writes the response.
+// If the error includes function output, it will be included in the response.
 func handleExecutionError(w http.ResponseWriter, err error, functionName string) {
 	if execErr, ok := err.(*runner.ExecutionError); ok {
+		// If function output is available, try to include it in the response
+		if execErr.Output != "" {
+			var jsonOutput interface{}
+			if err := json.Unmarshal([]byte(execErr.Output), &jsonOutput); err == nil {
+				// Output is valid JSON, include it in the response
+				// Determine status code based on error type
+				statusCode := http.StatusInternalServerError
+				switch execErr.Type {
+				case "NotFound":
+					statusCode = http.StatusNotFound
+				case "Validation":
+					statusCode = http.StatusBadRequest
+				case "Timeout":
+					statusCode = http.StatusRequestTimeout
+				}
+				// Return the function output as the response body
+				RespondJSON(w, statusCode, jsonOutput)
+				return
+			}
+			// Output exists but is not valid JSON, log it but don't include in response
+			log.Printf("%s function returned non-JSON output on error: %s", functionName, execErr.Output)
+		}
+
+		// No output or invalid output, return standard error response
 		switch execErr.Type {
 		case "NotFound":
 			log.Printf("%s function not found: %v", functionName, execErr)

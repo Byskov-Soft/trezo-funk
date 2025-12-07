@@ -51,6 +51,7 @@ type ExecutionError struct {
 	Type    string
 	Message string
 	Err     error
+	Output  string // Optional: function output even when execution fails
 }
 
 func (e *ExecutionError) Error() string {
@@ -222,6 +223,23 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 
 	// Execute the binary (function writes output to JSON_OUT file) with timeout
 	if err := fr.runBinary(ctx, binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
+		// Even if execution failed, try to read output file if it exists
+		// This allows functions to return error details in JSON_OUT
+		if output, readErr := readAndValidateOutput(jsonOutPath, functionName, functionID); readErr == nil {
+			// Output file exists and is valid JSON, include it in the error
+			if execErr, ok := err.(*ExecutionError); ok {
+				execErr.Output = output
+				return "", execErr
+			}
+			// If error is not ExecutionError, wrap it
+			return "", &ExecutionError{
+				Type:    "Execution",
+				Message: err.Error(),
+				Err:     err,
+				Output:  output,
+			}
+		}
+		// No valid output file, return original error
 		return "", err
 	}
 
