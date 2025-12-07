@@ -25,8 +25,22 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 		api.Login(s.db, s.cfg, s.jwtManager)(w, r)
 	})
 
+	// Auth sign-up route (public, no authentication required)
+	router.Post("/api/auth/sign-up", func(w http.ResponseWriter, r *http.Request) {
+		api.SignUp(s.db, s.cfg)(w, r)
+	})
+
 	// Block direct access to login function via /api/funk/login
 	router.Post("/api/funk/login", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		if _, err := w.Write([]byte(`{"error": "not found"}`)); err != nil {
+			log.Printf("Failed to write response: %v", err)
+		}
+	})
+
+	// Block direct access to sign-up function via /api/funk/sign-up
+	router.Post("/api/funk/sign-up", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		if _, err := w.Write([]byte(`{"error": "not found"}`)); err != nil {

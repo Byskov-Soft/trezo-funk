@@ -233,6 +233,13 @@ main() {
         exit 1
     fi
     
+    if CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o e2e-tests/testdata/sign-up-function e2e-tests/testdata/sign-up-function.go; then
+        echo -e "${GREEN}✓ Sign-up function binary built${NC}"
+    else
+        echo -e "${RED}✗ Failed to build sign-up function binary${NC}"
+        exit 1
+    fi
+    
     # Step 6: Run e2e tests
     echo ""
     echo -e "${BLUE}Step 3: Running E2E tests...${NC}"

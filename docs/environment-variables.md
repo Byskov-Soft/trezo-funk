@@ -162,7 +162,7 @@ The `.env` file is automatically loaded by the application in development. Make 
 
 When using Docker Compose for local development, the environment variables in `.env` are automatically used by `docker-compose.yml`. The compose file uses sensible defaults for optional variables.
 
-## JWT Authentication and Login Function
+## JWT Authentication and Auth Functions
 
 ### Login Function Contract
 
@@ -209,20 +209,63 @@ The server delegates authentication to a user-deployed "login" function. This fu
 - `claims`: Optional. Custom claims embedded in the JWT payload
 - `reason`: Optional on failure. Returned to the client
 
+### Sign-Up Function Contract
+
+The server delegates user registration to a user-deployed "sign-up" function. This function must be deployed with the name "sign-up" and cannot be deployed as a long-running process (`PROCESS=true` is blocked).
+
+**Input Format** (server sends to function):
+
+```json
+{
+  "data": {
+    "username": "...",
+    "email": "...",
+    ...any additional registration fields
+  }
+}
+```
+
+**Response Format:**
+
+Unlike the login function, the sign-up function has **no response format restrictions**. Your function can return any valid JSON structure. The server will return your function's output directly to the client without validation or transformation.
+
+**Example Responses:**
+
+```json
+{
+  "success": true,
+  "user_id": "newuser123",
+  "message": "User registered successfully"
+}
+```
+
+```json
+{
+  "id": "newuser123",
+  "email": "user@example.com",
+  "created_at": "2024-01-15T10:30:00Z"
+}
+```
+
+**Important:** The only requirement is that the output must be valid JSON. The response format is completely flexible to accommodate different registration workflows.
+
 ### Migration from API Key to JWT
 
 To migrate from API key authentication to JWT authentication for function execution:
 
 1. **Deploy login function**: Create and deploy a function named "login" that validates credentials against your authentication backend (LDAP, OAuth, database, etc.)
 
-2. **Configure JWT**: Set `JWT_SECRET` and optionally `JWT_EXPIRATION` in your environment variables
+2. **Deploy sign-up function** (optional): Create and deploy a function named "sign-up" that handles user registration. Unlike login, sign-up has no response format restrictions.
 
-3. **Update clients**:
+3. **Configure JWT**: Set `JWT_SECRET` and optionally `JWT_EXPIRATION` in your environment variables
+
+4. **Update clients**:
 
    - Call `POST /api/auth/login` with credentials to get JWT token
+   - Call `POST /api/auth/sign-up` with registration data (if sign-up function is deployed)
    - Use JWT token in `Authorization: Bearer <token>` header for function calls
    - Remove API key usage from function execution clients
 
-4. **Function-to-function calls**: Continue using `INTERNAL_KEY` header (or `Authorization: Bearer <internal-key>`) for function-to-function calls
+5. **Function-to-function calls**: Continue using `INTERNAL_KEY` header (or `Authorization: Bearer <internal-key>`) for function-to-function calls
 
 **Note**: Management endpoints (deploy, process control, status, test) continue to use API key authentication and are not affected by this change.

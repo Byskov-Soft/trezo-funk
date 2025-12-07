@@ -37,6 +37,54 @@ type LoginFunctionResponse struct {
 	Reason string                 `json:"reason,omitempty"`
 }
 
+// parseAuthRequest reads and parses the JSON request body, extracting the "data" field.
+// It limits request size to 100 MB and returns standardized error responses for parsing failures.
+func parseAuthRequest(r *http.Request) (map[string]interface{}, error) {
+	// Limit request size
+	r.Body = http.MaxBytesReader(nil, r.Body, 100*1024*1024) // 100 MB
+
+	// Read request body
+	requestBody, err := io.ReadAll(r.Body)
+	if err != nil {
+		log.Printf("Failed to read request body: %v", err)
+		return nil, err
+	}
+
+	// Parse JSON request body
+	var authReq struct {
+		Data map[string]interface{} `json:"data"`
+	}
+	if err := json.Unmarshal(requestBody, &authReq); err != nil {
+		log.Printf("Failed to parse request body as JSON: %v", err)
+		return nil, err
+	}
+
+	return authReq.Data, nil
+}
+
+// handleExecutionError maps runner.ExecutionError types to HTTP status codes and writes the response.
+func handleExecutionError(w http.ResponseWriter, err error, functionName string) {
+	if execErr, ok := err.(*runner.ExecutionError); ok {
+		switch execErr.Type {
+		case "NotFound":
+			log.Printf("%s function not found: %v", functionName, execErr)
+			utils.RespondError(w, http.StatusNotFound, functionName+" function not deployed")
+		case "Validation":
+			log.Printf("%s function validation error: %v", functionName, execErr)
+			utils.RespondError(w, http.StatusBadRequest, execErr.Message)
+		case "Timeout":
+			log.Printf("%s function execution timeout: %v", functionName, execErr)
+			utils.RespondError(w, http.StatusRequestTimeout, functionName+" request timed out")
+		default:
+			log.Printf("%s function execution error: %v", functionName, execErr)
+			utils.RespondError(w, http.StatusInternalServerError, functionName+" function execution failed")
+		}
+	} else {
+		log.Printf("Unexpected error during %s function execution: %v", functionName, err)
+		utils.RespondError(w, http.StatusInternalServerError, "internal server error")
+	}
+}
+
 // Login handles user authentication by executing the "login" function and issuing JWT tokens
 // POST /api/auth/login
 func Login(db *database.DB, cfg *config.Config, jwtMgr *jwtmanager.JWTManager) http.HandlerFunc {
@@ -50,54 +98,23 @@ func Login(db *database.DB, cfg *config.Config, jwtMgr *jwtmanager.JWTManager) h
 			return
 		}
 
-		// Limit request size
-		r.Body = http.MaxBytesReader(w, r.Body, 100*1024*1024) // 100 MB
-
-		// Read and parse request body
-		requestBody, err := io.ReadAll(r.Body)
+		// Parse request body
+		requestDataMap, err := parseAuthRequest(r)
 		if err != nil {
-			log.Printf("Failed to read request body: %v", err)
 			utils.RespondError(w, http.StatusBadRequest, "failed to read request body")
-			return
-		}
-
-		// Parse JSON request body
-		var loginReq LoginRequest
-		if err := json.Unmarshal(requestBody, &loginReq); err != nil {
-			log.Printf("Failed to parse request body as JSON: %v", err)
-			utils.RespondError(w, http.StatusBadRequest, "request body must be valid JSON")
 			return
 		}
 
 		// Prepare request data for function execution
 		requestData := map[string]interface{}{
-			"data": loginReq.Data,
+			"data": requestDataMap,
 		}
 
 		// Execute login function
 		ctx := r.Context()
 		result, err := functionRunner.Run(ctx, "login", requestData)
 		if err != nil {
-			// Handle different types of execution errors
-			if execErr, ok := err.(*runner.ExecutionError); ok {
-				switch execErr.Type {
-				case "NotFound":
-					log.Printf("Login function not found: %v", execErr)
-					utils.RespondError(w, http.StatusNotFound, "login function not deployed")
-				case "Validation":
-					log.Printf("Login function validation error: %v", execErr)
-					utils.RespondError(w, http.StatusBadRequest, execErr.Message)
-				case "Timeout":
-					log.Printf("Login function execution timeout: %v", execErr)
-					utils.RespondError(w, http.StatusRequestTimeout, "login request timed out")
-				default:
-					log.Printf("Login function execution error: %v", execErr)
-					utils.RespondError(w, http.StatusInternalServerError, "login function execution failed")
-				}
-			} else {
-				log.Printf("Unexpected error during login function execution: %v", err)
-				utils.RespondError(w, http.StatusInternalServerError, "internal server error")
-			}
+			handleExecutionError(w, err, "login")
 			return
 		}
 
@@ -149,6 +166,46 @@ func Login(db *database.DB, cfg *config.Config, jwtMgr *jwtmanager.JWTManager) h
 		if err := json.NewEncoder(w).Encode(response); err != nil {
 			log.Printf("Failed to encode login response: %v", err)
 		}
+	}
+}
+
+// SignUp handles user registration by executing the "sign-up" function
+// POST /api/auth/sign-up
+func SignUp(db *database.DB, cfg *config.Config) http.HandlerFunc {
+	functionRunner := runner.NewFunctionRunner(db, cfg, nil) // No internal key manager for sign-up
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Parse request body
+		requestDataMap, err := parseAuthRequest(r)
+		if err != nil {
+			utils.RespondError(w, http.StatusBadRequest, "failed to read request body")
+			return
+		}
+
+		// Prepare request data for function execution
+		requestData := map[string]interface{}{
+			"data": requestDataMap,
+		}
+
+		// Execute sign-up function
+		ctx := r.Context()
+		result, err := functionRunner.Run(ctx, "sign-up", requestData)
+		if err != nil {
+			handleExecutionError(w, err, "sign-up")
+			return
+		}
+
+		// Validate that output is valid JSON
+		var jsonOutput interface{}
+		if err := json.Unmarshal([]byte(result.Output), &jsonOutput); err != nil {
+			log.Printf("Failed to parse sign-up function response as JSON: %v", err)
+			log.Printf("Sign-up function output: %s", result.Output)
+			utils.RespondError(w, http.StatusInternalServerError, "sign-up function returned invalid JSON output")
+			return
+		}
+
+		// Return function output as-is (no format restrictions)
+		RespondJSON(w, http.StatusOK, jsonOutput)
 	}
 }
 

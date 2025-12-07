@@ -7,14 +7,17 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/jwtmanager"
+	"trezo-funk/internal/server/service/runner"
 
 	"github.com/pashagolub/pgxmock/v3"
 )
@@ -195,6 +198,197 @@ func TestLoginFunctionResponse_ParseFailure(t *testing.T) {
 	}
 	if resp.Reason != "invalid credentials" {
 		t.Errorf("Expected reason to be 'invalid credentials', got '%s'", resp.Reason)
+	}
+}
+
+func TestParseAuthRequest_Valid(t *testing.T) {
+	reqBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"username": "testuser",
+			"password": "testpass",
+		},
+	}
+	bodyBytes, _ := json.Marshal(reqBody)
+	req := httptest.NewRequest("POST", "/api/auth/login", bytes.NewBuffer(bodyBytes))
+	req.Header.Set("Content-Type", "application/json")
+
+	data, err := parseAuthRequest(req)
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+
+	if data == nil {
+		t.Fatal("Expected data to be non-nil")
+	}
+
+	if data["username"] != "testuser" {
+		t.Errorf("Expected username to be 'testuser', got '%v'", data["username"])
+	}
+}
+
+func TestParseAuthRequest_InvalidJSON(t *testing.T) {
+	req := httptest.NewRequest("POST", "/api/auth/login", bytes.NewBufferString("invalid json"))
+	req.Header.Set("Content-Type", "application/json")
+
+	_, err := parseAuthRequest(req)
+	if err == nil {
+		t.Error("Expected error for invalid JSON")
+	}
+}
+
+func TestParseAuthRequest_EmptyBody(t *testing.T) {
+	req := httptest.NewRequest("POST", "/api/auth/login", bytes.NewBufferString(""))
+	req.Header.Set("Content-Type", "application/json")
+
+	_, err := parseAuthRequest(req)
+	if err == nil {
+		t.Error("Expected error for empty body")
+	}
+}
+
+func TestHandleExecutionError_NotFound(t *testing.T) {
+	w := httptest.NewRecorder()
+	err := &runner.ExecutionError{
+		Type:    "NotFound",
+		Message: "function not found",
+	}
+
+	handleExecutionError(w, err, "test")
+
+	if w.Code != http.StatusNotFound {
+		t.Errorf("Expected status %d, got %d", http.StatusNotFound, w.Code)
+	}
+
+	var errorResp map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
+		t.Fatalf("Failed to parse response: %v", err)
+	}
+
+	if !strings.Contains(errorResp["error"], "not deployed") {
+		t.Errorf("Expected error message to contain 'not deployed', got: %s", errorResp["error"])
+	}
+}
+
+func TestHandleExecutionError_Validation(t *testing.T) {
+	w := httptest.NewRecorder()
+	err := &runner.ExecutionError{
+		Type:    "Validation",
+		Message: "invalid input",
+	}
+
+	handleExecutionError(w, err, "test")
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("Expected status %d, got %d", http.StatusBadRequest, w.Code)
+	}
+
+	var errorResp map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
+		t.Fatalf("Failed to parse response: %v", err)
+	}
+
+	if errorResp["error"] != "invalid input" {
+		t.Errorf("Expected error message 'invalid input', got: %s", errorResp["error"])
+	}
+}
+
+func TestHandleExecutionError_Timeout(t *testing.T) {
+	w := httptest.NewRecorder()
+	err := &runner.ExecutionError{
+		Type:    "Timeout",
+		Message: "execution timeout",
+	}
+
+	handleExecutionError(w, err, "test")
+
+	if w.Code != http.StatusRequestTimeout {
+		t.Errorf("Expected status %d, got %d", http.StatusRequestTimeout, w.Code)
+	}
+
+	var errorResp map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &errorResp); err != nil {
+		t.Fatalf("Failed to parse response: %v", err)
+	}
+
+	if !strings.Contains(errorResp["error"], "timed out") {
+		t.Errorf("Expected error message to contain 'timed out', got: %s", errorResp["error"])
+	}
+}
+
+func TestHandleExecutionError_Default(t *testing.T) {
+	w := httptest.NewRecorder()
+	err := &runner.ExecutionError{
+		Type:    "Unknown",
+		Message: "unknown error",
+	}
+
+	handleExecutionError(w, err, "test")
+
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("Expected status %d, got %d", http.StatusInternalServerError, w.Code)
+	}
+}
+
+func TestHandleExecutionError_NonExecutionError(t *testing.T) {
+	w := httptest.NewRecorder()
+	err := errors.New("unexpected error")
+
+	handleExecutionError(w, err, "test")
+
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("Expected status %d, got %d", http.StatusInternalServerError, w.Code)
+	}
+}
+
+func TestSignUp_InvalidJSON(t *testing.T) {
+	mock, err := pgxmock.NewPool()
+	if err != nil {
+		t.Fatalf("Failed to create mock pool: %v", err)
+	}
+	defer mock.Close()
+
+	db := &database.DB{Pool: mock}
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			FunctionExecutionTimeout: 30 * time.Second,
+		},
+	}
+
+	handler := SignUp(db, cfg)
+	req := httptest.NewRequest("POST", "/api/auth/sign-up", bytes.NewBufferString("invalid json"))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	handler(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("Expected status %d, got %d", http.StatusBadRequest, w.Code)
+	}
+}
+
+func TestSignUp_EmptyBody(t *testing.T) {
+	mock, err := pgxmock.NewPool()
+	if err != nil {
+		t.Fatalf("Failed to create mock pool: %v", err)
+	}
+	defer mock.Close()
+
+	db := &database.DB{Pool: mock}
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			FunctionExecutionTimeout: 30 * time.Second,
+		},
+	}
+
+	handler := SignUp(db, cfg)
+	req := httptest.NewRequest("POST", "/api/auth/sign-up", bytes.NewBufferString(""))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	handler(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("Expected status %d, got %d", http.StatusBadRequest, w.Code)
 	}
 }
 

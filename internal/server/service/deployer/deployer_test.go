@@ -286,3 +286,99 @@ func TestDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 	}
 }
 
+func TestDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
+	// Create mock that should not be called
+	mockDB := &mockFunctionUpserter{
+		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
+			t.Error("UpsertFunction should not be called when validation fails")
+			return nil, errors.New("should not be called")
+		},
+	}
+
+	service := New(mockDB)
+
+	// Create multipart form with sign-up function and PROCESS=true
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	_ = writer.WriteField("name", "sign-up")
+	_ = writer.WriteField("description", "Sign-up function")
+	_ = writer.WriteField("env", `{"PROCESS": "true"}`)
+
+	// Create a dummy binary file
+	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
+	_, _ = fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
+
+	writer.Close()
+
+	req := httptest.NewRequest("POST", "/api/deploy", body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	// Deploy should fail with validation error
+	result, depErr := service.Deploy(context.Background(), req)
+	if depErr == nil {
+		t.Fatal("Expected error for sign-up function with PROCESS=true")
+	}
+	if result != nil {
+		t.Error("Expected nil result when deployment fails")
+	}
+
+	// Check error type and message
+	if depErr.Type != ErrorTypeValidation {
+		t.Errorf("Expected ErrorTypeValidation, got %v", depErr.Type)
+	}
+	if !strings.Contains(depErr.Message, "sign-up function cannot be deployed as a long-running process") {
+		t.Errorf("Expected error message about sign-up function, got: %s", depErr.Message)
+	}
+}
+
+func TestDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
+	// Create mock that should be called successfully
+	mockDB := &mockFunctionUpserter{
+		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
+			if name != "sign-up" {
+				t.Errorf("Expected name 'sign-up', got '%s'", name)
+			}
+			return &database.FunctionResult{
+				ID:          1,
+				Name:        "sign-up",
+				Description: "Sign-up function",
+				CreatedAt:   time.Now(),
+				UpdatedAt:   time.Now(),
+				IsUpdate:    false,
+			}, nil
+		},
+	}
+
+	service := New(mockDB)
+
+	// Create multipart form with sign-up function but without PROCESS=true
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	_ = writer.WriteField("name", "sign-up")
+	_ = writer.WriteField("description", "Sign-up function")
+	_ = writer.WriteField("env", `{"KEY": "value"}`)
+
+	// Create a dummy binary file
+	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
+	_, _ = fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
+
+	writer.Close()
+
+	req := httptest.NewRequest("POST", "/api/deploy", body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	// Deploy should succeed
+	result, err := service.Deploy(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Expected no error for sign-up function without PROCESS=true, got %v", err)
+	}
+	if result == nil {
+		t.Fatal("Expected non-nil result")
+	}
+	if result.Name != "sign-up" {
+		t.Errorf("Expected name 'sign-up', got '%s'", result.Name)
+	}
+}
+

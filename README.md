@@ -54,7 +54,7 @@ For function and process creators, see the **[User Documentation Index](docs/use
 - Deploying and managing functions and processes
 - Function implementation details (payload handling, function-to-function calls)
 - Process implementation details (configuration, lifecycle, invoking functions)
-- User authentication setup (JWT-based login functions)
+- User authentication setup (JWT-based login and sign-up functions)
 
 ## Project Structure
 
@@ -116,39 +116,45 @@ export DISABLE_AUTH=true
 
 ## API Endpoints
 
-### Health Check
+### Public Endpoints
 
-**GET** `/health`
+The following endpoints are **public** (no authentication required):
 
-Returns the health status of the application and database connection. **No authentication required.**
+- **GET** `/health` - Returns the health status of the application and database connection.
 
-**Response:**
+  **Response:**
 
-```json
-{
-  "status": "healthy",
-  "database": "connected"
-}
-```
+  ```json
+  {
+    "status": "healthy",
+    "database": "connected"
+  }
+  ```
 
-**Status Codes:**
+  **Status Codes:** `200 OK` - Service is healthy (database status will be "connected" or "disconnected")
 
-- `200 OK`: Service is healthy
-- Database status will be "connected" or "disconnected"
+- **POST** `/api/auth/login` - Authenticates a user and returns a JWT token. Requires a deployed "login" function.
 
-### All Other Endpoints
+- **POST** `/api/auth/sign-up` - Registers a new user. Requires a deployed "sign-up" function.
 
-All endpoints under `/api/*` require authentication. Include the `Authorization: Bearer <api-key>` header in all requests.
+For detailed information about implementing authentication functions, see [User Authentication](docs/user/USER_AUTHENTICATION.md).
 
-**Authentication Failure Response:**
+### Protected Endpoints
 
-```json
-{
-  "error": "unauthorized"
-}
-```
+All other endpoints under `/api/*` require authentication:
 
-**Status Code:** `401 Unauthorized`
+- **Function execution** (`POST /api/funk/{function-name}`) - Use JWT tokens obtained from `/api/auth/login`:
+
+  ```
+  Authorization: Bearer <jwt-token>
+  ```
+
+- **Management endpoints** (require API key authentication):
+
+  - `POST /api/deploy` - Deploy or update functions/processes
+  - `DELETE /api/resource/{name}/delete` - Delete functions or processes
+  - `GET /api/status` - Get status of all functions and processes
+  - `POST /api/process/{process-name}/*` - Process stop, start, etc
 
 ## Long-Running Processes
 

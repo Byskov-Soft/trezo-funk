@@ -389,6 +389,13 @@ func (s *DeploymentService) validateDeploymentRequest(req *DeploymentRequest) er
 		}
 	}
 
+	// Block deployment of "sign-up" function with PROCESS=true
+	if req.Name == "sign-up" {
+		if s.isLongRunningProcess(req.EnvVars) {
+			return errors.New("sign-up function cannot be deployed as a long-running process (PROCESS=true)")
+		}
+	}
+
 	return nil
 }
 

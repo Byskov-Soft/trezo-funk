@@ -343,3 +343,183 @@ func contains(s, substr string) bool {
 	return false
 }
 
+// getSignUpFunctionBinary returns the compiled sign-up function binary
+func getSignUpFunctionBinary(t *testing.T) []byte {
+	t.Helper()
+	binaryPath := filepath.Join("testdata", "sign-up-function")
+	binary, err := os.ReadFile(binaryPath)
+	if err != nil {
+		t.Fatalf("Failed to read sign-up function binary: %v", err)
+	}
+	return binary
+}
+
+// TestSignUpFlow_E2E tests the complete sign-up flow
+func TestSignUpFlow_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+	signUpURL := fmt.Sprintf("%s/api/auth/sign-up", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Setup database connection for cleanup
+	db := setupTestDB(t)
+	defer db.Close()
+
+	// Test data
+	signUpFunctionName := "sign-up"
+	description := "Sign-up function for user registration"
+	envJSON := `{}` // No PROCESS=true
+
+	// Read sign-up function binary
+	binary := getSignUpFunctionBinary(t)
+
+	// Clean up after test
+	ctx := context.Background()
+	defer func() {
+		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", signUpFunctionName)
+	}()
+
+	// Deploy sign-up function
+	req := createMultipartFormRequest(t, deployURL, signUpFunctionName, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy sign-up function: %v", err)
+	}
+	resp.Body.Close()
+
+	// Accept both 201 (created) and 200 (updated) status codes
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("Expected status code 201 or 200 for deploy, got %d. Response: %s", resp.StatusCode, string(body))
+	}
+
+	// Test sign-up with valid data
+	signUpRequestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"username": "newuser",
+			"email":    "newuser@example.com",
+		},
+	}
+	signUpRequestJSON, err := json.Marshal(signUpRequestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal sign-up request: %v", err)
+	}
+
+	signUpReq, err := http.NewRequest("POST", signUpURL, bytes.NewReader(signUpRequestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create sign-up request: %v", err)
+	}
+	signUpReq.Header.Set("Content-Type", "application/json")
+
+	signUpResp, err := client.Do(signUpReq)
+	if err != nil {
+		t.Fatalf("Failed to call sign-up endpoint: %v", err)
+	}
+	defer signUpResp.Body.Close()
+
+	// Verify sign-up response
+	if signUpResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(signUpResp.Body)
+		t.Fatalf("Expected status code 200 for sign-up, got %d. Response: %s", signUpResp.StatusCode, string(body))
+	}
+
+	// Verify response is valid JSON (no format restrictions)
+	var signUpResponse map[string]interface{}
+	if err := json.NewDecoder(signUpResp.Body).Decode(&signUpResponse); err != nil {
+		body, _ := io.ReadAll(signUpResp.Body)
+		t.Fatalf("Failed to parse sign-up response as JSON: %v. Response body: %s", err, string(body))
+	}
+
+	// Verify response has expected fields (flexible format)
+	if signUpResponse["success"] == nil && signUpResponse["user_id"] == nil {
+		t.Errorf("Expected sign-up response to have success or user_id field, got: %v", signUpResponse)
+	}
+}
+
+// TestBlockedFunkSignUpRoute_E2E tests that /api/funk/sign-up returns 404
+func TestBlockedFunkSignUpRoute_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	blockedURL := fmt.Sprintf("%s/api/funk/sign-up", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Try to call /api/funk/sign-up directly
+	requestBody := map[string]interface{}{
+		"data": map[string]interface{}{
+			"username": "testuser",
+			"email":    "test@example.com",
+		},
+	}
+	requestJSON, err := json.Marshal(requestBody)
+	if err != nil {
+		t.Fatalf("Failed to marshal request: %v", err)
+	}
+
+	req, err := http.NewRequest("POST", blockedURL, bytes.NewReader(requestJSON))
+	if err != nil {
+		t.Fatalf("Failed to create request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to call blocked route: %v", err)
+	}
+	defer resp.Body.Close()
+
+	// Verify route is blocked (404)
+	if resp.StatusCode != http.StatusNotFound {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("Expected status code 404 for blocked route, got %d. Response: %s", resp.StatusCode, string(body))
+	}
+}
+
+// TestSignUpFunctionDeploymentRestriction_E2E tests that sign-up function cannot be deployed with PROCESS=true
+func TestSignUpFunctionDeploymentRestriction_E2E(t *testing.T) {
+	serverURL := getServerURL()
+	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
+
+	// Wait for server to be ready
+	waitForServerReady(t, serverURL, 30*time.Second)
+
+	// Test data
+	signUpFunctionName := "sign-up"
+	description := "Sign-up function"
+	envJSON := `{"PROCESS": "true"}` // Try to deploy as process
+
+	// Read sign-up function binary
+	binary := getSignUpFunctionBinary(t)
+
+	// Try to deploy sign-up function with PROCESS=true
+	req := createMultipartFormRequest(t, deployURL, signUpFunctionName, description, envJSON, binary)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("Failed to deploy sign-up function: %v", err)
+	}
+	defer resp.Body.Close()
+
+	// Verify deployment is rejected
+	if resp.StatusCode != http.StatusBadRequest {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("Expected status code 400 for invalid deployment, got %d. Response: %s", resp.StatusCode, string(body))
+	}
+
+	// Parse error response
+	var errorResponse struct {
+		Error string `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&errorResponse); err != nil {
+		t.Fatalf("Failed to parse error response: %v", err)
+	}
+
+	if !contains(errorResponse.Error, "sign-up function cannot be deployed as a long-running process") {
+		t.Errorf("Expected error about sign-up function restriction, got: %s", errorResponse.Error)
+	}
+}
+

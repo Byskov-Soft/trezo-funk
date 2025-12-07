@@ -14,4 +14,4 @@ This documentation is for function and process creators who want to deploy and m
 
 ## Authentication
 
-- **[User Authentication](USER_AUTHENTICATION.md)** - How to implement JWT-based authentication using a login function
+- **[User Authentication](USER_AUTHENTICATION.md)** - How to implement JWT-based authentication using login and sign-up functions

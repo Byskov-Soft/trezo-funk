@@ -1,77 +1,23 @@
 # User Authentication
 
-trezo-funk uses JWT tokens for user authentication. The server delegates authentication logic to a user-deployed "login" function, making it agnostic about authentication methods (database, LDAP, OAuth, etc.).
+trezo-funk uses JWT tokens for authentication. Developers deploy "login" and "sign-up" functions that handle authentication logic. Client applications (web apps, mobile apps, etc.) call these endpoints on behalf of end users and use the returned JWT tokens for subsequent API calls.
+
+## Reserved Function Names
+
+Both `login` and `sign-up` are reserved function names with the following restrictions:
+
+- Must be deployed with the exact name (case-sensitive)
+- Cannot be called via `/api/funk/{name}` (returns 404)
+- Cannot be deployed as long-running processes (`PROCESS=true` is blocked)
+- Environment variables are configured during deployment, same as any other function
 
 ## Login Function
 
-### Deployment
-
-Deploy a function named "login" using the standard deployment endpoint. The server is agnostic about the login method—you implement whatever authentication logic you need (database lookup, LDAP, OAuth, etc.).
-
-**Important:**
-
-- The function must be deployed with the exact name "login"
-- The function name "login" is reserved and cannot be called via the normal function endpoint (`/api/funk/login` returns 404)
-- The function cannot be deployed as a long-running process (`PROCESS=true` is blocked)
-- You are responsible for adding any required environment variables during deployment (e.g., database connection strings, API keys) just like any other function
-
 ### Function Contract
 
-The login function receives user credentials and must return a JSON response indicating success or failure.
+Receives credentials from the client application and must return a structured JSON response.
 
-**Input** (user credentials passed to your function):
-
-```json
-{
-  "data": {
-    "username": "user@example.com",
-    "password": "secret123",
-    ...any additional fields the user provides
-  }
-}
-```
-
-**Success Response** (when authentication succeeds):
-
-```json
-{
-  "login": "success",
-  "user_id": "user123",
-  "claims": {
-    "role": "admin", // example
-    "department": "engineering", // example
-    ...any key-value pairs you return (the server embeds these in the JWT token payload)
-  }
-}
-```
-
-The server encodes the `user_id` and `claims` into a single JWT token string and sends it to the client as `{"token": "<generated token>"}`. The claims are embedded inside the token and can be extracted by the server when validating the token.
-
-**Failure Response** (when authentication fails):
-
-```json
-{
-  "login": "failure",
-  "reason": "invalid credentials"
-}
-```
-
-**Required Fields:**
-
-- `login`: Must be exactly `"success"` or `"failure"`
-- `user_id`: Required when `login` is `"success"` (the server embeds this in the JWT token as the `sub` claim)
-- `claims`: Optional object containing any key-value pairs (the server embeds whatever you return here directly into the JWT token payload)
-- `reason`: Optional string explaining why login failed (returned to the client in the error response)
-
-**Important:** The response must use these exact field names (`login`, `user_id`, `claims`, `reason`). Any other fields in the response are ignored. To include data in the JWT token, it must be in the `claims` field.
-
-## Usage Examples
-
-### Login Request
-
-`POST /api/auth/login`
-
-**Request Body:**
+**Example Input (from client):**
 
 ```json
 {
@@ -82,91 +28,159 @@ The server encodes the `user_id` and `claims` into a single JWT token string and
 }
 ```
 
-**Success Response (200 OK):**
+**Required Response Format:**
+
+Your function must return one of two response types:
+
+**Success Response (function returns):**
 
 ```json
 {
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-}
-```
-
-**Failure Response (401 Unauthorized):**
-
-```json
-{
-  "error": "authentication failed",
-  "reason": "invalid credentials"
-}
-```
-
-### Calling Functions
-
-Once you have a JWT token, use it to call functions:
-
-`POST /api/funk/{function-name}`
-
-**Headers:**
-
-```
-Authorization: Bearer <jwt-token>
-Content-Type: application/json
-```
-
-**Request Body:**
-
-```json
-{
-  "data": {
-    ...your function-specific input
+  "login": "success",
+  "user_id": "user123",
+  "claims": {
+    "role": "admin",
+    "department": "engineering"
   }
 }
 ```
 
-**Response:**
-The function's JSON output (status 200 OK on success).
+**Required fields:**
 
-**Error Responses:**
+- `login`: Must be exactly `"success"`
+- `user_id`: Required (embedded in JWT as `sub` claim)
+- `claims`: Optional object (embedded in JWT payload)
 
-- `401 Unauthorized`: Invalid or missing JWT token
-- `404 Not Found`: Function not found
-- `400 Bad Request`: Invalid request format
-- `500 Internal Server Error`: Function execution error
+**Failure Response (function returns):**
+
+```json
+{
+  "login": "failure",
+  "reason": "invalid credentials"
+}
+```
+
+**Required fields:**
+
+- `login`: Must be exactly `"failure"`
+- `reason`: Optional string (included in server's error response)
+
+Only these fields are processed; other fields are ignored.
+
+**Server Response to Client:**
+
+- **If function returns `"login": "success"`**: Server returns `200 OK` with:
+
+  ```json
+  {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
+  ```
+
+  The JWT token contains `user_id` (as `sub` claim) and `claims`.
+
+- **If function returns `"login": "failure"`**: Server returns `401 Unauthorized` with:
+  ```json
+  {
+    "error": "authentication failed",
+    "reason": "invalid credentials"
+  }
+  ```
+  The `reason` field comes from your function's response.
+
+## Sign-Up Function
+
+### Function Contract
+
+Receives registration data from the client application and can return any valid JSON structure. No format restrictions.
+
+**Input example (from client):**
+
+```json
+{
+  "data": {
+    "username": "newuser",
+    "email": "user@example.com",
+    "password": "secret123"
+  }
+}
+```
+
+**Response:** Any valid JSON (returned directly to client application)
+
+## API Endpoints
+
+These endpoints are called by client applications (web apps, mobile apps, etc.) on behalf of end users.
+
+### `POST /api/auth/login`
+
+See [Login Function](#login-function) section for request format and response details.
+
+**Error Response Codes:**
+
+- `400`: Invalid request format or validation error
+- `401`: Authentication failed (when function returns `"login": "failure"`)
+- `404`: Login function not deployed
+- `408`: Function execution timeout
+- `500`: Function execution error or invalid JSON response
+- `503`: JWT authentication not configured (JWT_SECRET not set)
+
+### `POST /api/auth/sign-up`
+
+See [Sign-Up Function](#sign-up-function) section for request format and response details.
+
+**Error Response Codes:**
+
+- `400`: Invalid request format or validation error
+- `404`: Sign-up function not deployed
+- `408`: Function execution timeout
+- `500`: Function execution error or invalid JSON response
 
 ## Example Flow
 
-1. **Deploy login function** with database connection environment variables:
+**1. Developer deploys functions:**
 
-   ```json
-   {
-     "name": "login",
-     "env": {
-       "DATABASE_HOST": "localhost",
-       "DATABASE_USER": "myuser",
-       "DATABASE_PASSWORD": "mypass"
-     }
-   }
-   ```
+```json
+{
+  "name": "login",
+  "env": {
+    "DATABASE_HOST": "localhost",
+    "DATABASE_USER": "myuser",
+    "DATABASE_PASSWORD": "mypass"
+  }
+}
+```
 
-2. **User logs in**:
+Sign-up deployment is similar (would use `"name": "sign-up"`).
 
-   ```bash
-   curl -X POST http://localhost:8080/api/auth/login \
-     -H "Content-Type: application/json" \
-     -d '{"data": {"username": "user@example.com", "password": "secret123"}}'
-   ```
+**2. Client application calls sign-up endpoint:**
 
-   Response: `{"token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."}`
+```bash
+curl -X POST http://localhost:8080/api/auth/sign-up \
+  -H "Content-Type: application/json" \
+  -d '{"data": {"username": "newuser", "email": "user@example.com", "password": "secret123"}}'
+```
 
-3. **User calls a function**:
-   ```bash
-   curl -X POST http://localhost:8080/api/funk/my-function \
-     -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
-     -H "Content-Type: application/json" \
-     -d '{"data": {"input": "value"}}'
-   ```
+**3. Client application calls login endpoint:**
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"data": {"username": "user@example.com", "password": "secret123"}}'
+```
+
+**4. Client application calls function API with JWT token:**
+
+```bash
+curl -X POST http://localhost:8080/api/funk/my-function \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"data": {"input": "value"}}'
+```
 
 ## Notes
 
-- JWT tokens are stateless and validated cryptographically—the server does not store issued tokens
-- Function-to-function calls use `INTERNAL_KEY` headers, not JWT tokens
-- Management endpoints (deploy, process control, etc.) use API key authentication, not JWT
+- JWT tokens are stateless and cryptographically validated
+- Client applications include the JWT token in the `Authorization: Bearer <token>` header when calling function endpoints
+- Function-to-function calls use `INTERNAL_KEY` headers, not JWT
+- Management endpoints use API key authentication, not JWT
