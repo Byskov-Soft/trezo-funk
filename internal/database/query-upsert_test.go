@@ -10,7 +10,7 @@ import (
 )
 
 // TestUpsertFunction_InsertNewFunctionWithEnvVars_Integration tests inserting a new function with environment variables
-func TestUpsertFunction_InsertNewFunctionWithEnvVars_Integration(t *testing.T) {
+func TestIntUpsertFunction_InsertNewFunctionWithEnvVars_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -107,7 +107,7 @@ func TestUpsertFunction_InsertNewFunctionWithEnvVars_Integration(t *testing.T) {
 }
 
 // TestUpsertFunction_UpdateExistingFunction_Integration tests updating an existing function
-func TestUpsertFunction_UpdateExistingFunction_Integration(t *testing.T) {
+func TestIntUpsertFunction_UpdateExistingFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -213,7 +213,7 @@ func TestUpsertFunction_UpdateExistingFunction_Integration(t *testing.T) {
 }
 
 // TestUpsertFunction_EmptyEnvironmentVariables_Integration tests handling empty environment variables
-func TestUpsertFunction_EmptyEnvironmentVariables_Integration(t *testing.T) {
+func TestIntUpsertFunction_EmptyEnvironmentVariables_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -251,7 +251,7 @@ func TestUpsertFunction_EmptyEnvironmentVariables_Integration(t *testing.T) {
 }
 
 // TestUpsertFunction_TransactionRollback_Integration tests transaction rollback on error
-func TestUpsertFunction_TransactionRollback_Integration(t *testing.T) {
+func TestIntUpsertFunction_TransactionRollback_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -304,7 +304,7 @@ func TestUpsertFunction_TransactionRollback_Integration(t *testing.T) {
 }
 
 // TestDataConsistency_RelatedTables_Integration tests data consistency across function and environment tables
-func TestDataConsistency_RelatedTables_Integration(t *testing.T) {
+func TestIntDataConsistency_RelatedTables_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -377,7 +377,7 @@ func TestDataConsistency_RelatedTables_Integration(t *testing.T) {
 }
 
 // TestForeignKeyCascadeDelete_Integration tests foreign key CASCADE delete behavior
-func TestForeignKeyCascadeDelete_Integration(t *testing.T) {
+func TestIntForeignKeyCascadeDelete_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()

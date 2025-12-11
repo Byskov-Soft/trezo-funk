@@ -103,8 +103,7 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 	env := os.Environ() // Start with current environment
 	envVarCount := 0
 	for key, value := range envVars {
-		// Pass PROCESS=true to the process so it knows it's running under trezo-funk management
-		// (Note: PROCESS is still filtered out when storing in database - that's handled in deployer)
+		// Pass all environment variables including metadata variables (META_TYPE, META_LOG_LEVEL, etc.)
 		env = append(env, fmt.Sprintf("%s=%s", key, value))
 		envVarCount++
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 // TestUpdateProcessPID_ExistingFunction_Integration tests updating PID for an existing function
-func TestUpdateProcessPID_ExistingFunction_Integration(t *testing.T) {
+func TestIntUpdateProcessPID_ExistingFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -48,7 +48,7 @@ func TestUpdateProcessPID_ExistingFunction_Integration(t *testing.T) {
 }
 
 // TestUpdateProcessPID_NonExistentFunction_Integration tests updating PID for non-existent function
-func TestUpdateProcessPID_NonExistentFunction_Integration(t *testing.T) {
+func TestIntUpdateProcessPID_NonExistentFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -61,7 +61,7 @@ func TestUpdateProcessPID_NonExistentFunction_Integration(t *testing.T) {
 }
 
 // TestGetProcessPID_WithPID_Integration tests retrieving PID when it's set
-func TestGetProcessPID_WithPID_Integration(t *testing.T) {
+func TestIntGetProcessPID_WithPID_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -99,7 +99,7 @@ func TestGetProcessPID_WithPID_Integration(t *testing.T) {
 }
 
 // TestGetProcessPID_WithoutPID_Integration tests retrieving PID when it's NULL
-func TestGetProcessPID_WithoutPID_Integration(t *testing.T) {
+func TestIntGetProcessPID_WithoutPID_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -128,7 +128,7 @@ func TestGetProcessPID_WithoutPID_Integration(t *testing.T) {
 }
 
 // TestGetProcessPID_NonExistentFunction_Integration tests retrieving PID for non-existent function
-func TestGetProcessPID_NonExistentFunction_Integration(t *testing.T) {
+func TestIntGetProcessPID_NonExistentFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -147,7 +147,7 @@ func TestGetProcessPID_NonExistentFunction_Integration(t *testing.T) {
 }
 
 // TestIncrementRestartCount_Integration tests incrementing restart count
-func TestIncrementRestartCount_Integration(t *testing.T) {
+func TestIntIncrementRestartCount_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -185,7 +185,7 @@ func TestIncrementRestartCount_Integration(t *testing.T) {
 }
 
 // TestResetRestartCount_Integration tests resetting restart count to 0
-func TestResetRestartCount_Integration(t *testing.T) {
+func TestIntResetRestartCount_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -236,7 +236,7 @@ func TestResetRestartCount_Integration(t *testing.T) {
 }
 
 // TestClearProcessPID_Integration tests clearing PID and resetting restart count
-func TestClearProcessPID_Integration(t *testing.T) {
+func TestIntClearProcessPID_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -292,7 +292,7 @@ func TestClearProcessPID_Integration(t *testing.T) {
 }
 
 // TestSetProcessEnabled_Integration tests setting enabled flag
-func TestSetProcessEnabled_Integration(t *testing.T) {
+func TestIntSetProcessEnabled_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -348,7 +348,7 @@ func TestSetProcessEnabled_Integration(t *testing.T) {
 }
 
 // TestGetProcessEnabled_Integration tests retrieving enabled flag
-func TestGetProcessEnabled_Integration(t *testing.T) {
+func TestIntGetProcessEnabled_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -395,7 +395,7 @@ func TestGetProcessEnabled_Integration(t *testing.T) {
 }
 
 // TestGetProcessEnabled_NonExistentFunction_Integration tests retrieving enabled for non-existent function
-func TestGetProcessEnabled_NonExistentFunction_Integration(t *testing.T) {
+func TestIntGetProcessEnabled_NonExistentFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -414,7 +414,7 @@ func TestGetProcessEnabled_NonExistentFunction_Integration(t *testing.T) {
 }
 
 // TestGetAllProcessFunctions_Integration tests retrieving all enabled process functions
-func TestGetAllProcessFunctions_Integration(t *testing.T) {
+func TestIntGetAllProcessFunctions_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -426,10 +426,10 @@ func TestGetAllProcessFunctions_Integration(t *testing.T) {
 		enabled *bool
 		envVars map[string]string
 	}{
-		{"process-enabled-running", intPtr(1001), boolPtr(true), map[string]string{"KEY1": "value1"}},
-		{"process-enabled-stopped", nil, boolPtr(true), map[string]string{"KEY2": "value2"}},
-		{"process-null-enabled", intPtr(1003), nil, map[string]string{"KEY3": "value3"}},
-		{"process-disabled", intPtr(1004), boolPtr(false), map[string]string{"KEY4": "value4"}},
+		{"process-enabled-running", intPtr(1001), boolPtr(true), map[string]string{"META_TYPE": "process", "KEY1": "value1"}},
+		{"process-enabled-stopped", nil, boolPtr(true), map[string]string{"META_TYPE": "process", "KEY2": "value2"}},
+		{"process-null-enabled", intPtr(1003), nil, map[string]string{"META_TYPE": "process", "KEY3": "value3"}},
+		{"process-disabled", intPtr(1004), boolPtr(false), map[string]string{"META_TYPE": "process", "KEY4": "value4"}},
 		{"regular-function", nil, nil, map[string]string{"KEY5": "value5"}},
 	}
 
@@ -519,7 +519,7 @@ func TestGetAllProcessFunctions_Integration(t *testing.T) {
 }
 
 // TestGetAllProcessFunctions_EmptyResult_Integration tests GetAllProcessFunctions with no processes
-func TestGetAllProcessFunctions_EmptyResult_Integration(t *testing.T) {
+func TestIntGetAllProcessFunctions_EmptyResult_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -549,7 +549,7 @@ func TestGetAllProcessFunctions_EmptyResult_Integration(t *testing.T) {
 }
 
 // TestGetAllFunctions_Integration tests retrieving all functions with process status
-func TestGetAllFunctions_Integration(t *testing.T) {
+func TestIntGetAllFunctions_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -576,9 +576,21 @@ func TestGetAllFunctions_Integration(t *testing.T) {
 		_ = cleanupTx.Commit(ctx)
 	}()
 
-	// Insert functions
+	// Insert functions with appropriate env vars
+	envVarsMap := map[string]map[string]string{
+		"process-running":  {"META_TYPE": "process"},
+		"process-stopped":  {"META_TYPE": "process"},
+		"process-null":     {"META_TYPE": "process"},
+		"process-disabled": {"META_TYPE": "process"},
+		"regular-func":     {},
+	}
+
 	for _, fn := range functions {
-		result, err := db.UpsertFunction(ctx, fn.name, "Test function", []byte("binary"), map[string]string{})
+		envVars := envVarsMap[fn.name]
+		if envVars == nil {
+			envVars = map[string]string{}
+		}
+		result, err := db.UpsertFunction(ctx, fn.name, "Test function", []byte("binary"), envVars)
 		if err != nil {
 			t.Fatalf("Failed to insert function %s: %v", fn.name, err)
 		}

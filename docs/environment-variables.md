@@ -84,7 +84,7 @@ This project uses environment variables for configuration. Most settings have se
 
   - Functions that exceed this timeout are automatically terminated (SIGKILL)
   - Only applies to regular function executions via `/api/funk/{function-name}`
-  - **Does NOT apply** to long-running processes (those with `PROCESS=true`)
+  - **Does NOT apply** to long-running processes (those with `META_TYPE=process`)
   - Examples: `30s`, `1m`, `5m`, `10m`
   - **Important**: Configure your HTTP client timeout to match or slightly exceed this value
     - If server timeout is `5m`, client should use `5m` or `6m` to avoid premature client-side timeouts
@@ -106,14 +106,38 @@ Function execution endpoints (`POST /api/funk/{function-name}`) use request-base
 
 These environment variables can be set during function deployment to control function behavior:
 
-- `INTERNAL` - Marks a function as internal (default: not set)
-  - Set to `true` or `1` to mark a function as internal
-  - Internal functions can only be called by other functions using internal keys
-  - Internal functions reject API keys and JWT tokens (returns 401 Unauthorized)
-  - **Purpose**: Provides security isolation between user-facing functions and internal infrastructure functions
-  - **Authentication**: Internal functions require an `INTERNAL_KEY` header (or `Authorization: Bearer <internal-key>` header)
-  - **Key Validation**: Only locked keys (currently in use by running functions) are accepted
-  - **Error Codes**: Returns 401 Unauthorized for missing keys, invalid keys, unlocked keys, or wrong authentication types
+#### Metadata Variables (META\_ prefix)
+
+All metadata variables use the `META_` prefix to distinguish them from user-defined environment variables. These variables control function behavior and configuration:
+
+- `META_TYPE` - Function type (required for all deployments)
+
+  - **Required**: Yes - deployment fails if not provided
+  - **Valid values**: `default`, `process`, `upload-handler`, `internal`
+  - **Purpose**: Identifies the function type and determines its behavior
+  - **Values**:
+    - `default`: Regular on-demand functions (default type)
+    - `process`: Long-running processes that start automatically and run continuously
+    - `upload-handler`: Functions that handle file uploads via `/api/upload`
+    - `internal`: Internal functions that can only be called by other functions using internal keys
+  - **Internal Functions**: Functions with `META_TYPE=internal` can only be called by other functions using the `INTERNAL_KEY` header. They reject API keys and JWT tokens (returns 401 Unauthorized). Provides security isolation between user-facing functions and internal infrastructure functions.
+  - **Authentication for Internal Functions**: Requires an `INTERNAL_KEY` header (or `Authorization: Bearer <internal-key>` header). Only locked keys (currently in use by running functions) are accepted. Returns 401 Unauthorized for missing keys, invalid keys, unlocked keys, or wrong authentication types.
+
+- `META_RUN_METHOD` - Execution method for upload handlers (optional, upload handlers only)
+
+  - **Valid values**: `sync`, `async`
+  - **Default**: `sync` if not provided
+  - **Purpose**: Controls whether upload handler execution waits for completion (sync) or returns immediately (async)
+  - **Usage**: Only applicable to functions with `META_TYPE=upload-handler`
+
+- `META_LOG_LEVEL` - Logging level for function execution (optional)
+
+  - **Purpose**: Controls logging verbosity for function execution
+  - **Usage**: Passed to functions/processes as an environment variable
+
+- `META_LOG_PREFIX` - Logging prefix for function execution (optional)
+  - **Purpose**: Adds a prefix to log messages from function execution
+  - **Usage**: Passed to functions/processes as an environment variable
 
 ### Automatic Environment Variables
 
@@ -166,7 +190,7 @@ When using Docker Compose for local development, the environment variables in `.
 
 ### Login Function Contract
 
-The server delegates authentication to a user-deployed "login" function. This function must be deployed with the name "login" and cannot be deployed as a long-running process (`PROCESS=true` is blocked).
+The server delegates authentication to a user-deployed "login" function. This function must be deployed with the name "login" and cannot be deployed as a long-running process (`META_TYPE=process` is blocked).
 
 **Input Format** (server sends to function):
 
@@ -211,7 +235,7 @@ The server delegates authentication to a user-deployed "login" function. This fu
 
 ### Sign-Up Function Contract
 
-The server delegates user registration to a user-deployed "sign-up" function. This function must be deployed with the name "sign-up" and cannot be deployed as a long-running process (`PROCESS=true` is blocked).
+The server delegates user registration to a user-deployed "sign-up" function. This function must be deployed with the name "sign-up" and cannot be deployed as a long-running process (`META_TYPE=process` is blocked).
 
 **Input Format** (server sends to function):
 

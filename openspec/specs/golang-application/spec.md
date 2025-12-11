@@ -3,9 +3,7 @@
 ## Purpose
 
 TBD - created by archiving change add-golang-skeleton. Update Purpose after archive.
-
 ## Requirements
-
 ### Requirement: Go Module Initialization
 
 The project SHALL use Go modules for dependency management with Go 1.25.
@@ -157,77 +155,26 @@ The application SHALL implement consistent error handling patterns.
 
 ### Requirement: Function Runner Component
 
-The application SHALL provide a function runner component that encapsulates function execution logic, separating it from HTTP request handling concerns.
+The application SHALL provide a function runner service component that handles synchronous function execution including binary caching, environment setup, execution, and output validation.
 
-#### Scenario: Runner component structure
+#### Scenario: Function execution with environment variables
 
-- **WHEN** function execution code is examined
-- **THEN** a dedicated runner component exists in `internal/server/service/runner/`
-- **AND** runner component provides a method to execute functions by name
-- **AND** runner handles binary caching, environment variable setup, and process execution
-- **AND** runner validates function output as JSON
-- **AND** runner accepts database interface (`FunctionRepository`) in constructor
-
-#### Scenario: Runner handles binary caching
-
-- **WHEN** runner executes a function
-- **THEN** runner checks if binary file exists in cache
-- **AND** if binary doesn't exist, runner retrieves it from database
-- **AND** runner writes binary to filesystem cache if needed
-- **AND** runner uses cached binary when available
-
-#### Scenario: Runner handles environment variables
-
-- **WHEN** runner executes a function
-- **THEN** runner retrieves environment variables from database
-- **AND** runner builds environment variable slice for process execution
-- **AND** runner sets environment variables in execution context
-
-#### Scenario: Runner validates JSON output
-
-- **WHEN** function execution completes successfully
-- **THEN** runner captures STDOUT output from binary
-- **AND** runner attempts to parse output as JSON
-- **AND** if parsing fails, runner returns an error indicating invalid output format
-- **AND** if parsing succeeds, runner returns the parsed JSON data
-
-#### Scenario: Runner error handling
-
-- **WHEN** function execution fails or produces invalid output
-- **THEN** runner returns structured errors
-- **AND** errors can be mapped to appropriate HTTP status codes by handlers
-- **AND** error details are preserved for logging and debugging
-
-#### Scenario: Runner testability
-
-- **WHEN** function runner is tested
-- **THEN** runner can be tested independently of HTTP concerns
-- **AND** runner accepts `FunctionRepository` database interface for mocking
-- **AND** all business logic can be tested through unit tests with mock implementations
-- **AND** runner methods have clear inputs and outputs for testing
-- **AND** unit tests can use mock database interfaces without real database connections
-
-#### Scenario: Runner code organization
-
-- **WHEN** runner service code is examined
-- **THEN** runner functions are organized with single responsibilities
-- **AND** file path generation logic is extracted into dedicated helper functions
-- **AND** JSON file creation and cleanup operations are in separate functions
-- **AND** binary caching logic is organized into focused helper functions
-- **AND** process execution logic is split into command setup, execution, and output handling functions
-- **AND** individual functions are focused and ideally less than 50 lines each
-- **AND** no function exceeds 100 lines
-- **AND** all existing behavior and test coverage is maintained
+- **WHEN** function runner executes a function
+- **THEN** service retrieves all environment variables from database (including all `META_*` variables)
+- **AND** service passes all environment variables (including all metadata variables) to the function
+- **AND** service injects `INTERNAL_KEY` if internal key manager is configured
+- **AND** service injects `PROTOCOL` environment variable
+- **AND** service executes binary with all environment variables set
+- **AND** service validates function output as JSON
 
 ### Requirement: Deployment Service Component
 
-The application SHALL provide a deployment service component that encapsulates deployment business logic, separating it from HTTP request handling concerns.
+The application SHALL provide a deployment service component that handles function deployment business logic, separate from HTTP request/response concerns.
 
-#### Scenario: Service Structure
+#### Scenario: Service structure and dependencies
 
-- **WHEN** deployment service code is examined
-- **THEN** `internal/server/service/deployer/deployer.go` file exists
-- **AND** service provides a `DeploymentService` struct
+- **WHEN** deployment service is examined
+- **THEN** service provides a `DeploymentService` struct
 - **AND** service accepts database interface (`FunctionUpserter`) in constructor
 - **AND** service accepts process runner interface in constructor
 - **AND** service provides a `Deploy` method for handling deployments
@@ -237,7 +184,7 @@ The application SHALL provide a deployment service component that encapsulates d
 - **WHEN** deployment service processes a deployment request
 - **THEN** service parses multipart form data
 - **AND** service extracts name, description, binary file, and environment variables
-- **AND** service detects `PROCESS=true` in environment variables
+- **AND** service detects `META_TYPE` in environment variables
 - **AND** service validates all required fields and data formats
 - **AND** service returns structured request data or validation errors
 
@@ -247,6 +194,9 @@ The application SHALL provide a deployment service component that encapsulates d
 - **THEN** service uses go-playground/validator for struct validation
 - **AND** service validates file presence and non-empty binary data
 - **THEN** service validates environment variable JSON format
+- **AND** service validates `META_TYPE` value (only allows `default`, `process`, `upload-handler`)
+- **AND** if `META_TYPE` is not provided, service returns validation error
+- **AND** if `META_TYPE` has unknown value, service returns validation error
 - **AND** service returns structured validation errors when validation fails
 
 #### Scenario: Service-Based Database Operations
@@ -256,10 +206,12 @@ The application SHALL provide a deployment service component that encapsulates d
 - **THEN** service handles database errors and transaction rollbacks
 - **AND** service returns structured result with function metadata
 - **AND** service indicates whether deployment was insert or update
+- **AND** all environment variables (including all `META_*` prefixed variables) are stored in database
+- **AND** no environment variables are filtered out before storing
 
 #### Scenario: Long-running process handling
 
-- **WHEN** deployment service processes deployment with `PROCESS=true`
+- **WHEN** deployment service processes deployment with `META_TYPE=process`
 - **AND** function already exists with a running process
 - **THEN** service calls process runner to stop existing process using stored PID
 - **AND** after successful database upsert, service calls process runner to start new process
@@ -272,6 +224,7 @@ The application SHALL provide a deployment service component that encapsulates d
 - **AND** parsing errors are distinguished from validation errors
 - **AND** database errors are distinguished from business logic errors
 - **AND** process start errors are returned as deployment errors
+- **AND** `META_TYPE` validation errors are returned as validation errors
 - **AND** service provides error details suitable for HTTP response mapping
 
 #### Scenario: Service Testability
@@ -291,7 +244,7 @@ The application SHALL provide a deployment service component that encapsulates d
 - **AND** request parsing logic is extracted into dedicated helper functions (form parsing, field extraction, file extraction, env var parsing)
 - **AND** validation logic is organized into focused helper functions
 - **AND** process management logic (checking, stopping, starting) is split into separate functions
-- **AND** long-running process detection and handling is in separate functions
+- **AND** metadata type detection and validation is in separate functions
 - **AND** individual functions are focused and ideally less than 50 lines each
 - **AND** no function exceeds 100 lines
 - **AND** all existing behavior, error handling, and test coverage is maintained
@@ -452,201 +405,78 @@ The application SHALL provide a binary checker utility package that performs com
 
 The application SHALL provide a process runner service component that handles spawning and managing long-running processes, separate from synchronous function execution.
 
-#### Scenario: Process runner service structure
+#### Scenario: Service structure
 
-- **WHEN** process runner code is examined
-- **THEN** `internal/server/service/processrunner/` directory exists
-- **AND** service provides a `ProcessRunner` struct
-- **AND** service accepts database interface for PID management in constructor
+- **WHEN** process runner service is examined
+- **THEN** service provides a `ProcessRunner` struct
+- **AND** service accepts database interface and internal key manager in constructor
 - **AND** service provides methods to start and stop long-running processes
 
 #### Scenario: Start long-running process
 
-- **WHEN** `StartProcess(ctx, functionID, binaryData, envVars)` is called
-- **THEN** service performs full binary validation using `binary.CheckBinary()` on filesystem
-- **AND** if validation fails, service returns error before starting process
-- **AND** if validation succeeds, service writes binary to filesystem
-- **AND** service spawns process using `exec.Command` with detached execution
-- **AND** service captures PID from `cmd.Process.Pid`
-- **AND** service stores PID in database using `UpdateProcessPID()`
-- **AND** process runs independently (not waited for)
-
-#### Scenario: Full binary validation before process start
-
 - **WHEN** process runner starts a long-running process
-- **THEN** binary is written to temporary filesystem location
-- **AND** `binary.CheckBinary()` is called to perform comprehensive filesystem validation
-- **AND** validation checks architecture, dependencies, interpreter, and file integrity
-- **AND** if validation fails, process is not started and error is returned
-- **AND** if validation succeeds, process is started
+- **THEN** service performs full binary validation (filesystem checks)
+- **AND** service writes binary to process cache directory
+- **AND** service retrieves all environment variables from database (including all `META_*` variables)
+- **AND** service passes all environment variables (including all metadata variables) to the process
+- **AND** service spawns process detached (doesn't wait for completion)
+- **AND** service stores process PID in database
+- **AND** service handles process exit and cleanup (releases internal key, clears PID)
 
-#### Scenario: Stop existing process
+#### Scenario: Stop long-running process
 
-- **WHEN** `StopProcess(ctx, functionID, pid)` is called with valid PID
-- **THEN** service sends SIGTERM signal to process
-- **AND** service waits up to 5 seconds for graceful shutdown
-- **AND** if process is still running after timeout, service sends SIGKILL signal
-- **AND** service clears PID from database after stopping
-- **AND** service handles cases where process no longer exists gracefully
-
-#### Scenario: Process runner error handling
-
-- **WHEN** process runner encounters errors
-- **THEN** service returns structured errors for different failure types
-- **AND** binary validation errors are distinguished from process start errors
-- **AND** process stop errors are logged but don't fail the operation
-- **AND** errors provide sufficient detail for debugging
-
-#### Scenario: Process runner testability
-
-- **WHEN** process runner is tested
-- **THEN** service can be tested independently of HTTP concerns
-- **AND** service accepts database interface for mocking
-- **AND** process operations can be tested with real process spawning in integration tests
-- **AND** unit tests can use mock database and process operations
+- **WHEN** process runner stops a long-running process
+- **THEN** service sends SIGTERM for graceful shutdown
+- **AND** service sends SIGKILL if process doesn't terminate within timeout
+- **AND** service clears PID from database
+- **AND** service handles process not found errors gracefully
 
 ### Requirement: Process Scheduler Service Component
 
 The application SHALL provide a scheduler service that periodically monitors long-running processes and automatically restarts failed processes.
 
-#### Scenario: Periodic process health checks
+#### Scenario: Process identification
 
-- **WHEN** scheduler is running
-- **THEN** scheduler periodically queries database for all enabled process functions (running or stopped)
-- **AND** scheduler uses configurable interval (default 30 seconds)
-- **AND** scheduler queries processes where `enabled IS NULL OR enabled = true`
-- **AND** scheduler excludes processes where `enabled = false` from monitoring
-- **AND** for each process with PID, scheduler checks if PID exists using `os.FindProcess(pid)`
-- **AND** for each stopped process (no PID), scheduler starts it if under restart limit
-- **AND** scheduler identifies processes that are no longer running
-
-#### Scenario: Automatic process restart
-
-- **WHEN** scheduler detects a process is no longer running
-- **THEN** scheduler reads `MAX_PROCESS_TRY` from server configuration (defaults to 10 if not set)
-- **AND** scheduler checks `restart_count` against `MAX_PROCESS_TRY` value
-- **AND** if `restart_count < MAX_PROCESS_TRY`, scheduler restarts the process
-- **AND** scheduler increments `restart_count` in database
-- **AND** scheduler logs restart attempt
-
-#### Scenario: Automatic process start for stopped processes
-
-- **WHEN** scheduler queries enabled processes
-- **AND** process has no PID (stopped but enabled)
-- **THEN** scheduler checks `restart_count` against `MAX_PROCESS_TRY` value
-- **AND** if `restart_count < MAX_PROCESS_TRY`, scheduler starts the process
-- **AND** scheduler increments `restart_count` in database
-- **AND** scheduler logs start attempt
-
-#### Scenario: Restart limit enforcement
-
-- **WHEN** scheduler detects a process is no longer running or stopped
-- **AND** scheduler reads `MAX_PROCESS_TRY` from server configuration
-- **AND** `restart_count >= MAX_PROCESS_TRY` (or default 10 if MAX_PROCESS_TRY not set)
-- **THEN** scheduler does not attempt to restart/start the process
-- **AND** scheduler sets `enabled = false` to permanently disable the process
-- **AND** scheduler logs error indicating restart limit exceeded
-- **AND** process remains stopped (no further restart attempts)
-
-#### Scenario: Scheduler filters by enabled flag
-
-- **WHEN** scheduler checks process health
-- **THEN** `GetAllProcessFunctions` is called to get enabled processes
-- **AND** only processes where `enabled IS NULL OR enabled = true` are monitored
-- **AND** processes where `enabled = false` are ignored by scheduler
-- **AND** disabled processes are not restarted even if they crash
-
-#### Scenario: Disabled process continues running
-
-- **WHEN** process is disabled via API endpoint
-- **AND** process is currently running
-- **THEN** process continues running
-- **AND** scheduler stops monitoring the process
-- **AND** if process crashes, scheduler does not restart it
-
-#### Scenario: Scheduler lifecycle management
-
-- **WHEN** application starts
-- **THEN** scheduler is initialized and started in background goroutine
-- **AND** scheduler runs continuously until application shutdown
-- **AND** scheduler is started once (no need to check if already running)
-- **WHEN** application receives shutdown signal
-- **THEN** scheduler stops gracefully via context cancellation
-- **AND** in-flight health checks are allowed to complete
-- **AND** scheduler goroutine exits cleanly
-
-#### Scenario: Scheduler error handling
-
-- **WHEN** scheduler encounters errors during health checks
-- **THEN** errors are logged but don't stop scheduler
-- **AND** scheduler continues with next scheduled check
-- **AND** individual process restart failures are logged but don't affect other processes
-
-#### Scenario: Scheduler testability
-
-- **WHEN** scheduler is tested
-- **THEN** scheduler can be tested with mocked database and process runner
-- **AND** scheduler interval can be configured for faster testing
-- **AND** integration tests can verify real process monitoring and restart behavior
+- **WHEN** scheduler identifies processes to monitor
+- **THEN** scheduler queries database for all functions
+- **AND** scheduler checks environment variables for `META_TYPE=process`
+- **AND** scheduler includes functions with `META_TYPE=process` in monitoring list
+- **AND** scheduler excludes functions without `META_TYPE=process` from monitoring
 
 ### Requirement: Process Management Service
 
 The application SHALL provide a service layer for managing long-running process lifecycle operations.
 
-The service SHALL be organized into multiple files within the same package for improved maintainability:
-
-- `processmanager.go` - main service struct, types, and constructor
-- `process_start.go` - start process logic
-- `process_stop.go` - stop process logic
-- `process_enable_disable.go` - enable/disable logic
-- `process_helpers.go` - shared helper functions for validation, database operations, and environment preparation
-
-Service methods SHALL be focused on single responsibilities and ideally kept under 50 lines each. Common patterns SHALL be extracted into reusable helper functions to reduce duplication and improve testability.
-
-#### Scenario: Start process service method
-
-- **WHEN** `StartProcess(ctx, functionName)` is called
-- **THEN** service retrieves function from database by name
-- **AND** service validates function is a long-running process
-- **AND** service checks process is not already running
-- **AND** service calls ProcessRunner.StartProcess with restart_count reset to 0
-- **AND** MAX_PROCESS_TRY limit is bypassed (manual start only attempts once)
-- **AND** service returns structured result with process status
-
-#### Scenario: Stop process service method
-
-- **WHEN** `StopProcess(ctx, functionName)` is called
-- **THEN** service retrieves function from database by name
-- **AND** service retrieves PID from database
-- **AND** service calls ProcessRunner.StopProcess to stop the process
-- **AND** service clears PID and resets restart_count in database
-- **AND** service returns structured result
-
-#### Scenario: Disable process service method
-
-- **WHEN** `DisableProcess(ctx, functionName)` is called
-- **THEN** service retrieves function from database by name
-- **AND** service validates function is a long-running process
-- **AND** service sets `enabled` column to false in database
-- **AND** service returns structured result
-- **AND** scheduler will no longer monitor this process
-
-#### Scenario: Enable process service method
-
-- **WHEN** `EnableProcess(ctx, functionName)` is called
-- **THEN** service retrieves function from database by name
-- **AND** service validates function is a long-running process
-- **AND** service sets `enabled` column to true in database
-- **AND** service returns structured result
-- **AND** scheduler will monitor this process
-
 #### Scenario: Get process overview service method
 
 - **WHEN** `GetProcessOverview(ctx)` is called
 - **THEN** service queries all functions from database
-- **AND** service determines which functions are processes (have PROCESS=true or non-null PID)
+- **AND** service determines which functions are processes (have `META_TYPE=process` in environment variables or non-null PID)
 - **AND** service checks process state (PID, enabled, restart_count, running status)
 - **AND** service returns structured overview with all functions and their process status
+
+#### Scenario: Process start validation
+
+- **WHEN** process management service starts a process
+- **THEN** service validates function exists in database
+- **AND** service validates function has `META_TYPE=process` in environment variables
+- **AND** service validates process is not already running
+- **AND** service returns error if function is not a process
+
+#### Scenario: Process stop validation
+
+- **WHEN** process management service stops a process
+- **THEN** service validates function exists in database
+- **AND** service validates function has `META_TYPE=process` in environment variables
+- **AND** service validates process is currently running
+- **AND** service returns error if function is not a process or not running
+
+#### Scenario: Process enable/disable validation
+
+- **WHEN** process management service enables or disables a process
+- **THEN** service validates function exists in database
+- **AND** service validates function has `META_TYPE=process` in environment variables
+- **AND** service returns error if function is not a process
 
 #### Scenario: Error handling in process management
 
@@ -662,6 +492,7 @@ Service methods SHALL be focused on single responsibilities and ideally kept und
 - **AND** common validation patterns are extracted into helper functions
 - **AND** database retrieval operations are extracted into helper functions
 - **AND** environment variable preparation is handled by a dedicated helper function
+- **AND** metadata type detection is handled by a dedicated helper function
 - **AND** each service method is focused on a single responsibility
 - **AND** functions are kept under 50 lines where possible
 - **AND** all existing behavior and error handling is preserved
@@ -729,113 +560,17 @@ The application SHALL organize common API handler patterns into shared utilities
 
 ### Requirement: Internal Key Pool Management
 
-The application SHALL provide an internal key pool management component for secure function-to-function communication.
-
-#### Scenario: InternalKeyManager service structure
-
-- **WHEN** InternalKeyManager service is examined
-- **THEN** service exists in `internal/server/service/internalkeymanager/internalkeymanager.go`
-- **AND** service follows existing service patterns (similar to ProcessRunner, FunctionRunner)
-- **AND** service provides thread-safe key pool management
-- **AND** service initializes pool with fixed size of 50 keys on creation via `New()` constructor
-- **AND** service generates cryptographically secure random keys
-
-#### Scenario: Key pool initialization
-
-- **WHEN** InternalKeyManager service is created
-- **THEN** pool is initialized with fixed size of 50 keys (not configurable)
-- **AND** all keys are initially unlocked and available for allocation
-- **AND** each key is a 64-character hexadecimal string
-- **AND** keys are generated using cryptographically secure random number generation
-
-#### Scenario: Key allocation
-
-- **WHEN** key is requested from the pool for function execution
-- **THEN** component returns the oldest available unlocked key
-- **AND** key is locked (marked as in use)
-- **AND** key is associated with the function ID and function name
-- **AND** locked key cannot be allocated to another function execution
-
-#### Scenario: Orphaned key detection
-
-- **WHEN** key is requested for a function ID/name
-- **THEN** component checks if there's already a locked key associated with that function ID/name
-- **AND** if locked key is found, it is identified as potentially orphaned
-- **AND** orphaned key can be removed and replaced with a new unlocked key
-
-#### Scenario: Key cleanup before process start
-
-- **WHEN** process is started (initial start, restart after crash, or server startup)
-- **THEN** system checks if there's a locked key already associated with that function ID/name
-- **AND** if locked key is found, it is removed from the pool
-- **AND** a new unlocked key is generated and added to the pool (maintaining pool size)
-- **AND** system then gets the oldest available unlocked key from the pool
-- **AND** that key is locked and associated with the function ID/name
-
-#### Scenario: Key release for regular functions
-
-- **WHEN** regular function execution completes (success or failure)
-- **THEN** key is unlocked and released back to the pool
-- **AND** key becomes available for future allocations
-- **AND** function association is cleared from the key
-
-#### Scenario: Key removal and replacement
-
-- **WHEN** locked key is removed from pool (e.g., orphaned key cleanup)
-- **THEN** a new unlocked key is generated
-- **AND** new key is added to the pool
-- **AND** pool size is maintained (removed key is replaced, not just deleted)
+The application SHALL provide an internal key management service that generates, allocates, and manages cryptographic keys for function-to-function communication.
 
 #### Scenario: Key release for long-running processes
 
-- **WHEN** long-running process is started with `PROCESS=true`
+- **WHEN** long-running process is started with `META_TYPE=process`
 - **THEN** key remains locked while process is running
 - **AND** key is not released immediately after process start
 - **WHEN** process exits (normal exit or crash)
 - **THEN** key is unlocked and released back to the pool
 - **AND** key becomes available for future allocations
 - **AND** function association is cleared from the key
-
-#### Scenario: Thread-safe key management
-
-- **WHEN** multiple function executions request keys concurrently
-- **THEN** key pool operations are protected by mutex
-- **AND** no two executions receive the same key simultaneously
-- **AND** key allocation and release operations are atomic
-
-#### Scenario: Key pool lifecycle
-
-- **WHEN** server starts
-- **THEN** internal key pool is initialized with fixed size
-- **AND** pool is available to function runner and process runner services
-- **AND** pool persists for the lifetime of the server process
-
-#### Scenario: Key format and security
-
-- **WHEN** key is generated
-- **THEN** key is exactly 64 characters long
-- **AND** key contains only hexadecimal characters (0-9, a-f)
-- **AND** key is generated using cryptographically secure random number generation
-- **AND** keys are unique within the pool
-
-#### Scenario: Key validation for internal function calls
-
-- **WHEN** `ValidateKey(key string) (bool, error)` is called with a key string
-- **THEN** method searches the key pool for a matching key
-- **AND** if key is not found in pool, method returns `false, nil` (key is invalid)
-- **AND** if key is found but is unlocked, method returns `false, nil` (key is suspicious, may have been leaked)
-- **AND** if key is found and is locked, method returns `true, nil` (key is valid)
-- **AND** if key is valid (locked), method removes the key from the pool
-- **AND** method generates a new unlocked key and adds it to the pool (maintaining pool size)
-- **AND** key validation is thread-safe (protected by mutex)
-
-#### Scenario: Key consumption on validation
-
-- **WHEN** key is validated for an internal function call and is found to be valid (locked)
-- **THEN** validated key is removed from the pool
-- **AND** a new unlocked key is generated and added to the pool
-- **AND** pool size is maintained (removed key is replaced)
-- **AND** key cannot be reused after validation
 
 ### Requirement: JWT Manager Service
 
@@ -922,3 +657,4 @@ The application SHALL provide an auth handler component for the login endpoint.
 - **AND** login function not found returns 503 Service Unavailable
 - **AND** invalid login function response returns 500 Internal Server Error
 - **AND** login failure returns 401 Unauthorized with reason
+

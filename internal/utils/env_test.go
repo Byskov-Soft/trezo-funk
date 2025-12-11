@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestBuildCommandEnvironment(t *testing.T) {
+func TestUnitBuildCommandEnvironment(t *testing.T) {
 	// Set a test environment variable
 	originalValue := os.Getenv("TEST_VAR")
 	defer func() {
@@ -68,7 +68,7 @@ func TestBuildCommandEnvironment(t *testing.T) {
 	}
 }
 
-func TestBuildCommandEnvironment_EmptyEnvVars(t *testing.T) {
+func TestUnitBuildCommandEnvironment_EmptyEnvVars(t *testing.T) {
 	jsonOutPath := "/tmp/output.json"
 
 	env := BuildCommandEnvironment(map[string]string{}, jsonOutPath)
@@ -91,7 +91,7 @@ func TestBuildCommandEnvironment_EmptyEnvVars(t *testing.T) {
 	}
 }
 
-func TestBuildCommandEnvironment_OverridesSystemEnv(t *testing.T) {
+func TestUnitBuildCommandEnvironment_OverridesSystemEnv(t *testing.T) {
 	// Set a system environment variable
 	os.Setenv("TEST_OVERRIDE", "system_value")
 	defer os.Unsetenv("TEST_OVERRIDE")

@@ -45,7 +45,7 @@ func (m *mockProcessManagementServiceForStatus) StopProcess(ctx context.Context,
 	return nil, errors.New("not implemented")
 }
 
-func TestStatus_Success(t *testing.T) {
+func TestUnitStatus_Success(t *testing.T) {
 	mockService := &mockProcessManagementServiceForStatus{
 		getProcessOverviewFunc: func(ctx context.Context) ([]database.FunctionOverview, error) {
 			return []database.FunctionOverview{
@@ -110,7 +110,7 @@ func TestStatus_Success(t *testing.T) {
 	}
 }
 
-func TestStatus_EmptyOverview(t *testing.T) {
+func TestUnitStatus_EmptyOverview(t *testing.T) {
 	mockService := &mockProcessManagementServiceForStatus{
 		getProcessOverviewFunc: func(ctx context.Context) ([]database.FunctionOverview, error) {
 			return []database.FunctionOverview{}, nil
@@ -138,7 +138,7 @@ func TestStatus_EmptyOverview(t *testing.T) {
 	}
 }
 
-func TestStatus_DatabaseError(t *testing.T) {
+func TestUnitStatus_DatabaseError(t *testing.T) {
 	mockService := &mockProcessManagementServiceForStatus{
 		getProcessOverviewFunc: func(ctx context.Context) ([]database.FunctionOverview, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -160,7 +160,7 @@ func TestStatus_DatabaseError(t *testing.T) {
 	}
 }
 
-func TestStatus_SetsContentTypeHeader(t *testing.T) {
+func TestUnitStatus_SetsContentTypeHeader(t *testing.T) {
 	mockService := &mockProcessManagementServiceForStatus{
 		getProcessOverviewFunc: func(ctx context.Context) ([]database.FunctionOverview, error) {
 			return []database.FunctionOverview{}, nil

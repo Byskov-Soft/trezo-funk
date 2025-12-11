@@ -12,10 +12,10 @@ import (
 	"trezo-funk/internal/database"
 )
 
-func TestStartProcess_Success(t *testing.T) {
+func TestUnitStartProcess_Success(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	binary := []byte("test-binary")
-	envVars := map[string]string{"KEY": "value"}
+	envVars := map[string]string{"META_TYPE": "process", "KEY": "value"}
 
 	mockDB := &mockProcessManager{
 		getFunctionMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
@@ -49,8 +49,8 @@ func TestStartProcess_Success(t *testing.T) {
 			if functionName != "test-function" {
 				t.Errorf("Expected functionName 'test-function', got '%s'", functionName)
 			}
-			if envVars["PROCESS"] != "true" {
-				t.Error("Expected PROCESS=true in env vars")
+			if envVars["META_TYPE"] != "process" {
+				t.Error("Expected META_TYPE=process in env vars")
 			}
 			return nil
 		},
@@ -73,7 +73,7 @@ func TestStartProcess_Success(t *testing.T) {
 	}
 }
 
-func TestStartProcess_FunctionNotFound(t *testing.T) {
+func TestUnitStartProcess_FunctionNotFound(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getFunctionMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
 			return nil, errors.New("function not found")
@@ -95,7 +95,7 @@ func TestStartProcess_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestStartProcess_AlreadyRunning(t *testing.T) {
+func TestUnitStartProcess_AlreadyRunning(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	pid := 4567
 
@@ -127,7 +127,7 @@ func TestStartProcess_AlreadyRunning(t *testing.T) {
 	}
 }
 
-func TestStartProcess_Disabled(t *testing.T) {
+func TestUnitStartProcess_Disabled(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -158,7 +158,7 @@ func TestStartProcess_Disabled(t *testing.T) {
 	}
 }
 
-func TestStartProcess_GetBinaryError(t *testing.T) {
+func TestUnitStartProcess_GetBinaryError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -192,7 +192,7 @@ func TestStartProcess_GetBinaryError(t *testing.T) {
 	}
 }
 
-func TestStartProcess_GetEnvVarsError(t *testing.T) {
+func TestUnitStartProcess_GetEnvVarsError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	binary := []byte("test-binary")
 
@@ -230,7 +230,7 @@ func TestStartProcess_GetEnvVarsError(t *testing.T) {
 	}
 }
 
-func TestStartProcess_EnsureProcessEnabledError(t *testing.T) {
+func TestUnitStartProcess_EnsureProcessEnabledError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	binary := []byte("test-binary")
 	envVars := map[string]string{"KEY": "value"}
@@ -273,7 +273,7 @@ func TestStartProcess_EnsureProcessEnabledError(t *testing.T) {
 	}
 }
 
-func TestStartProcess_ResetRestartCountError(t *testing.T) {
+func TestUnitStartProcess_ResetRestartCountError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	binary := []byte("test-binary")
 	envVars := map[string]string{"KEY": "value"}
@@ -315,7 +315,7 @@ func TestStartProcess_ResetRestartCountError(t *testing.T) {
 	}
 }
 
-func TestStartProcess_RunnerError(t *testing.T) {
+func TestUnitStartProcess_RunnerError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	binary := []byte("test-binary")
 	envVars := map[string]string{"KEY": "value"}
@@ -362,7 +362,7 @@ func TestStartProcess_RunnerError(t *testing.T) {
 	}
 }
 
-func TestValidateProcessCanStart_GetPIDError(t *testing.T) {
+func TestUnitValidateProcessCanStart_GetPIDError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -392,7 +392,7 @@ func TestValidateProcessCanStart_GetPIDError(t *testing.T) {
 	}
 }
 
-func TestValidateProcessCanStart_GetEnabledError(t *testing.T) {
+func TestUnitValidateProcessCanStart_GetEnabledError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -422,7 +422,7 @@ func TestValidateProcessCanStart_GetEnabledError(t *testing.T) {
 	}
 }
 
-func TestGetProcessResources_BinaryError(t *testing.T) {
+func TestUnitGetProcessResources_BinaryError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -456,7 +456,7 @@ func TestGetProcessResources_BinaryError(t *testing.T) {
 	}
 }
 
-func TestGetProcessResources_EnvVarsError(t *testing.T) {
+func TestUnitGetProcessResources_EnvVarsError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	binary := []byte("test-binary")
 
@@ -494,7 +494,7 @@ func TestGetProcessResources_EnvVarsError(t *testing.T) {
 	}
 }
 
-func TestEnsureProcessEnabled_SetEnabledError(t *testing.T) {
+func TestUnitEnsureProcessEnabled_SetEnabledError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	binary := []byte("test-binary")
 	envVars := map[string]string{"KEY": "value"}

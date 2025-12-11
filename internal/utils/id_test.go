@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func TestGenerateUniqueID(t *testing.T) {
+func TestUnitGenerateUniqueID(t *testing.T) {
 	// Generate multiple IDs and verify they're unique
 	ids := make(map[string]bool)
 	for i := 0; i < 100; i++ {

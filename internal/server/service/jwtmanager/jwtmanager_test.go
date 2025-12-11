@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestNewJWTManager(t *testing.T) {
+func TestUnitNewJWTManager(t *testing.T) {
 	secret := "test-secret-key-that-is-at-least-32-characters-long"
 	expiration := 1 * time.Hour
 
@@ -26,7 +26,7 @@ func TestNewJWTManager(t *testing.T) {
 	}
 }
 
-func TestGenerateToken_Valid(t *testing.T) {
+func TestUnitGenerateToken_Valid(t *testing.T) {
 	secret := "test-secret-key-that-is-at-least-32-characters-long"
 	expiration := 1 * time.Hour
 	jm := NewJWTManager(secret, expiration)
@@ -53,7 +53,7 @@ func TestGenerateToken_Valid(t *testing.T) {
 	}
 }
 
-func TestValidateToken_Valid(t *testing.T) {
+func TestUnitValidateToken_Valid(t *testing.T) {
 	secret := "test-secret-key-that-is-at-least-32-characters-long"
 	expiration := 1 * time.Hour
 	jm := NewJWTManager(secret, expiration)
@@ -82,7 +82,7 @@ func TestValidateToken_Valid(t *testing.T) {
 	}
 }
 
-func TestValidateToken_Expired(t *testing.T) {
+func TestUnitValidateToken_Expired(t *testing.T) {
 	secret := "test-secret-key-that-is-at-least-32-characters-long"
 	expiration := -1 * time.Hour // Negative expiration means already expired
 	jm := NewJWTManager(secret, expiration)
@@ -102,7 +102,7 @@ func TestValidateToken_Expired(t *testing.T) {
 	}
 }
 
-func TestValidateToken_Tampered(t *testing.T) {
+func TestUnitValidateToken_Tampered(t *testing.T) {
 	secret := "test-secret-key-that-is-at-least-32-characters-long"
 	expiration := 1 * time.Hour
 	jm := NewJWTManager(secret, expiration)
@@ -122,7 +122,7 @@ func TestValidateToken_Tampered(t *testing.T) {
 	}
 }
 
-func TestValidateToken_Malformed(t *testing.T) {
+func TestUnitValidateToken_Malformed(t *testing.T) {
 	secret := "test-secret-key-that-is-at-least-32-characters-long"
 	expiration := 1 * time.Hour
 	jm := NewJWTManager(secret, expiration)
@@ -143,7 +143,7 @@ func TestValidateToken_Malformed(t *testing.T) {
 	}
 }
 
-func TestValidateToken_WrongSecret(t *testing.T) {
+func TestUnitValidateToken_WrongSecret(t *testing.T) {
 	secret1 := "test-secret-key-that-is-at-least-32-characters-long"
 	secret2 := "different-secret-key-that-is-at-least-32-characters"
 	expiration := 1 * time.Hour
@@ -164,7 +164,7 @@ func TestValidateToken_WrongSecret(t *testing.T) {
 	}
 }
 
-func TestGenerateToken_CustomClaims(t *testing.T) {
+func TestUnitGenerateToken_CustomClaims(t *testing.T) {
 	secret := "test-secret-key-that-is-at-least-32-characters-long"
 	expiration := 1 * time.Hour
 	jm := NewJWTManager(secret, expiration)

@@ -30,7 +30,7 @@ func createMockDBForResourceDelete(t *testing.T) (pgxmock.PgxPoolIface, *databas
 	return mock, db
 }
 
-func TestResourceDelete_SuccessfulDeletion_Returns200OK(t *testing.T) {
+func TestUnitResourceDelete_SuccessfulDeletion_Returns200OK(t *testing.T) {
 	mock, db := createMockDBForResourceDelete(t)
 	defer mock.Close()
 
@@ -69,7 +69,7 @@ func TestResourceDelete_SuccessfulDeletion_Returns200OK(t *testing.T) {
 	}
 }
 
-func TestResourceDelete_IdempotentDeletion_Returns200OK(t *testing.T) {
+func TestUnitResourceDelete_IdempotentDeletion_Returns200OK(t *testing.T) {
 	mock, db := createMockDBForResourceDelete(t)
 	defer mock.Close()
 
@@ -105,7 +105,7 @@ func TestResourceDelete_IdempotentDeletion_Returns200OK(t *testing.T) {
 	}
 }
 
-func TestResourceDelete_DatabaseError_Returns500InternalServerError(t *testing.T) {
+func TestUnitResourceDelete_DatabaseError_Returns500InternalServerError(t *testing.T) {
 	mock, db := createMockDBForResourceDelete(t)
 	defer mock.Close()
 
@@ -152,7 +152,7 @@ func TestResourceDelete_DatabaseError_Returns500InternalServerError(t *testing.T
 	}
 }
 
-func TestResourceDelete_EmptyResourceName_Returns400BadRequest(t *testing.T) {
+func TestUnitResourceDelete_EmptyResourceName_Returns400BadRequest(t *testing.T) {
 	_, db := createMockDBForResourceDelete(t)
 
 	handler := ResourceDelete(db, nil)
@@ -190,7 +190,7 @@ func TestResourceDelete_EmptyResourceName_Returns400BadRequest(t *testing.T) {
 	}
 }
 
-func TestResourceDelete_WithProcessManagement_StillWorks(t *testing.T) {
+func TestUnitResourceDelete_WithProcessManagement_StillWorks(t *testing.T) {
 	mock, db := createMockDBForResourceDelete(t)
 	defer mock.Close()
 
@@ -227,7 +227,7 @@ func TestResourceDelete_WithProcessManagement_StillWorks(t *testing.T) {
 	}
 }
 
-func TestResourceDelete_ErrorResponseHasCorrectContentType(t *testing.T) {
+func TestUnitResourceDelete_ErrorResponseHasCorrectContentType(t *testing.T) {
 	mock, db := createMockDBForResourceDelete(t)
 	defer mock.Close()
 

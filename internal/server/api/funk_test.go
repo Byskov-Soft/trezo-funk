@@ -41,7 +41,7 @@ func createTestFunkRequest(method, path string, body []byte) *http.Request {
 	return req
 }
 
-func TestFunk_Returns404NotFoundForNonExistentFunction(t *testing.T) {
+func TestUnitFunk_Returns404NotFoundForNonExistentFunction(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -79,7 +79,7 @@ func TestFunk_Returns404NotFoundForNonExistentFunction(t *testing.T) {
 	}
 }
 
-func TestFunk_Returns400BadRequestWhenFunctionNameEmpty(t *testing.T) {
+func TestUnitFunk_Returns400BadRequestWhenFunctionNameEmpty(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -109,7 +109,7 @@ func TestFunk_Returns400BadRequestWhenFunctionNameEmpty(t *testing.T) {
 	}
 }
 
-func TestFunk_Returns400BadRequestForInvalidJSON(t *testing.T) {
+func TestUnitFunk_Returns400BadRequestForInvalidJSON(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -160,7 +160,7 @@ func TestFunk_Returns400BadRequestForInvalidJSON(t *testing.T) {
 	}
 }
 
-func TestFunk_SetsContentTypeHeader(t *testing.T) {
+func TestUnitFunk_SetsContentTypeHeader(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -206,7 +206,7 @@ func TestFunk_SetsContentTypeHeader(t *testing.T) {
 // Function-to-Function Authentication Tests (INTERNAL_KEY)
 // ============================================================================
 
-func TestFunk_FunctionToFunction_ValidInternalKey(t *testing.T) {
+func TestUnitFunk_FunctionToFunction_ValidInternalKey(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -253,7 +253,7 @@ func TestFunk_FunctionToFunction_ValidInternalKey(t *testing.T) {
 	}
 }
 
-func TestFunk_FunctionToFunction_InvalidInternalKey(t *testing.T) {
+func TestUnitFunk_FunctionToFunction_InvalidInternalKey(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -294,7 +294,7 @@ func TestFunk_FunctionToFunction_InvalidInternalKey(t *testing.T) {
 	}
 }
 
-func TestFunk_FunctionToFunction_MissingInternalKeyManager(t *testing.T) {
+func TestUnitFunk_FunctionToFunction_MissingInternalKeyManager(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -333,7 +333,7 @@ func TestFunk_FunctionToFunction_MissingInternalKeyManager(t *testing.T) {
 	}
 }
 
-func TestFunk_InternalFunction_RequiresInternalKey(t *testing.T) {
+func TestUnitFunk_InternalFunction_RequiresInternalKey(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -381,7 +381,7 @@ func TestFunk_InternalFunction_RequiresInternalKey(t *testing.T) {
 // User-to-Function Authentication Tests (JWT)
 // ============================================================================
 
-func TestFunk_UserToFunction_ValidJWT(t *testing.T) {
+func TestUnitFunk_UserToFunction_ValidJWT(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -431,7 +431,7 @@ func TestFunk_UserToFunction_ValidJWT(t *testing.T) {
 	}
 }
 
-func TestFunk_UserToFunction_InvalidJWT(t *testing.T) {
+func TestUnitFunk_UserToFunction_InvalidJWT(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -476,7 +476,7 @@ func TestFunk_UserToFunction_InvalidJWT(t *testing.T) {
 	}
 }
 
-func TestFunk_UserToFunction_MissingJWT(t *testing.T) {
+func TestUnitFunk_UserToFunction_MissingJWT(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -521,7 +521,7 @@ func TestFunk_UserToFunction_MissingJWT(t *testing.T) {
 	}
 }
 
-func TestFunk_UserToFunction_JWTManagerNotConfigured(t *testing.T) {
+func TestUnitFunk_UserToFunction_JWTManagerNotConfigured(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 
@@ -564,7 +564,7 @@ func TestFunk_UserToFunction_JWTManagerNotConfigured(t *testing.T) {
 	}
 }
 
-func TestFunk_UserToFunction_InvalidAuthorizationFormat(t *testing.T) {
+func TestUnitFunk_UserToFunction_InvalidAuthorizationFormat(t *testing.T) {
 	mock, db := createMockDBForFunk(t)
 	defer mock.Close()
 

@@ -54,6 +54,12 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 		api.Funk(s.db, s.cfg, s.internalKeyManager, s.jwtManager)(w, r)
 	})
 
+	// Upload route (requires JWT authentication, handled in handler)
+	// Use closure to access jwtManager and config at request time
+	router.Post("/api/upload", func(w http.ResponseWriter, r *http.Request) {
+		api.Upload(s.db, s.cfg, s.jwtManager)(w, r)
+	})
+
 		// Protected routes (require authentication)
 		router.Group(func(r chi.Router) {
 			r.Use(middleware.RequireAPIKey(s.cfg))

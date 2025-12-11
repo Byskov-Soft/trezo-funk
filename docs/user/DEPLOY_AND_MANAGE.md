@@ -39,7 +39,7 @@ See [FUNCTION_DETAILS.md](FUNCTION_DETAILS.md) for details on payload handling a
 
 ### Long-Running Processes
 
-Processes are functions marked with `PROCESS=true` in their environment variables during deployment. They:
+Processes are functions marked with `META_TYPE=process` in their environment variables during deployment. They:
 
 - Start automatically when deployed
 - Run continuously until stopped
@@ -50,7 +50,7 @@ See [PROCESS_DETAILS.md](PROCESS_DETAILS.md) for details on process configuratio
 
 ### Internal Functions
 
-Internal functions are marked with `INTERNAL=true` or `INTERNAL=1` in their environment variables. They:
+Internal functions are marked with `META_TYPE=internal` in their environment variables. They:
 
 - Can only be called by other functions using the `INTERNAL_KEY` header
 - Cannot be called by end users with JWT tokens (returns 401 Unauthorized)
@@ -66,7 +66,7 @@ See [FUNCTION_DETAILS.md](FUNCTION_DETAILS.md) for details on invoking other fun
 
 `POST /api/process/{function-name}/start`
 
-Manually starts a process, bypassing the scheduler's restart limit. Only applicable to functions deployed with `PROCESS=true`.
+Manually starts a process, bypassing the scheduler's restart limit. Only applicable to functions deployed with `META_TYPE=process`.
 
 **Response:**
 

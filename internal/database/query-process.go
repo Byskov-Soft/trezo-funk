@@ -70,14 +70,16 @@ func (db *DB) ResetRestartCount(ctx context.Context, functionID int) error {
 }
 
 // GetAllProcessFunctions retrieves all enabled process functions (running or stopped).
-// A function is a process if it has enabled set (true/false) or has/had a PID.
+// A function is a process if it has META_TYPE=process in its environment variables.
 // Returns processes where enabled IS NULL OR enabled = true (excludes disabled processes).
 // Includes both running processes (has PID) and stopped processes (no PID) that are enabled.
 func (db *DB) GetAllProcessFunctions(ctx context.Context) ([]ProcessFunction, error) {
 	rows, err := db.Pool.Query(ctx,
 		`SELECT f.id, f.name, f.pid, f.restart_count, f."binary", f.enabled
 		 FROM function f
-		 WHERE (f.enabled IS NOT NULL OR f.pid IS NOT NULL) AND (f.enabled IS NULL OR f.enabled = true)`)
+		 INNER JOIN environment e ON e.function_id = f.id
+		 WHERE e.key = 'META_TYPE' AND e.value = 'process'
+		   AND (f.enabled IS NULL OR f.enabled = true)`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query process functions: %w", err)
 	}
@@ -167,7 +169,7 @@ type ProcessStatus struct {
 // GetAllFunctions retrieves all functions with their process status for the overview endpoint.
 func (db *DB) GetAllFunctions(ctx context.Context) ([]FunctionOverview, error) {
 	rows, err := db.Pool.Query(ctx,
-		`SELECT f.name, f.pid, f.enabled, f.restart_count
+		`SELECT f.id, f.name, f.pid, f.enabled, f.restart_count
 		 FROM function f
 		 ORDER BY f.name`)
 	if err != nil {
@@ -177,11 +179,12 @@ func (db *DB) GetAllFunctions(ctx context.Context) ([]FunctionOverview, error) {
 
 	var functions []FunctionOverview
 	for rows.Next() {
+		var functionID int
 		var name string
 		var pid *int
 		var enabled *bool
 		var restartCount int
-		err := rows.Scan(&name, &pid, &enabled, &restartCount)
+		err := rows.Scan(&functionID, &name, &pid, &enabled, &restartCount)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan function: %w", err)
 		}
@@ -190,8 +193,15 @@ func (db *DB) GetAllFunctions(ctx context.Context) ([]FunctionOverview, error) {
 			Name: name,
 		}
 
-		// Determine if this is a process (has PID or enabled flag set)
-		isProcess := pid != nil || enabled != nil
+		// Get environment variables to check META_TYPE
+		envVars, err := db.GetFunctionEnvVars(ctx, functionID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get environment variables for function %d: %w", functionID, err)
+		}
+
+		// Determine if this is a process by checking META_TYPE=process
+		metaType, exists := envVars["META_TYPE"]
+		isProcess := exists && metaType == "process"
 		fo.IsProcess = isProcess
 
 		if isProcess {

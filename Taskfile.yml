@@ -22,14 +22,29 @@ tasks:
       - go run ./cmd/server/main.go
 
   test:
-    desc: Run tests against real database (when required)
+    desc: Run all tests (unit + integration)
     cmds:
-      - ./bin/test.sh
+      - task test:validate && task test:unit && task test:integration && task test:e2e
+
+  test:unit:
+    desc: Run unit tests (TestUnit*)
+    cmds:
+      - ./bin/test-unit.sh
+
+  test:integration:
+    desc: Run integration tests against real database (TestInt*)
+    cmds:
+      - ./bin/test-integration.sh
 
   test:e2e:
     desc: Run end-to-end tests against full stack (database + server)
     cmds:
       - ./bin/test-e2e.sh
+
+  test:validate:
+    desc: Ensure all tests are prefixed with TestUnit or TestInt (excludes e2e)
+    cmds:
+      - ./bin/test-validate.sh
 
   up:
     desc: Start full docker-compose stack

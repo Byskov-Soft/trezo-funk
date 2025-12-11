@@ -94,7 +94,7 @@ func TestStatus_RegularFunction_E2E(t *testing.T) {
 	// Test data - deploy as regular function (not a process)
 	name := fmt.Sprintf("test-e2e-status-regular-%d", time.Now().UnixNano())
 	description := "E2E test regular function for status"
-	envJSON := `{"TEST_STATUS_REGULAR":"value1"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STATUS_REGULAR":"value1"}`, "default")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)
@@ -180,7 +180,7 @@ func TestStatus_LongRunningProcess_E2E(t *testing.T) {
 	// Test data - deploy as a long-running process
 	name := fmt.Sprintf("test-e2e-status-process-%d", time.Now().UnixNano())
 	description := "E2E test process for status"
-	envJSON := `{"PROCESS":"true","TEST_STATUS_PROCESS":"value1"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STATUS_PROCESS":"value1"}`, "process")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)
@@ -292,8 +292,8 @@ func TestStatus_MixedFunctionsAndProcesses_E2E(t *testing.T) {
 	regularName := fmt.Sprintf("test-e2e-status-mixed-regular-%d", time.Now().UnixNano())
 	processName := fmt.Sprintf("test-e2e-status-mixed-process-%d", time.Now().UnixNano())
 	description := "E2E test for mixed status"
-	regularEnvJSON := `{"TEST_MIXED_REGULAR":"value1"}`
-	processEnvJSON := `{"PROCESS":"true","TEST_MIXED_PROCESS":"value1"}`
+	regularEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_MIXED_REGULAR":"value1"}`, "default")
+	processEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_MIXED_PROCESS":"value1"}`, "process")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)

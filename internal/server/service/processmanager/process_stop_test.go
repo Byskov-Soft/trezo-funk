@@ -12,7 +12,7 @@ import (
 	"trezo-funk/internal/database"
 )
 
-func TestStopProcess_Success(t *testing.T) {
+func TestUnitStopProcess_Success(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	pid := 4567
 
@@ -59,7 +59,7 @@ func TestStopProcess_Success(t *testing.T) {
 	}
 }
 
-func TestStopProcess_NotRunning(t *testing.T) {
+func TestUnitStopProcess_NotRunning(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -86,7 +86,7 @@ func TestStopProcess_NotRunning(t *testing.T) {
 	}
 }
 
-func TestStopProcess_FunctionNotFound(t *testing.T) {
+func TestUnitStopProcess_FunctionNotFound(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getFunctionMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
 			return nil, errors.New("function not found")
@@ -108,7 +108,7 @@ func TestStopProcess_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestStopProcess_GetPIDError(t *testing.T) {
+func TestUnitStopProcess_GetPIDError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -135,7 +135,7 @@ func TestStopProcess_GetPIDError(t *testing.T) {
 	}
 }
 
-func TestStopProcess_RunnerError(t *testing.T) {
+func TestUnitStopProcess_RunnerError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	pid := 4567
 
@@ -171,7 +171,7 @@ func TestStopProcess_RunnerError(t *testing.T) {
 	}
 }
 
-func TestStopProcess_ClearPIDError(t *testing.T) {
+func TestUnitStopProcess_ClearPIDError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	pid := 4567
 

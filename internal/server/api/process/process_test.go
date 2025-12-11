@@ -72,7 +72,7 @@ func createTestRequest(method, path string) *http.Request {
 // ProcessDisable Tests
 // ============================================================================
 
-func TestProcessDisable_Success(t *testing.T) {
+func TestUnitProcessDisable_Success(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		disableProcessFunc: func(ctx context.Context, functionName string) (*processmanager.ProcessResult, error) {
 			return &processmanager.ProcessResult{
@@ -110,7 +110,7 @@ func TestProcessDisable_Success(t *testing.T) {
 	}
 }
 
-func TestProcessDisable_EmptyFunctionName(t *testing.T) {
+func TestUnitProcessDisable_EmptyFunctionName(t *testing.T) {
 	mockService := &mockProcessManagementService{}
 
 	handler := ProcessDisable(mockService)
@@ -129,7 +129,7 @@ func TestProcessDisable_EmptyFunctionName(t *testing.T) {
 	}
 }
 
-func TestProcessDisable_FunctionNotFound(t *testing.T) {
+func TestUnitProcessDisable_FunctionNotFound(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		disableProcessFunc: func(ctx context.Context, functionName string) (*processmanager.ProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -154,7 +154,7 @@ func TestProcessDisable_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestProcessDisable_DatabaseError(t *testing.T) {
+func TestUnitProcessDisable_DatabaseError(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		disableProcessFunc: func(ctx context.Context, functionName string) (*processmanager.ProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -179,7 +179,7 @@ func TestProcessDisable_DatabaseError(t *testing.T) {
 	}
 }
 
-func TestProcessDisable_InvalidOperation(t *testing.T) {
+func TestUnitProcessDisable_InvalidOperation(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		disableProcessFunc: func(ctx context.Context, functionName string) (*processmanager.ProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -208,7 +208,7 @@ func TestProcessDisable_InvalidOperation(t *testing.T) {
 // ProcessEnable Tests
 // ============================================================================
 
-func TestProcessEnable_Success(t *testing.T) {
+func TestUnitProcessEnable_Success(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		enableProcessFunc: func(ctx context.Context, functionName string) (*processmanager.ProcessResult, error) {
 			return &processmanager.ProcessResult{
@@ -246,7 +246,7 @@ func TestProcessEnable_Success(t *testing.T) {
 	}
 }
 
-func TestProcessEnable_EmptyFunctionName(t *testing.T) {
+func TestUnitProcessEnable_EmptyFunctionName(t *testing.T) {
 	mockService := &mockProcessManagementService{}
 
 	handler := ProcessEnable(mockService)
@@ -265,7 +265,7 @@ func TestProcessEnable_EmptyFunctionName(t *testing.T) {
 	}
 }
 
-func TestProcessEnable_FunctionNotFound(t *testing.T) {
+func TestUnitProcessEnable_FunctionNotFound(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		enableProcessFunc: func(ctx context.Context, functionName string) (*processmanager.ProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -290,7 +290,7 @@ func TestProcessEnable_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestProcessEnable_DatabaseError(t *testing.T) {
+func TestUnitProcessEnable_DatabaseError(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		enableProcessFunc: func(ctx context.Context, functionName string) (*processmanager.ProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -319,7 +319,7 @@ func TestProcessEnable_DatabaseError(t *testing.T) {
 // ProcessStart Tests
 // ============================================================================
 
-func TestProcessStart_Success(t *testing.T) {
+func TestUnitProcessStart_Success(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		startProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StartProcessResult, error) {
 			return &processmanager.StartProcessResult{
@@ -357,7 +357,7 @@ func TestProcessStart_Success(t *testing.T) {
 	}
 }
 
-func TestProcessStart_EmptyFunctionName(t *testing.T) {
+func TestUnitProcessStart_EmptyFunctionName(t *testing.T) {
 	mockService := &mockProcessManagementService{}
 
 	handler := ProcessStart(mockService)
@@ -376,7 +376,7 @@ func TestProcessStart_EmptyFunctionName(t *testing.T) {
 	}
 }
 
-func TestProcessStart_FunctionNotFound(t *testing.T) {
+func TestUnitProcessStart_FunctionNotFound(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		startProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StartProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -401,7 +401,7 @@ func TestProcessStart_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestProcessStart_InvalidOperation_AlreadyRunning(t *testing.T) {
+func TestUnitProcessStart_InvalidOperation_AlreadyRunning(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		startProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StartProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -426,7 +426,7 @@ func TestProcessStart_InvalidOperation_AlreadyRunning(t *testing.T) {
 	}
 }
 
-func TestProcessStart_InvalidOperation_Disabled(t *testing.T) {
+func TestUnitProcessStart_InvalidOperation_Disabled(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		startProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StartProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -451,7 +451,7 @@ func TestProcessStart_InvalidOperation_Disabled(t *testing.T) {
 	}
 }
 
-func TestProcessStart_ProcessError(t *testing.T) {
+func TestUnitProcessStart_ProcessError(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		startProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StartProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -480,7 +480,7 @@ func TestProcessStart_ProcessError(t *testing.T) {
 // ProcessStop Tests
 // ============================================================================
 
-func TestProcessStop_Success(t *testing.T) {
+func TestUnitProcessStop_Success(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		stopProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
 			return &processmanager.StopProcessResult{
@@ -518,7 +518,7 @@ func TestProcessStop_Success(t *testing.T) {
 	}
 }
 
-func TestProcessStop_EmptyFunctionName(t *testing.T) {
+func TestUnitProcessStop_EmptyFunctionName(t *testing.T) {
 	mockService := &mockProcessManagementService{}
 
 	handler := ProcessStop(mockService)
@@ -537,7 +537,7 @@ func TestProcessStop_EmptyFunctionName(t *testing.T) {
 	}
 }
 
-func TestProcessStop_FunctionNotFound(t *testing.T) {
+func TestUnitProcessStop_FunctionNotFound(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		stopProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -562,7 +562,7 @@ func TestProcessStop_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestProcessStop_InvalidOperation_NotRunning(t *testing.T) {
+func TestUnitProcessStop_InvalidOperation_NotRunning(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		stopProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{
@@ -587,7 +587,7 @@ func TestProcessStop_InvalidOperation_NotRunning(t *testing.T) {
 	}
 }
 
-func TestProcessStop_ProcessError(t *testing.T) {
+func TestUnitProcessStop_ProcessError(t *testing.T) {
 	mockService := &mockProcessManagementService{
 		stopProcessFunc: func(ctx context.Context, functionName string) (*processmanager.StopProcessResult, error) {
 			return nil, &processmanager.ProcessManagementError{

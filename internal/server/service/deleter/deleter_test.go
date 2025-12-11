@@ -27,7 +27,7 @@ func (m *mockFunctionDeleter) DeleteFunction(ctx context.Context, name string) (
 	return 0, errors.New("mock not configured")
 }
 
-func TestDelete_Success(t *testing.T) {
+func TestUnitDelete_Success(t *testing.T) {
 	// Create mock that returns success with function ID
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -55,7 +55,7 @@ func TestDelete_Success(t *testing.T) {
 	}
 }
 
-func TestDelete_NonExistentFunction(t *testing.T) {
+func TestUnitDelete_NonExistentFunction(t *testing.T) {
 	// Create mock that returns 0 (function doesn't exist)
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -80,7 +80,7 @@ func TestDelete_NonExistentFunction(t *testing.T) {
 	}
 }
 
-func TestDelete_DatabaseError(t *testing.T) {
+func TestUnitDelete_DatabaseError(t *testing.T) {
 	// Create mock that returns database error
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -108,7 +108,7 @@ func TestDelete_DatabaseError(t *testing.T) {
 	}
 }
 
-func TestCleanupFiles_Success(t *testing.T) {
+func TestUnitCleanupFiles_Success(t *testing.T) {
 	// Create temporary directory for testing
 	tempDir := t.TempDir()
 
@@ -175,7 +175,7 @@ func TestCleanupFiles_Success(t *testing.T) {
 	_ = service    // Suppress unused variable warning
 }
 
-func TestCleanupFiles_NoFiles(t *testing.T) {
+func TestUnitCleanupFiles_NoFiles(t *testing.T) {
 	// Create temporary directory for testing
 	tempDir := t.TempDir()
 
@@ -237,7 +237,7 @@ func (m *mockProcessChecker) GetProcessEnabled(ctx context.Context, functionID i
 	return nil, errors.New("mock not configured")
 }
 
-func TestDelete_WithRunningProcess_StopsProcessFirst(t *testing.T) {
+func TestUnitDelete_WithRunningProcess_StopsProcessFirst(t *testing.T) {
 	// Create mocks
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -291,7 +291,7 @@ func TestDelete_WithRunningProcess_StopsProcessFirst(t *testing.T) {
 	}
 }
 
-func TestDelete_WithStoppedProcess_DeletesDirectly(t *testing.T) {
+func TestUnitDelete_WithStoppedProcess_DeletesDirectly(t *testing.T) {
 	// Create mocks
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -338,7 +338,7 @@ func TestDelete_WithStoppedProcess_DeletesDirectly(t *testing.T) {
 	}
 }
 
-func TestDelete_WithRegularFunction_DeletesDirectly(t *testing.T) {
+func TestUnitDelete_WithRegularFunction_DeletesDirectly(t *testing.T) {
 	// Create mocks
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -384,7 +384,7 @@ func TestDelete_WithRegularFunction_DeletesDirectly(t *testing.T) {
 	}
 }
 
-func TestDelete_ProcessStopFailure_ContinuesWithDeletion(t *testing.T) {
+func TestUnitDelete_ProcessStopFailure_ContinuesWithDeletion(t *testing.T) {
 	// Create mocks
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -428,7 +428,7 @@ func TestDelete_ProcessStopFailure_ContinuesWithDeletion(t *testing.T) {
 	}
 }
 
-func TestDelete_NonExistentFunction_WithProcessManagement_ReturnsSuccess(t *testing.T) {
+func TestUnitDelete_NonExistentFunction_WithProcessManagement_ReturnsSuccess(t *testing.T) {
 	// Create mocks
 	mockDB := &mockFunctionDeleter{
 		deleteFunc: func(ctx context.Context, name string) (int, error) {
@@ -462,7 +462,7 @@ func TestDelete_NonExistentFunction_WithProcessManagement_ReturnsSuccess(t *test
 	}
 }
 
-func TestCleanupFiles_PatternMatching(t *testing.T) {
+func TestUnitCleanupFiles_PatternMatching(t *testing.T) {
 	// Create temporary directory for testing
 	tempDir := t.TempDir()
 

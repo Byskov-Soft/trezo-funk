@@ -32,7 +32,7 @@ func TestDelete_Success_E2E(t *testing.T) {
 	// Test data
 	name := fmt.Sprintf("test-e2e-delete-%d", time.Now().UnixNano())
 	description := "E2E test function for deletion"
-	envJSON := `{"TEST_DELETE_KEY1":"value1","TEST_DELETE_KEY2":"value2"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_DELETE_KEY1":"value1","TEST_DELETE_KEY2":"value2"}`, "default")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)
@@ -109,8 +109,9 @@ func TestDelete_Success_E2E(t *testing.T) {
 
 	// Verify environment variables exist in database
 	envVars := queryDatabaseForEnvVars(t, db, functionID)
-	if len(envVars) != 2 {
-		t.Errorf("Expected 2 environment variables before deletion, got %d", len(envVars))
+	// Should have TEST_DELETE_KEY1, TEST_DELETE_KEY2, and META_TYPE
+	if len(envVars) != 3 {
+		t.Errorf("Expected 3 environment variables before deletion (including META_TYPE), got %d: %v", len(envVars), envVars)
 	}
 
 	// Delete function
@@ -220,7 +221,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	// Test data
 	name := fmt.Sprintf("test-e2e-delete-multi-%d", time.Now().UnixNano())
 	description := "E2E test function for deletion with multiple cached files"
-	envJSON := `{"TEST_MULTI":"value"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_MULTI":"value"}`, "default")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)
@@ -347,8 +348,8 @@ func TestDelete_RunningProcess_E2E(t *testing.T) {
 	// Test data - deploy as a long-running process
 	name := fmt.Sprintf("test-e2e-delete-process-%d", time.Now().UnixNano())
 	description := "E2E test process for deletion"
-	// Include PROCESS=true to mark as long-running process
-	envJSON := `{"PROCESS":"true","TEST_DELETE_PROCESS":"value1"}`
+	// Include META_TYPE=process to mark as long-running process
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_DELETE_PROCESS":"value1"}`, "process")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)

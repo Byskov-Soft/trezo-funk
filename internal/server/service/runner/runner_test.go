@@ -45,7 +45,7 @@ func (m *mockFunctionRepository) GetFunctionEnvVars(ctx context.Context, id int)
 	return nil, errors.New("mock not configured")
 }
 
-func TestRun_Success(t *testing.T) {
+func TestUnitRun_Success(t *testing.T) {
 	// Create a simple test binary that writes JSON to JSON_OUT file
 	testBinary := createTestBinary(t, `#!/bin/sh
 echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
@@ -98,7 +98,7 @@ echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
 	}
 }
 
-func TestRun_FunctionNotFound(t *testing.T) {
+func TestUnitRun_FunctionNotFound(t *testing.T) {
 	mockDB := &mockFunctionRepository{
 		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
 			return nil, errors.New("function not found: non-existent")
@@ -128,7 +128,7 @@ func TestRun_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestRun_MissingDataField(t *testing.T) {
+func TestUnitRun_MissingDataField(t *testing.T) {
 	mockDB := &mockFunctionRepository{
 		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
 			return &database.FunctionMetadata{
@@ -165,7 +165,7 @@ func TestRun_MissingDataField(t *testing.T) {
 	}
 }
 
-func TestRun_DatabaseError(t *testing.T) {
+func TestUnitRun_DatabaseError(t *testing.T) {
 	mockDB := &mockFunctionRepository{
 		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
 			return nil, errors.New("database connection failed")

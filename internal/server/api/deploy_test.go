@@ -57,7 +57,7 @@ func createTestDeployRequest(name, description, envJSON string, fileContent []by
 	return req
 }
 
-func TestDeploy_Returns201CreatedForNewFunction(t *testing.T) {
+func TestUnitDeploy_Returns201CreatedForNewFunction(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -74,12 +74,15 @@ func TestDeploy_Returns201CreatedForNewFunction(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"id", "created_at", "updated_at"}).
 			AddRow(1, createdAt, updatedAt))
 	mock.ExpectExec("INSERT INTO environment").
+		WithArgs(1, "META_TYPE", "default").
+		WillReturnResult(pgxmock.NewResult("INSERT", 1))
+	mock.ExpectExec("INSERT INTO environment").
 		WithArgs(1, "KEY", "value").
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	mock.ExpectCommit()
 
 	handler := Deploy(db, nil, nil)
-	req := createTestDeployRequest("test-function", "test description", `{"KEY":"value"}`, []byte("binary data"))
+	req := createTestDeployRequest("test-function", "test description", `{"META_TYPE":"default","KEY":"value"}`, []byte("binary data"))
 	w := httptest.NewRecorder()
 
 	handler(w, req)
@@ -114,7 +117,7 @@ func TestDeploy_Returns201CreatedForNewFunction(t *testing.T) {
 	}
 }
 
-func TestDeploy_Returns200OKForFunctionUpdate(t *testing.T) {
+func TestUnitDeploy_Returns200OKForFunctionUpdate(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -134,10 +137,13 @@ func TestDeploy_Returns200OKForFunctionUpdate(t *testing.T) {
 	mock.ExpectExec("DELETE FROM environment").
 		WithArgs(1).
 		WillReturnResult(pgxmock.NewResult("DELETE", 0))
+	mock.ExpectExec("INSERT INTO environment").
+		WithArgs(1, "META_TYPE", "default").
+		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	mock.ExpectCommit()
 
 	handler := Deploy(db, nil, nil)
-	req := createTestDeployRequest("existing-function", "updated description", "", []byte("updated binary"))
+	req := createTestDeployRequest("existing-function", "updated description", `{"META_TYPE":"default"}`, []byte("updated binary"))
 	w := httptest.NewRecorder()
 
 	handler(w, req)
@@ -160,7 +166,7 @@ func TestDeploy_Returns200OKForFunctionUpdate(t *testing.T) {
 	}
 }
 
-func TestDeploy_ResponseBodyContainsCorrectJSONStructure(t *testing.T) {
+func TestUnitDeploy_ResponseBodyContainsCorrectJSONStructure(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -175,10 +181,13 @@ func TestDeploy_ResponseBodyContainsCorrectJSONStructure(t *testing.T) {
 		WithArgs("test-function", "description", []byte("binary")).
 		WillReturnRows(pgxmock.NewRows([]string{"id", "created_at", "updated_at"}).
 			AddRow(1, createdAt, updatedAt))
+	mock.ExpectExec("INSERT INTO environment").
+		WithArgs(1, "META_TYPE", "default").
+		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	mock.ExpectCommit()
 
 	handler := Deploy(db, nil, nil)
-	req := createTestDeployRequest("test-function", "description", "", []byte("binary"))
+	req := createTestDeployRequest("test-function", "description", `{"META_TYPE":"default"}`, []byte("binary"))
 	w := httptest.NewRecorder()
 
 	handler(w, req)
@@ -203,7 +212,7 @@ func TestDeploy_ResponseBodyContainsCorrectJSONStructure(t *testing.T) {
 	}
 }
 
-func TestDeploy_SetsContentTypeHeader(t *testing.T) {
+func TestUnitDeploy_SetsContentTypeHeader(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -218,10 +227,13 @@ func TestDeploy_SetsContentTypeHeader(t *testing.T) {
 		WithArgs("test-function", "", []byte("binary")).
 		WillReturnRows(pgxmock.NewRows([]string{"id", "created_at", "updated_at"}).
 			AddRow(1, createdAt, updatedAt))
+	mock.ExpectExec("INSERT INTO environment").
+		WithArgs(1, "META_TYPE", "default").
+		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	mock.ExpectCommit()
 
 	handler := Deploy(db, nil, nil)
-	req := createTestDeployRequest("test-function", "", "", []byte("binary"))
+	req := createTestDeployRequest("test-function", "", `{"META_TYPE":"default"}`, []byte("binary"))
 	w := httptest.NewRecorder()
 
 	handler(w, req)
@@ -232,7 +244,7 @@ func TestDeploy_SetsContentTypeHeader(t *testing.T) {
 	}
 }
 
-func TestDeploy_Returns400BadRequestForParseErrors(t *testing.T) {
+func TestUnitDeploy_Returns400BadRequestForParseErrors(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -258,7 +270,7 @@ func TestDeploy_Returns400BadRequestForParseErrors(t *testing.T) {
 	}
 }
 
-func TestDeploy_Returns400BadRequestForValidationErrors(t *testing.T) {
+func TestUnitDeploy_Returns400BadRequestForValidationErrors(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -283,7 +295,7 @@ func TestDeploy_Returns400BadRequestForValidationErrors(t *testing.T) {
 	}
 }
 
-func TestDeploy_Returns500InternalServerErrorForDatabaseErrors(t *testing.T) {
+func TestUnitDeploy_Returns500InternalServerErrorForDatabaseErrors(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -297,7 +309,7 @@ func TestDeploy_Returns500InternalServerErrorForDatabaseErrors(t *testing.T) {
 	mock.ExpectRollback()
 
 	handler := Deploy(db, nil, nil)
-	req := createTestDeployRequest("test-function", "description", "", []byte("binary"))
+	req := createTestDeployRequest("test-function", "description", `{"META_TYPE":"default"}`, []byte("binary"))
 	w := httptest.NewRecorder()
 
 	handler(w, req)
@@ -316,7 +328,7 @@ func TestDeploy_Returns500InternalServerErrorForDatabaseErrors(t *testing.T) {
 	}
 }
 
-func TestDeploy_ErrorResponseContainsJSONErrorMessage(t *testing.T) {
+func TestUnitDeploy_ErrorResponseContainsJSONErrorMessage(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -337,7 +349,7 @@ func TestDeploy_ErrorResponseContainsJSONErrorMessage(t *testing.T) {
 	}
 }
 
-func TestDeploy_HandlesContextTimeout(t *testing.T) {
+func TestUnitDeploy_HandlesContextTimeout(t *testing.T) {
 	mock, db := createMockDB(t)
 	defer mock.Close()
 
@@ -353,7 +365,7 @@ func TestDeploy_HandlesContextTimeout(t *testing.T) {
 		WillReturnError(ctx.Err()) // Context timeout error
 
 	handler := Deploy(db, nil, nil)
-	req := createTestDeployRequest("test-function", "description", "", []byte("binary"))
+	req := createTestDeployRequest("test-function", "description", `{"META_TYPE":"default"}`, []byte("binary"))
 	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 

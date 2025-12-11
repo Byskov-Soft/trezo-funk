@@ -22,7 +22,7 @@ import (
 	"github.com/pashagolub/pgxmock/v3"
 )
 
-func TestLogin_Success(t *testing.T) {
+func TestUnitLogin_Success(t *testing.T) {
 	// Setup mock database
 	mock, err := pgxmock.NewPool()
 	if err != nil {
@@ -75,7 +75,7 @@ func TestLogin_Success(t *testing.T) {
 	}
 }
 
-func TestLogin_JWTManagerNotConfigured(t *testing.T) {
+func TestUnitLogin_JWTManagerNotConfigured(t *testing.T) {
 	// Setup mock database
 	mock, err := pgxmock.NewPool()
 	if err != nil {
@@ -124,7 +124,7 @@ func TestLogin_JWTManagerNotConfigured(t *testing.T) {
 	}
 }
 
-func TestLogin_InvalidJSON(t *testing.T) {
+func TestUnitLogin_InvalidJSON(t *testing.T) {
 	// Setup mock database
 	mock, err := pgxmock.NewPool()
 	if err != nil {
@@ -166,7 +166,7 @@ func TestLogin_InvalidJSON(t *testing.T) {
 	}
 }
 
-func TestLoginFunctionResponse_ParseSuccess(t *testing.T) {
+func TestUnitLoginFunctionResponse_ParseSuccess(t *testing.T) {
 	// Test parsing successful login response
 	jsonStr := `{"login": "success", "user_id": "user123", "claims": {"role": "admin"}}`
 	var resp LoginFunctionResponse
@@ -185,7 +185,7 @@ func TestLoginFunctionResponse_ParseSuccess(t *testing.T) {
 	}
 }
 
-func TestLoginFunctionResponse_ParseFailure(t *testing.T) {
+func TestUnitLoginFunctionResponse_ParseFailure(t *testing.T) {
 	// Test parsing failed login response
 	jsonStr := `{"login": "failure", "reason": "invalid credentials"}`
 	var resp LoginFunctionResponse
@@ -201,7 +201,7 @@ func TestLoginFunctionResponse_ParseFailure(t *testing.T) {
 	}
 }
 
-func TestParseAuthRequest_Valid(t *testing.T) {
+func TestUnitParseAuthRequest_Valid(t *testing.T) {
 	reqBody := map[string]interface{}{
 		"data": map[string]interface{}{
 			"username": "testuser",
@@ -226,7 +226,7 @@ func TestParseAuthRequest_Valid(t *testing.T) {
 	}
 }
 
-func TestParseAuthRequest_InvalidJSON(t *testing.T) {
+func TestUnitParseAuthRequest_InvalidJSON(t *testing.T) {
 	req := httptest.NewRequest("POST", "/api/auth/login", bytes.NewBufferString("invalid json"))
 	req.Header.Set("Content-Type", "application/json")
 
@@ -236,7 +236,7 @@ func TestParseAuthRequest_InvalidJSON(t *testing.T) {
 	}
 }
 
-func TestParseAuthRequest_EmptyBody(t *testing.T) {
+func TestUnitParseAuthRequest_EmptyBody(t *testing.T) {
 	req := httptest.NewRequest("POST", "/api/auth/login", bytes.NewBufferString(""))
 	req.Header.Set("Content-Type", "application/json")
 
@@ -246,7 +246,7 @@ func TestParseAuthRequest_EmptyBody(t *testing.T) {
 	}
 }
 
-func TestHandleExecutionError_NotFound(t *testing.T) {
+func TestUnitHandleExecutionError_NotFound(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := &runner.ExecutionError{
 		Type:    "NotFound",
@@ -269,7 +269,7 @@ func TestHandleExecutionError_NotFound(t *testing.T) {
 	}
 }
 
-func TestHandleExecutionError_Validation(t *testing.T) {
+func TestUnitHandleExecutionError_Validation(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := &runner.ExecutionError{
 		Type:    "Validation",
@@ -292,7 +292,7 @@ func TestHandleExecutionError_Validation(t *testing.T) {
 	}
 }
 
-func TestHandleExecutionError_Timeout(t *testing.T) {
+func TestUnitHandleExecutionError_Timeout(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := &runner.ExecutionError{
 		Type:    "Timeout",
@@ -315,7 +315,7 @@ func TestHandleExecutionError_Timeout(t *testing.T) {
 	}
 }
 
-func TestHandleExecutionError_Default(t *testing.T) {
+func TestUnitHandleExecutionError_Default(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := &runner.ExecutionError{
 		Type:    "Unknown",
@@ -329,7 +329,7 @@ func TestHandleExecutionError_Default(t *testing.T) {
 	}
 }
 
-func TestHandleExecutionError_NonExecutionError(t *testing.T) {
+func TestUnitHandleExecutionError_NonExecutionError(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := errors.New("unexpected error")
 
@@ -340,7 +340,7 @@ func TestHandleExecutionError_NonExecutionError(t *testing.T) {
 	}
 }
 
-func TestSignUp_InvalidJSON(t *testing.T) {
+func TestUnitSignUp_InvalidJSON(t *testing.T) {
 	mock, err := pgxmock.NewPool()
 	if err != nil {
 		t.Fatalf("Failed to create mock pool: %v", err)
@@ -366,7 +366,7 @@ func TestSignUp_InvalidJSON(t *testing.T) {
 	}
 }
 
-func TestSignUp_EmptyBody(t *testing.T) {
+func TestUnitSignUp_EmptyBody(t *testing.T) {
 	mock, err := pgxmock.NewPool()
 	if err != nil {
 		t.Fatalf("Failed to create mock pool: %v", err)

@@ -4,12 +4,20 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
 
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
+)
+
+const (
+	uploadsDir          = "/uploads"
+	fileCleanupInterval = 90 * time.Second
+	fileMaxAge          = 1 * time.Minute
 )
 
 // ProcessRunner interface for starting processes
@@ -53,13 +61,17 @@ func (ps *ProcessScheduler) Start(ctx context.Context) error {
 
 // run is the main scheduler loop that runs in a background goroutine.
 func (ps *ProcessScheduler) run(ctx context.Context) {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
+	processTicker := time.NewTicker(30 * time.Second)
+	defer processTicker.Stop()
+
+	cleanupTicker := time.NewTicker(fileCleanupInterval)
+	defer cleanupTicker.Stop()
 
 	log.Println("Process scheduler started")
 
-	// Run initial check immediately
+	// Run initial checks immediately
 	ps.checkProcesses(ctx)
+	ps.cleanupOldFiles(ctx)
 
 	// Run periodic checks
 	for {
@@ -67,8 +79,10 @@ func (ps *ProcessScheduler) run(ctx context.Context) {
 		case <-ctx.Done():
 			log.Println("Process scheduler shutting down")
 			return
-		case <-ticker.C:
+		case <-processTicker.C:
 			ps.checkProcesses(ctx)
+		case <-cleanupTicker.C:
+			ps.cleanupOldFiles(ctx)
 		}
 	}
 }
@@ -178,5 +192,66 @@ func (ps *ProcessScheduler) isProcessRunning(pid int) bool {
 	}
 	// Other errors - assume process doesn't exist
 	return false
+}
+
+// cleanupOldFiles removes files from the uploads directory that are older than 1 minute.
+// It uses filesystem modification time (mtime) for accurate age determination.
+func (ps *ProcessScheduler) cleanupOldFiles(ctx context.Context) {
+	// Check if uploads directory exists
+	info, err := os.Stat(uploadsDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			// Directory doesn't exist, nothing to clean up
+			return
+		}
+		log.Printf("Failed to stat uploads directory: %v", err)
+		return
+	}
+
+	if !info.IsDir() {
+		log.Printf("Uploads path exists but is not a directory: %s", uploadsDir)
+		return
+	}
+
+	// Read directory contents
+	entries, err := os.ReadDir(uploadsDir)
+	if err != nil {
+		log.Printf("Failed to read uploads directory: %v", err)
+		return
+	}
+
+	now := time.Now()
+	deletedCount := 0
+
+	for _, entry := range entries {
+		// Skip directories
+		if entry.IsDir() {
+			continue
+		}
+
+		filePath := filepath.Join(uploadsDir, entry.Name())
+
+		// Get file info to access modification time
+		fileInfo, err := entry.Info()
+		if err != nil {
+			log.Printf("Failed to get file info for %s: %v", filePath, err)
+			continue
+		}
+
+		// Check file age using modification time
+		fileAge := now.Sub(fileInfo.ModTime())
+		if fileAge > fileMaxAge {
+			// Delete file
+			if err := os.Remove(filePath); err != nil {
+				log.Printf("Failed to delete old file %s: %v", filePath, err)
+			} else {
+				deletedCount++
+			}
+		}
+	}
+
+	if deletedCount > 0 {
+		log.Printf("Cleaned up %d old file(s) from uploads directory", deletedCount)
+	}
 }
 

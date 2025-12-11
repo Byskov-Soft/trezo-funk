@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestNew(t *testing.T) {
+func TestUnitNew(t *testing.T) {
 	ikm := New()
 	if ikm == nil {
 		t.Fatal("Expected non-nil InternalKeyManager")
@@ -30,7 +30,7 @@ func TestNew(t *testing.T) {
 	}
 }
 
-func TestGenerateKey(t *testing.T) {
+func TestUnitGenerateKey(t *testing.T) {
 	ikm := New()
 	
 	// Generate multiple keys and verify format and uniqueness
@@ -52,7 +52,7 @@ func TestGenerateKey(t *testing.T) {
 	}
 }
 
-func TestGetKey(t *testing.T) {
+func TestUnitGetKey(t *testing.T) {
 	ikm := New()
 	
 	// Get a key
@@ -91,7 +91,7 @@ func TestGetKey(t *testing.T) {
 	}
 }
 
-func TestGetKey_OrphanedKeyCleanup(t *testing.T) {
+func TestUnitGetKey_OrphanedKeyCleanup(t *testing.T) {
 	ikm := New()
 	
 	// Manually lock a key for a function
@@ -126,7 +126,7 @@ func TestGetKey_OrphanedKeyCleanup(t *testing.T) {
 	}
 }
 
-func TestReleaseKey(t *testing.T) {
+func TestUnitReleaseKey(t *testing.T) {
 	ikm := New()
 	
 	// Get and lock a key
@@ -174,7 +174,7 @@ func TestReleaseKey(t *testing.T) {
 	ikm.mu.RUnlock()
 }
 
-func TestGetKey_Concurrent(t *testing.T) {
+func TestUnitGetKey_Concurrent(t *testing.T) {
 	ikm := New()
 	
 	// Test concurrent key allocation
@@ -224,7 +224,7 @@ func TestGetKey_Concurrent(t *testing.T) {
 	}
 }
 
-func TestGetKey_OldestUnlocked(t *testing.T) {
+func TestUnitGetKey_OldestUnlocked(t *testing.T) {
 	ikm := New()
 	
 	// Lock some keys
@@ -252,7 +252,7 @@ func TestGetKey_OldestUnlocked(t *testing.T) {
 	ikm.ReleaseKey(newKey)
 }
 
-func TestCleanupOrphanedKey(t *testing.T) {
+func TestUnitCleanupOrphanedKey(t *testing.T) {
 	ikm := New()
 	
 	// Lock a key for function ID 1
@@ -285,7 +285,7 @@ func TestCleanupOrphanedKey(t *testing.T) {
 	}
 }
 
-func TestValidateKey_ValidLockedKey(t *testing.T) {
+func TestUnitValidateKey_ValidLockedKey(t *testing.T) {
 	ikm := New()
 	
 	// Get and lock a key
@@ -294,7 +294,7 @@ func TestValidateKey_ValidLockedKey(t *testing.T) {
 		t.Fatalf("Expected no error, got %v", err)
 	}
 	
-	// Validate the key - should return true and consume it
+	// Validate the key - should return true (key is locked and valid)
 	valid, err := ikm.ValidateKey(key)
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
@@ -303,20 +303,25 @@ func TestValidateKey_ValidLockedKey(t *testing.T) {
 		t.Error("Expected valid key to return true")
 	}
 	
-	// Verify key was replaced with new unlocked key (old key should not exist)
+	// Verify key still exists and is still locked (ValidateKey doesn't modify the pool)
 	ikm.mu.RLock()
 	found := false
+	stillLocked := false
 	for _, k := range ikm.keys {
 		if k.Key == key {
 			found = true
+			stillLocked = k.Locked
 			break
 		}
 	}
 	ikm.mu.RUnlock()
 	
-	// Old key should not exist (it was replaced)
-	if found {
-		t.Error("Old key should be replaced with a new key")
+	// Key should still exist and be locked (ValidateKey only validates, doesn't replace)
+	if !found {
+		t.Error("Key should still exist after validation")
+	}
+	if !stillLocked {
+		t.Error("Key should still be locked after validation")
 	}
 	
 	// Pool size should remain the same
@@ -325,7 +330,7 @@ func TestValidateKey_ValidLockedKey(t *testing.T) {
 	}
 }
 
-func TestValidateKey_InvalidKey(t *testing.T) {
+func TestUnitValidateKey_InvalidKey(t *testing.T) {
 	ikm := New()
 	
 	// Validate a key that doesn't exist in pool
@@ -338,7 +343,7 @@ func TestValidateKey_InvalidKey(t *testing.T) {
 	}
 }
 
-func TestValidateKey_UnlockedKey(t *testing.T) {
+func TestUnitValidateKey_UnlockedKey(t *testing.T) {
 	ikm := New()
 	
 	// Get a key and then release it (making it unlocked)
@@ -376,7 +381,7 @@ func TestValidateKey_UnlockedKey(t *testing.T) {
 	}
 }
 
-func TestValidateKey_MaintainsPoolSize(t *testing.T) {
+func TestUnitValidateKey_MaintainsPoolSize(t *testing.T) {
 	ikm := New()
 	
 	initialPoolSize := len(ikm.keys)
@@ -403,7 +408,7 @@ func TestValidateKey_MaintainsPoolSize(t *testing.T) {
 	}
 }
 
-func TestValidateKey_Concurrent(t *testing.T) {
+func TestUnitValidateKey_Concurrent(t *testing.T) {
 	ikm := New()
 	
 	// Get multiple keys - use unique function names to avoid cleanup conflicts

@@ -30,7 +30,7 @@ func (m *mockFunctionUpserter) UpsertFunction(ctx context.Context, name, descrip
 	return nil, errors.New("mock not configured")
 }
 
-func TestDeploy_Success(t *testing.T) {
+func TestUnitDeploy_Success(t *testing.T) {
 	// Create mock that returns success
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
@@ -43,8 +43,8 @@ func TestDeploy_Success(t *testing.T) {
 			if len(binary) == 0 {
 				t.Error("Expected non-empty binary data")
 			}
-			if len(envVars) != 1 || envVars["KEY"] != "value" {
-				t.Errorf("Expected env vars map with KEY=value, got %v", envVars)
+			if len(envVars) != 2 || envVars["KEY"] != "value" || envVars["META_TYPE"] != "default" {
+				t.Errorf("Expected env vars map with KEY=value and META_TYPE=default, got %v", envVars)
 			}
 			return &database.FunctionResult{
 				ID:          1,
@@ -64,7 +64,7 @@ func TestDeploy_Success(t *testing.T) {
 	writer := multipart.NewWriter(body)
 	_ = writer.WriteField("name", "test-function")
 	_ = writer.WriteField("description", "test description")
-	_ = writer.WriteField("env", `{"KEY":"value"}`)
+	_ = writer.WriteField("env", `{"META_TYPE":"default","KEY":"value"}`)
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
 	_, _ = fileWriter.Write([]byte("binary data"))
 	writer.Close()
@@ -87,7 +87,7 @@ func TestDeploy_Success(t *testing.T) {
 	}
 }
 
-func TestDeploy_DatabaseError(t *testing.T) {
+func TestUnitDeploy_DatabaseError(t *testing.T) {
 	// Create mock that returns database error
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
@@ -101,6 +101,7 @@ func TestDeploy_DatabaseError(t *testing.T) {
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 	_ = writer.WriteField("name", "test-function")
+	_ = writer.WriteField("env", `{"META_TYPE":"default"}`)
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
 	_, _ = fileWriter.Write([]byte("binary data"))
 	writer.Close()
@@ -120,7 +121,7 @@ func TestDeploy_DatabaseError(t *testing.T) {
 	}
 }
 
-func TestDeploy_ValidationError(t *testing.T) {
+func TestUnitDeploy_ValidationError(t *testing.T) {
 	mockDB := &mockFunctionUpserter{}
 	service := New(mockDB)
 
@@ -149,7 +150,7 @@ func TestDeploy_ValidationError(t *testing.T) {
 	}
 }
 
-func TestDeploy_UpdateExistingFunction(t *testing.T) {
+func TestUnitDeploy_UpdateExistingFunction(t *testing.T) {
 	// Create mock that simulates update (IsUpdate = true)
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
@@ -171,6 +172,7 @@ func TestDeploy_UpdateExistingFunction(t *testing.T) {
 	writer := multipart.NewWriter(body)
 	_ = writer.WriteField("name", "existing-function")
 	_ = writer.WriteField("description", "updated description")
+	_ = writer.WriteField("env", `{"META_TYPE":"default"}`)
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
 	_, _ = fileWriter.Write([]byte("updated binary data"))
 	writer.Close()
@@ -190,7 +192,7 @@ func TestDeploy_UpdateExistingFunction(t *testing.T) {
 	}
 }
 
-func TestDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
+func TestUnitDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 	// Create mock that should not be called
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
@@ -201,13 +203,13 @@ func TestDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with login function and PROCESS=true
+	// Create multipart form with login function and META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
 	_ = writer.WriteField("name", "login")
 	_ = writer.WriteField("description", "Login function")
-	_ = writer.WriteField("env", `{"PROCESS": "true"}`)
+	_ = writer.WriteField("env", `{"META_TYPE": "process"}`)
 
 	// Create a dummy binary file
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
@@ -221,7 +223,7 @@ func TestDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 	// Deploy should fail with validation error
 	result, depErr := service.Deploy(context.Background(), req)
 	if depErr == nil {
-		t.Fatal("Expected error for login function with PROCESS=true")
+		t.Fatal("Expected error for login function with META_TYPE=process")
 	}
 	if result != nil {
 		t.Error("Expected nil result when deployment fails")
@@ -236,7 +238,7 @@ func TestDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 	}
 }
 
-func TestDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
+func TestUnitDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 	// Create mock that should be called successfully
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
@@ -256,13 +258,13 @@ func TestDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with login function but without PROCESS=true
+	// Create multipart form with login function but without META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
 	_ = writer.WriteField("name", "login")
 	_ = writer.WriteField("description", "Login function")
-	_ = writer.WriteField("env", `{"KEY": "value"}`)
+	_ = writer.WriteField("env", `{"META_TYPE": "default", "KEY": "value"}`)
 
 	// Create a dummy binary file
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
@@ -276,7 +278,7 @@ func TestDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 	// Deploy should succeed
 	result, err := service.Deploy(context.Background(), req)
 	if err != nil {
-		t.Fatalf("Expected no error for login function without PROCESS=true, got %v", err)
+		t.Fatalf("Expected no error for login function without META_TYPE=process, got %v", err)
 	}
 	if result == nil {
 		t.Fatal("Expected non-nil result")
@@ -286,7 +288,7 @@ func TestDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 	}
 }
 
-func TestDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
+func TestUnitDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
 	// Create mock that should not be called
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
@@ -297,13 +299,13 @@ func TestDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with sign-up function and PROCESS=true
+	// Create multipart form with sign-up function and META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
 	_ = writer.WriteField("name", "sign-up")
 	_ = writer.WriteField("description", "Sign-up function")
-	_ = writer.WriteField("env", `{"PROCESS": "true"}`)
+	_ = writer.WriteField("env", `{"META_TYPE": "process"}`)
 
 	// Create a dummy binary file
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
@@ -317,7 +319,7 @@ func TestDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
 	// Deploy should fail with validation error
 	result, depErr := service.Deploy(context.Background(), req)
 	if depErr == nil {
-		t.Fatal("Expected error for sign-up function with PROCESS=true")
+		t.Fatal("Expected error for sign-up function with META_TYPE=process")
 	}
 	if result != nil {
 		t.Error("Expected nil result when deployment fails")
@@ -332,7 +334,7 @@ func TestDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
 	}
 }
 
-func TestDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
+func TestUnitDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
 	// Create mock that should be called successfully
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
@@ -352,13 +354,13 @@ func TestDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with sign-up function but without PROCESS=true
+	// Create multipart form with sign-up function but without META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
 	_ = writer.WriteField("name", "sign-up")
 	_ = writer.WriteField("description", "Sign-up function")
-	_ = writer.WriteField("env", `{"KEY": "value"}`)
+	_ = writer.WriteField("env", `{"META_TYPE": "default", "KEY": "value"}`)
 
 	// Create a dummy binary file
 	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
@@ -372,13 +374,105 @@ func TestDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
 	// Deploy should succeed
 	result, err := service.Deploy(context.Background(), req)
 	if err != nil {
-		t.Fatalf("Expected no error for sign-up function without PROCESS=true, got %v", err)
+		t.Fatalf("Expected no error for sign-up function without META_TYPE=process, got %v", err)
 	}
 	if result == nil {
 		t.Fatal("Expected non-nil result")
 	}
 	if result.Name != "sign-up" {
 		t.Errorf("Expected name 'sign-up', got '%s'", result.Name)
+	}
+}
+
+func TestUnitDeploy_MissingMetaType(t *testing.T) {
+	// Create mock that should not be called
+	mockDB := &mockFunctionUpserter{
+		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
+			t.Error("UpsertFunction should not be called when validation fails")
+			return nil, errors.New("should not be called")
+		},
+	}
+
+	service := New(mockDB)
+
+	// Create multipart form without META_TYPE
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	_ = writer.WriteField("name", "test-function")
+	_ = writer.WriteField("description", "Test function")
+	_ = writer.WriteField("env", `{"KEY": "value"}`)
+
+	// Create a dummy binary file
+	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
+	_, _ = fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
+
+	writer.Close()
+
+	req := httptest.NewRequest("POST", "/api/deploy", body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	// Deploy should fail with validation error
+	result, depErr := service.Deploy(context.Background(), req)
+	if depErr == nil {
+		t.Fatal("Expected error for missing META_TYPE")
+	}
+	if result != nil {
+		t.Error("Expected nil result when deployment fails")
+	}
+
+	// Check error type and message
+	if depErr.Type != ErrorTypeValidation {
+		t.Errorf("Expected ErrorTypeValidation, got %v", depErr.Type)
+	}
+	if !strings.Contains(depErr.Message, "META_TYPE is required") {
+		t.Errorf("Expected error message about META_TYPE being required, got: %s", depErr.Message)
+	}
+}
+
+func TestUnitDeploy_InvalidMetaType(t *testing.T) {
+	// Create mock that should not be called
+	mockDB := &mockFunctionUpserter{
+		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
+			t.Error("UpsertFunction should not be called when validation fails")
+			return nil, errors.New("should not be called")
+		},
+	}
+
+	service := New(mockDB)
+
+	// Create multipart form with invalid META_TYPE
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	_ = writer.WriteField("name", "test-function")
+	_ = writer.WriteField("description", "Test function")
+	_ = writer.WriteField("env", `{"META_TYPE": "invalid"}`)
+
+	// Create a dummy binary file
+	fileWriter, _ := writer.CreateFormFile("file", "test.bin")
+	_, _ = fileWriter.Write([]byte{0x7f, 0x45, 0x4c, 0x46}) // ELF magic bytes
+
+	writer.Close()
+
+	req := httptest.NewRequest("POST", "/api/deploy", body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	// Deploy should fail with validation error
+	result, depErr := service.Deploy(context.Background(), req)
+	if depErr == nil {
+		t.Fatal("Expected error for invalid META_TYPE")
+	}
+	if result != nil {
+		t.Error("Expected nil result when deployment fails")
+	}
+
+	// Check error type and message
+	if depErr.Type != ErrorTypeValidation {
+		t.Errorf("Expected ErrorTypeValidation, got %v", depErr.Type)
+	}
+	if !strings.Contains(depErr.Message, "META_TYPE must be one of") {
+		t.Errorf("Expected error message about invalid META_TYPE, got: %s", depErr.Message)
 	}
 }
 

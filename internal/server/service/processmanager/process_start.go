@@ -30,7 +30,7 @@ func (s *ProcessManagementService) StartProcess(ctx context.Context, functionNam
 		return nil, err
 	}
 
-	// Prepare environment variables (add PROCESS=true)
+	// Prepare environment variables (metadata variables are already in env vars)
 	envVars := prepareEnvironmentVariables(resources.envVars)
 
 	// Ensure enabled is set to true for manual start

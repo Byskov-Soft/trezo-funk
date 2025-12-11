@@ -29,7 +29,7 @@ func TestProcessStop_Success_E2E(t *testing.T) {
 	// Test data - deploy as a long-running process
 	name := fmt.Sprintf("test-e2e-process-stop-%d", time.Now().UnixNano())
 	description := "E2E test process for stop"
-	envJSON := `{"PROCESS":"true","TEST_STOP":"value1"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STOP":"value1"}`, "process")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)
@@ -122,7 +122,7 @@ func TestProcessStop_NotRunning_E2E(t *testing.T) {
 	// Test data - deploy as a long-running process
 	name := fmt.Sprintf("test-e2e-process-stop-notrunning-%d", time.Now().UnixNano())
 	description := "E2E test process for stop not running"
-	envJSON := `{"PROCESS":"true","TEST_STOP_NOTRUNNING":"value1"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STOP_NOTRUNNING":"value1"}`, "process")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)

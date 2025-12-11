@@ -9,7 +9,7 @@ import (
 )
 
 // TestGetFunctionMetadata_ExistingFunction_Integration tests retrieving metadata for existing function
-func TestGetFunctionMetadata_ExistingFunction_Integration(t *testing.T) {
+func TestIntGetFunctionMetadata_ExistingFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -47,7 +47,7 @@ func TestGetFunctionMetadata_ExistingFunction_Integration(t *testing.T) {
 }
 
 // TestGetFunctionMetadata_NonExistentFunction_Integration tests error handling for non-existent function
-func TestGetFunctionMetadata_NonExistentFunction_Integration(t *testing.T) {
+func TestIntGetFunctionMetadata_NonExistentFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()

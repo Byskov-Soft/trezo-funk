@@ -10,7 +10,7 @@ import (
 	"trezo-funk/internal/config"
 )
 
-func TestRequireAPIKey_Success(t *testing.T) {
+func TestUnitRequireAPIKey_Success(t *testing.T) {
 	cfg := &config.Config{
 		Auth: config.AuthConfig{
 			APIKey:      "12345678901234567890123456789012",
@@ -37,7 +37,7 @@ func TestRequireAPIKey_Success(t *testing.T) {
 	}
 }
 
-func TestRequireAPIKey_MissingHeader(t *testing.T) {
+func TestUnitRequireAPIKey_MissingHeader(t *testing.T) {
 	cfg := &config.Config{
 		Auth: config.AuthConfig{
 			APIKey:      "12345678901234567890123456789012",
@@ -65,7 +65,7 @@ func TestRequireAPIKey_MissingHeader(t *testing.T) {
 	}
 }
 
-func TestRequireAPIKey_InvalidFormat(t *testing.T) {
+func TestUnitRequireAPIKey_InvalidFormat(t *testing.T) {
 	cfg := &config.Config{
 		Auth: config.AuthConfig{
 			APIKey:      "12345678901234567890123456789012",
@@ -102,7 +102,7 @@ func TestRequireAPIKey_InvalidFormat(t *testing.T) {
 	}
 }
 
-func TestRequireAPIKey_IncorrectKey(t *testing.T) {
+func TestUnitRequireAPIKey_IncorrectKey(t *testing.T) {
 	cfg := &config.Config{
 		Auth: config.AuthConfig{
 			APIKey:      "12345678901234567890123456789012",
@@ -125,7 +125,7 @@ func TestRequireAPIKey_IncorrectKey(t *testing.T) {
 	}
 }
 
-func TestRequireAPIKey_DisabledAuth(t *testing.T) {
+func TestUnitRequireAPIKey_DisabledAuth(t *testing.T) {
 	cfg := &config.Config{
 		Auth: config.AuthConfig{
 			APIKey:      "12345678901234567890123456789012",
@@ -152,7 +152,7 @@ func TestRequireAPIKey_DisabledAuth(t *testing.T) {
 	}
 }
 
-func TestSecureCompare_Equal(t *testing.T) {
+func TestUnitSecureCompare_Equal(t *testing.T) {
 	a := "12345678901234567890123456789012"
 	b := "12345678901234567890123456789012"
 
@@ -161,7 +161,7 @@ func TestSecureCompare_Equal(t *testing.T) {
 	}
 }
 
-func TestSecureCompare_NotEqual(t *testing.T) {
+func TestUnitSecureCompare_NotEqual(t *testing.T) {
 	a := "12345678901234567890123456789012"
 	b := "12345678901234567890123456789013"
 
@@ -170,7 +170,7 @@ func TestSecureCompare_NotEqual(t *testing.T) {
 	}
 }
 
-func TestSecureCompare_DifferentLengths(t *testing.T) {
+func TestUnitSecureCompare_DifferentLengths(t *testing.T) {
 	a := "12345678901234567890123456789012"
 	b := "123456789012345678901234567890123"
 

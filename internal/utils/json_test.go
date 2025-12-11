@@ -5,7 +5,7 @@ package utils
 
 import "testing"
 
-func TestIsValidJSON_ValidJSON(t *testing.T) {
+func TestUnitIsValidJSON_ValidJSON(t *testing.T) {
 	tests := []struct {
 		name string
 		json string
@@ -33,7 +33,7 @@ func TestIsValidJSON_ValidJSON(t *testing.T) {
 	}
 }
 
-func TestIsValidJSON_InvalidJSON(t *testing.T) {
+func TestUnitIsValidJSON_InvalidJSON(t *testing.T) {
 	tests := []struct {
 		name string
 		json string

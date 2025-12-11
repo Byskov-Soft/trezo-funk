@@ -12,7 +12,7 @@ import (
 	"trezo-funk/internal/database"
 )
 
-func TestDisableProcess_Success(t *testing.T) {
+func TestUnitDisableProcess_Success(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	pid := 4567
 
@@ -22,6 +22,9 @@ func TestDisableProcess_Success(t *testing.T) {
 		},
 		getProcessPIDFunc: func(ctx context.Context, functionID int) (*int, error) {
 			return &pid, nil // Has PID, so it's a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "process"}, nil
 		},
 		setProcessEnabledFunc: func(ctx context.Context, functionID int, enabled bool) error {
 			if enabled {
@@ -46,7 +49,7 @@ func TestDisableProcess_Success(t *testing.T) {
 	}
 }
 
-func TestEnableProcess_Success(t *testing.T) {
+func TestUnitEnableProcess_Success(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	enabled := false
 
@@ -59,6 +62,9 @@ func TestEnableProcess_Success(t *testing.T) {
 		},
 		getProcessEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
 			return &enabled, nil // Has enabled flag, so it's a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "process"}, nil
 		},
 		setProcessEnabledFunc: func(ctx context.Context, functionID int, enabled bool) error {
 			if !enabled {
@@ -83,7 +89,7 @@ func TestEnableProcess_Success(t *testing.T) {
 	}
 }
 
-func TestDisableProcess_FunctionNotFound(t *testing.T) {
+func TestUnitDisableProcess_FunctionNotFound(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getFunctionMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
 			return nil, errors.New("function not found")
@@ -105,7 +111,7 @@ func TestDisableProcess_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestDisableProcess_NotAProcess(t *testing.T) {
+func TestUnitDisableProcess_NotAProcess(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -117,6 +123,9 @@ func TestDisableProcess_NotAProcess(t *testing.T) {
 		},
 		getProcessEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
 			return nil, nil // No enabled flag - not a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "default"}, nil // Not a process
 		},
 	}
 
@@ -135,7 +144,7 @@ func TestDisableProcess_NotAProcess(t *testing.T) {
 	}
 }
 
-func TestDisableProcess_SetEnabledError(t *testing.T) {
+func TestUnitDisableProcess_SetEnabledError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	pid := 4567
 
@@ -145,6 +154,9 @@ func TestDisableProcess_SetEnabledError(t *testing.T) {
 		},
 		getProcessPIDFunc: func(ctx context.Context, functionID int) (*int, error) {
 			return &pid, nil // Has PID, so it's a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "process"}, nil
 		},
 		setProcessEnabledFunc: func(ctx context.Context, functionID int, enabled bool) error {
 			return errors.New("database connection failed")
@@ -166,7 +178,7 @@ func TestDisableProcess_SetEnabledError(t *testing.T) {
 	}
 }
 
-func TestEnableProcess_FunctionNotFound(t *testing.T) {
+func TestUnitEnableProcess_FunctionNotFound(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getFunctionMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
 			return nil, errors.New("function not found")
@@ -188,7 +200,7 @@ func TestEnableProcess_FunctionNotFound(t *testing.T) {
 	}
 }
 
-func TestEnableProcess_NotAProcess(t *testing.T) {
+func TestUnitEnableProcess_NotAProcess(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 
 	mockDB := &mockProcessManager{
@@ -200,6 +212,9 @@ func TestEnableProcess_NotAProcess(t *testing.T) {
 		},
 		getProcessEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
 			return nil, nil // No enabled flag - not a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "default"}, nil // Not a process
 		},
 	}
 
@@ -218,7 +233,7 @@ func TestEnableProcess_NotAProcess(t *testing.T) {
 	}
 }
 
-func TestEnableProcess_SetEnabledError(t *testing.T) {
+func TestUnitEnableProcess_SetEnabledError(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	enabled := false
 
@@ -231,6 +246,9 @@ func TestEnableProcess_SetEnabledError(t *testing.T) {
 		},
 		getProcessEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
 			return &enabled, nil // Has enabled flag, so it's a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "process"}, nil
 		},
 		setProcessEnabledFunc: func(ctx context.Context, functionID int, enabled bool) error {
 			return errors.New("database connection failed")
@@ -252,7 +270,7 @@ func TestEnableProcess_SetEnabledError(t *testing.T) {
 	}
 }
 
-func TestValidateProcessExists_WithPID(t *testing.T) {
+func TestUnitValidateProcessExists_WithPID(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	pid := 4567
 
@@ -262,6 +280,9 @@ func TestValidateProcessExists_WithPID(t *testing.T) {
 		},
 		getProcessPIDFunc: func(ctx context.Context, functionID int) (*int, error) {
 			return &pid, nil // Has PID, so it's a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "process"}, nil
 		},
 		setProcessEnabledFunc: func(ctx context.Context, functionID int, enabled bool) error {
 			return nil
@@ -283,7 +304,7 @@ func TestValidateProcessExists_WithPID(t *testing.T) {
 	}
 }
 
-func TestValidateProcessExists_WithEnabledFlag(t *testing.T) {
+func TestUnitValidateProcessExists_WithEnabledFlag(t *testing.T) {
 	metadata := &database.FunctionMetadata{ID: 123}
 	enabled := false
 
@@ -296,6 +317,9 @@ func TestValidateProcessExists_WithEnabledFlag(t *testing.T) {
 		},
 		getProcessEnabledFunc: func(ctx context.Context, functionID int) (*bool, error) {
 			return &enabled, nil // Has enabled flag, so it's a process
+		},
+		getFunctionEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{"META_TYPE": "process"}, nil
 		},
 		setProcessEnabledFunc: func(ctx context.Context, functionID int, enabled bool) error {
 			return nil

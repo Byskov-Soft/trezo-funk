@@ -18,7 +18,6 @@ import (
 	"trezo-funk/internal/utils"
 )
 
-
 // FunctionRunner handles function execution logic including binary caching,
 // environment setup, process execution, and output validation.
 type FunctionRunner struct {
@@ -132,6 +131,70 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 	}, nil
 }
 
+// RunWithFilePath executes a function with a file path passed directly as command-line argument.
+// This is used for file upload handlers where the uploaded file (any type: PNG, CSV, JSON, etc.)
+// is passed directly to the handler function, not wrapped in JSON.
+func (fr *FunctionRunner) RunWithFilePath(ctx context.Context, functionName string, filePath string) (*ExecutionResult, error) {
+	// Query database for function metadata
+	metadata, err := fr.db.GetFunctionMetadata(ctx, functionName)
+	if err != nil {
+		if err.Error() == fmt.Sprintf("function not found: %s", functionName) {
+			return nil, &ExecutionError{
+				Type:    "NotFound",
+				Message: fmt.Sprintf("function not found: %s", functionName),
+			}
+		}
+		return nil, &ExecutionError{
+			Type:    "Database",
+			Message: "failed to retrieve function metadata",
+			Err:     err,
+		}
+	}
+
+	// Generate paths for binary and JSON output file
+	binaryPath := utils.GenerateBinaryPath(metadata.ID, metadata.UpdatedAt)
+	uniqueID := utils.GenerateUniqueID()
+	_, jsonOutPath := utils.GenerateJSONPaths(metadata.ID, metadata.UpdatedAt, uniqueID)
+
+	// Resolve absolute paths
+	binaryPath, _, jsonOutPath, err = utils.ResolveAbsolutePaths(binaryPath, "", jsonOutPath)
+	if err != nil {
+		return nil, err
+	}
+
+	// Resolve absolute path for uploaded file
+	filePath, err = filepath.Abs(filePath)
+	if err != nil {
+		return nil, &ExecutionError{
+			Type:    "FileSystem",
+			Message: fmt.Sprintf("failed to resolve file path: %s", filePath),
+			Err:     err,
+		}
+	}
+
+	// Ensure cache directory exists
+	if err := os.MkdirAll(utils.FunkCacheDir, 0755); err != nil {
+		return nil, &ExecutionError{
+			Type:    "FileSystem",
+			Message: fmt.Sprintf("failed to create cache directory: %s", utils.FunkCacheDir),
+			Err:     err,
+		}
+	}
+
+	log.Printf("Executing function '%s' (ID: %d) with file path: %s", functionName, metadata.ID, filePath)
+
+	// Execute function with file path as argument
+	output, err := fr.executeFunctionWithFilePath(ctx, metadata.ID, binaryPath, filePath, jsonOutPath, functionName)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ExecutionResult{
+		Output:   output,
+		Metadata: metadata,
+	}, nil
+}
+
 // getFunctionEnvironment retrieves environment variables from database.
 func (fr *FunctionRunner) getFunctionEnvironment(ctx context.Context, functionID int) (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -223,6 +286,69 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 
 	// Execute the binary (function writes output to JSON_OUT file) with timeout
 	if err := fr.runBinary(ctx, binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
+		// Even if execution failed, try to read output file if it exists
+		// This allows functions to return error details in JSON_OUT
+		if output, readErr := readAndValidateOutput(jsonOutPath, functionName, functionID); readErr == nil {
+			// Output file exists and is valid JSON, include it in the error
+			if execErr, ok := err.(*ExecutionError); ok {
+				execErr.Output = output
+				return "", execErr
+			}
+			// If error is not ExecutionError, wrap it
+			return "", &ExecutionError{
+				Type:    "Execution",
+				Message: err.Error(),
+				Err:     err,
+				Output:  output,
+			}
+		}
+		// No valid output file, return original error
+		return "", err
+	}
+
+	// Read and validate output
+	return readAndValidateOutput(jsonOutPath, functionName, functionID)
+}
+
+// executeFunctionWithFilePath runs the binary with a file path as argument (not JSON).
+// The function must write its JSON output to the file specified in JSON_OUT environment variable.
+func (fr *FunctionRunner) executeFunctionWithFilePath(ctx context.Context, functionID int, binaryPath, filePath, jsonOutPath, functionName string) (string, error) {
+	// Ensure binary exists and is ready for execution
+	if err := fr.ensureBinaryReadyForExecution(functionID, binaryPath); err != nil {
+		return "", err
+	}
+
+	// Retrieve environment variables from database
+	envVars, err := fr.getFunctionEnvironment(ctx, functionID)
+	if err != nil {
+		return "", err
+	}
+
+	// Get internal key and inject it as INTERNAL_KEY environment variable
+	if fr.internalKeyManager != nil {
+		internalKey, err := fr.internalKeyManager.GetKey(functionID, functionName)
+		if err != nil {
+			return "", &ExecutionError{
+				Type:    "InternalKey",
+				Message: "failed to get internal key",
+				Err:     err,
+			}
+		}
+		envVars["INTERNAL_KEY"] = internalKey
+
+		// Release key after execution completes (use defer for cleanup)
+		defer fr.internalKeyManager.ReleaseKey(internalKey)
+	}
+
+	// Log environment variable keys (debug level)
+	envKeys := make([]string, 0, len(envVars))
+	for k := range envVars {
+		envKeys = append(envKeys, k)
+	}
+	utils.Debug("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
+
+	// Execute the binary with file path as argument (function writes output to JSON_OUT file) with timeout
+	if err := fr.runBinary(ctx, binaryPath, filePath, jsonOutPath, envVars); err != nil {
 		// Even if execution failed, try to read output file if it exists
 		// This allows functions to return error details in JSON_OUT
 		if output, readErr := readAndValidateOutput(jsonOutPath, functionName, functionID); readErr == nil {

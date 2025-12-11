@@ -10,7 +10,7 @@ import (
 	"trezo-funk/internal/server/service/processmanager"
 )
 
-func TestHandleDeploymentError(t *testing.T) {
+func TestUnitHandleDeploymentError(t *testing.T) {
 	tests := []struct {
 		name       string
 		err        *deployer.DeploymentError
@@ -55,7 +55,7 @@ func TestHandleDeploymentError(t *testing.T) {
 	}
 }
 
-func TestHandleDeletionError(t *testing.T) {
+func TestUnitHandleDeletionError(t *testing.T) {
 	tests := []struct {
 		name       string
 		err        *deleter.DeletionError
@@ -85,7 +85,7 @@ func TestHandleDeletionError(t *testing.T) {
 	}
 }
 
-func TestHandleProcessManagementError(t *testing.T) {
+func TestUnitHandleProcessManagementError(t *testing.T) {
 	tests := []struct {
 		name       string
 		err        error

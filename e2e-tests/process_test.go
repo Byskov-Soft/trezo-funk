@@ -31,7 +31,7 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 	calleeName := fmt.Sprintf("test-e2e-callee-process-%d", time.Now().UnixNano())
 	callerName := fmt.Sprintf("test-e2e-caller-process-%d", time.Now().UnixNano())
 	description := "E2E test for process-to-function calls"
-	calleeEnvJSON := `{"TEST_KEY":"value"}`
+	calleeEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Configure process to wait 2 seconds, then make call
 	// Output file will be in /tmp/trezo-funk (mounted in Docker)
@@ -39,7 +39,7 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 	callDataJSON := `{"message":"hello from process caller","value":456}`
 	// Build environment variables as a map and marshal to JSON to properly escape values
 	callerEnvVars := map[string]string{
-		"PROCESS":            "true",
+		"META_TYPE":          "process",
 		"PROCESS_CALL_TIMEOUT": "2",
 		"TARGET_FUNCTION":    calleeName,
 		"CALL_DATA":          callDataJSON,
@@ -217,14 +217,14 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	calleeName := fmt.Sprintf("test-e2e-callee-persist-%d", time.Now().UnixNano())
 	callerName := fmt.Sprintf("test-e2e-caller-persist-%d", time.Now().UnixNano())
 	description := "E2E test for process key persistence"
-	calleeEnvJSON := `{"TEST_KEY":"value"}`
+	calleeEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Configure process to wait 2 seconds, then make call
 	outputPath1 := fmt.Sprintf("/tmp/trezo-funk/process-caller-persist-1-%d.json", time.Now().UnixNano())
 	callDataJSON1 := `{"message":"first call","value":1}`
 	// Build environment variables as a map and marshal to JSON to properly escape values
 	callerEnvVars1 := map[string]string{
-		"PROCESS":             "true",
+		"META_TYPE":          "process",
 		"PROCESS_CALL_TIMEOUT": "2",
 		"TARGET_FUNCTION":     calleeName,
 		"CALL_DATA":           callDataJSON1,
@@ -352,7 +352,7 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	callDataJSON2 := `{"message":"second call","value":2}`
 	// Build environment variables as a map and marshal to JSON to properly escape values
 	callerEnvVars2 := map[string]string{
-		"PROCESS":             "true",
+		"META_TYPE":          "process",
 		"PROCESS_CALL_TIMEOUT": "2",
 		"TARGET_FUNCTION":     calleeName,
 		"CALL_DATA":          callDataJSON2,

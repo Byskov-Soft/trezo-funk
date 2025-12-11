@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestGenerateBinaryPath(t *testing.T) {
+func TestUnitGenerateBinaryPath(t *testing.T) {
 	functionID := 123
 	updatedAt := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -18,7 +18,7 @@ func TestGenerateBinaryPath(t *testing.T) {
 	}
 }
 
-func TestGenerateJSONPaths(t *testing.T) {
+func TestUnitGenerateJSONPaths(t *testing.T) {
 	functionID := 456
 	updatedAt := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	uniqueID := "abc123def456"
@@ -36,7 +36,7 @@ func TestGenerateJSONPaths(t *testing.T) {
 	}
 }
 
-func TestResolveAbsolutePaths(t *testing.T) {
+func TestUnitResolveAbsolutePaths(t *testing.T) {
 	// Create temporary directory for testing
 	tempDir := t.TempDir()
 
@@ -67,7 +67,7 @@ func TestResolveAbsolutePaths(t *testing.T) {
 	}
 }
 
-func TestResolveAbsolutePaths_InvalidPath(t *testing.T) {
+func TestUnitResolveAbsolutePaths_InvalidPath(t *testing.T) {
 	// Use a path that cannot be resolved (on Unix systems, this is unlikely to fail,
 	// but we can test with a very long path that might fail on some systems)
 	veryLongPath := string(make([]byte, 4097)) // Exceeds PATH_MAX on some systems

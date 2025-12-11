@@ -82,7 +82,7 @@ func (m *mockProcessManager) GetFunctionMetadata(ctx context.Context, name strin
 	return nil, nil
 }
 
-func TestStartProcess_Success(t *testing.T) {
+func TestUnitStartProcess_Success(t *testing.T) {
 	// Create a simple test binary (shell script that sleeps)
 	testBinary := createTestSleepScript(t)
 	defer os.Remove(testBinary)
@@ -149,14 +149,14 @@ func TestStartProcess_Success(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 }
 
-func TestStartProcess_DirectoryCreationFailure(t *testing.T) {
+func TestUnitStartProcess_DirectoryCreationFailure(t *testing.T) {
 	// Note: Testing directory creation failure is difficult because processCacheDir is a const.
 	// In a real scenario, this would be tested with a read-only filesystem or insufficient permissions.
 	// For now, we skip this test as it requires modifying the code structure to make processCacheDir configurable.
 	t.Skip("Skipping directory creation failure test - requires processCacheDir to be configurable")
 }
 
-func TestStartProcess_BinaryValidationFailure(t *testing.T) {
+func TestUnitStartProcess_BinaryValidationFailure(t *testing.T) {
 	// Create an invalid binary (empty file)
 	tmpDir := t.TempDir()
 	invalidBinary := filepath.Join(tmpDir, "invalid")
@@ -194,7 +194,7 @@ func TestStartProcess_BinaryValidationFailure(t *testing.T) {
 	}
 }
 
-func TestStartProcess_DatabaseUpdateFailure(t *testing.T) {
+func TestUnitStartProcess_DatabaseUpdateFailure(t *testing.T) {
 	testBinary := createTestSleepScript(t)
 	defer os.Remove(testBinary)
 
@@ -229,7 +229,7 @@ func TestStartProcess_DatabaseUpdateFailure(t *testing.T) {
 	// We can't easily check this without the PID, but the code should have killed it
 }
 
-func TestStartProcess_InternalKeyFailure(t *testing.T) {
+func TestUnitStartProcess_InternalKeyFailure(t *testing.T) {
 	testBinary := createTestSleepScript(t)
 	defer os.Remove(testBinary)
 
@@ -253,7 +253,7 @@ func TestStartProcess_InternalKeyFailure(t *testing.T) {
 	}
 }
 
-func TestStartProcess_EnvironmentVariables(t *testing.T) {
+func TestUnitStartProcess_EnvironmentVariables(t *testing.T) {
 	testBinary := createTestSleepScript(t)
 	defer os.Remove(testBinary)
 
@@ -292,7 +292,7 @@ func TestStartProcess_EnvironmentVariables(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 }
 
-func TestStopProcess_Success(t *testing.T) {
+func TestUnitStopProcess_Success(t *testing.T) {
 	// Start a test process
 	testBinary := createTestSleepScript(t)
 	defer os.Remove(testBinary)
@@ -343,7 +343,7 @@ func TestStopProcess_Success(t *testing.T) {
 	}
 }
 
-func TestStopProcess_ProcessNotFound(t *testing.T) {
+func TestUnitStopProcess_ProcessNotFound(t *testing.T) {
 	// Use a non-existent PID (use a very high number that's unlikely to exist)
 	nonExistentPID := 999999
 
@@ -369,7 +369,7 @@ func TestStopProcess_ProcessNotFound(t *testing.T) {
 	}
 }
 
-func TestStopProcess_SignalFailure(t *testing.T) {
+func TestUnitStopProcess_SignalFailure(t *testing.T) {
 	// Start a test process
 	testBinary := createTestSleepScript(t)
 	defer os.Remove(testBinary)
@@ -407,7 +407,7 @@ func TestStopProcess_SignalFailure(t *testing.T) {
 	}
 }
 
-func TestStopProcess_DatabaseClearFailure(t *testing.T) {
+func TestUnitStopProcess_DatabaseClearFailure(t *testing.T) {
 	// Start a test process
 	testBinary := createTestSleepScript(t)
 	defer os.Remove(testBinary)
@@ -445,7 +445,7 @@ func TestStopProcess_DatabaseClearFailure(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 }
 
-func TestStopProcess_Timeout(t *testing.T) {
+func TestUnitStopProcess_Timeout(t *testing.T) {
 	// Create a script that ignores SIGTERM
 	testBinary := createTestIgnoreTermScript(t)
 	defer os.Remove(testBinary)

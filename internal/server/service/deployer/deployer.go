@@ -150,15 +150,25 @@ func (s *DeploymentService) startLongRunningProcess(ctx context.Context, functio
 	return nil
 }
 
-// filterProcessEnvVar removes PROCESS=true from env vars before storing in database.
-func (s *DeploymentService) filterProcessEnvVar(envVars map[string]string) map[string]string {
-	filtered := make(map[string]string)
-	for k, v := range envVars {
-		if k != "PROCESS" {
-			filtered[k] = v
-		}
+// validateMetaType validates that META_TYPE is present and has a valid value.
+func (s *DeploymentService) validateMetaType(envVars map[string]string) error {
+	metaType, exists := envVars["META_TYPE"]
+	if !exists {
+		return errors.New("META_TYPE is required for all deployments")
 	}
-	return filtered
+
+	validTypes := map[string]bool{
+		"default":       true,
+		"process":       true,
+		"upload-handler": true,
+		"internal":      true,
+	}
+
+	if !validTypes[metaType] {
+		return fmt.Errorf("META_TYPE must be one of: default, process, upload-handler (got: %s)", metaType)
+	}
+
+	return nil
 }
 
 // Deploy processes a deployment request and returns a result or error.
@@ -202,8 +212,8 @@ func (s *DeploymentService) Deploy(ctx context.Context, r *http.Request) (*Deplo
 		}
 	}
 
-	// Filter out PROCESS=true from envVars before storing in database
-	envVarsForDB := s.filterProcessEnvVar(req.EnvVars)
+	// Store all environment variables including metadata (no filtering)
+	envVarsForDB := req.EnvVars
 
 	// Perform database upsert
 	result, err := s.db.UpsertFunction(ctx, req.Name, req.Description, req.Binary, envVarsForDB)
@@ -223,7 +233,7 @@ func (s *DeploymentService) Deploy(ctx context.Context, r *http.Request) (*Deplo
 			}
 		}
 	} else {
-		log.Printf("Function '%s' is not a long-running process (PROCESS != true)", result.Name)
+		log.Printf("Function '%s' is not a long-running process (META_TYPE != process)", result.Name)
 	}
 
 	return &DeploymentResult{
@@ -382,28 +392,33 @@ func (s *DeploymentService) validateDeploymentRequest(req *DeploymentRequest) er
 		return errors.New(errorMsg)
 	}
 
-	// Block deployment of "login" function with PROCESS=true
+	// Validate META_TYPE is present and has a valid value
+	if err := s.validateMetaType(req.EnvVars); err != nil {
+		return err
+	}
+
+	// Block deployment of "login" function with META_TYPE=process
 	if req.Name == "login" {
 		if s.isLongRunningProcess(req.EnvVars) {
-			return errors.New("login function cannot be deployed as a long-running process (PROCESS=true)")
+			return errors.New("login function cannot be deployed as a long-running process (META_TYPE=process)")
 		}
 	}
 
-	// Block deployment of "sign-up" function with PROCESS=true
+	// Block deployment of "sign-up" function with META_TYPE=process
 	if req.Name == "sign-up" {
 		if s.isLongRunningProcess(req.EnvVars) {
-			return errors.New("sign-up function cannot be deployed as a long-running process (PROCESS=true)")
+			return errors.New("sign-up function cannot be deployed as a long-running process (META_TYPE=process)")
 		}
 	}
 
 	return nil
 }
 
-// isLongRunningProcess checks if PROCESS=true is set in environment variables.
+// isLongRunningProcess checks if META_TYPE=process is set in environment variables.
 func (s *DeploymentService) isLongRunningProcess(envVars map[string]string) bool {
-	processValue, exists := envVars["PROCESS"]
-	isLongRunning := processValue == "true"
-	log.Printf("Checking if long-running process: PROCESS env var exists=%v, value='%s', isLongRunning=%v", exists, processValue, isLongRunning)
+	metaType, exists := envVars["META_TYPE"]
+	isLongRunning := exists && metaType == "process"
+	log.Printf("Checking if long-running process: META_TYPE env var exists=%v, value='%s', isLongRunning=%v", exists, metaType, isLongRunning)
 	return isLongRunning
 }
 

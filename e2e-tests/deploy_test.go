@@ -122,7 +122,8 @@ func ensureLoginFunctionDeployed(t *testing.T, serverURL string, client *http.Cl
 	loginBinary := getLoginFunctionBinary(t)
 	
 	// Deploy login function
-	req := createMultipartFormRequest(t, deployURL, "login", "Login function for E2E tests", "{}", loginBinary)
+	envJSON := addMetaTypeToEnvJSON(t, "{}", "default")
+	req := createMultipartFormRequest(t, deployURL, "login", "Login function for E2E tests", envJSON, loginBinary)
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to deploy login function: %v", err)
@@ -202,6 +203,44 @@ func waitForServerReady(t *testing.T, url string, maxWait time.Duration) {
 	}
 
 	t.Fatalf("Server at %s did not become ready within %v", url, maxWait)
+}
+
+// addMetaTypeToEnvJSON adds META_TYPE to the envJSON string
+// If envJSON is empty or "{}", it creates a new JSON with META_TYPE
+// If META_TYPE already exists, it updates it
+// metaType should be "default", "process", "upload-handler", or "internal"
+func addMetaTypeToEnvJSON(t *testing.T, envJSON string, metaType string) string {
+	t.Helper()
+
+	var envVars map[string]string
+	if envJSON == "" || envJSON == "{}" {
+		envVars = make(map[string]string)
+	} else {
+		if err := json.Unmarshal([]byte(envJSON), &envVars); err != nil {
+			t.Fatalf("Failed to parse envJSON: %v", err)
+		}
+	}
+
+	// Add or update META_TYPE
+	envVars["META_TYPE"] = metaType
+
+	// Remove PROCESS=true if it exists (replaced by META_TYPE=process)
+	if metaType == "process" {
+		delete(envVars, "PROCESS")
+	}
+
+	// Remove INTERNAL=true/1 if it exists (replaced by META_TYPE=internal)
+	if metaType == "internal" {
+		delete(envVars, "INTERNAL")
+	}
+
+	// Marshal back to JSON
+	updatedJSON, err := json.Marshal(envVars)
+	if err != nil {
+		t.Fatalf("Failed to marshal envJSON: %v", err)
+	}
+
+	return string(updatedJSON)
 }
 
 // createMultipartFormRequest creates a multipart form request for deploy endpoint
@@ -360,7 +399,7 @@ func TestDeploy_NewFunction_E2E(t *testing.T) {
 	name := fmt.Sprintf("test-e2e-function-%d", time.Now().UnixNano())
 	description := "E2E test function description"
 	binary := []byte("test binary data for e2e")
-	envJSON := `{"KEY1":"value1","KEY2":"value2"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"KEY1":"value1","KEY2":"value2"}`, "default")
 
 	// Clean up after test
 	ctx := context.Background()
@@ -432,8 +471,9 @@ func TestDeploy_NewFunction_E2E(t *testing.T) {
 	// Verify environment variables are stored correctly
 	envVars := queryDatabaseForEnvVars(t, db, deployResp.ID)
 	expectedEnvVars := map[string]string{
-		"KEY1": "value1",
-		"KEY2": "value2",
+		"KEY1":      "value1",
+		"KEY2":      "value2",
+		"META_TYPE": "default",
 	}
 	if len(envVars) != len(expectedEnvVars) {
 		t.Errorf("Expected %d environment variables, got %d", len(expectedEnvVars), len(envVars))
@@ -465,8 +505,8 @@ func TestDeploy_UpdateFunction_E2E(t *testing.T) {
 	description2 := "Updated description"
 	binary1 := []byte("first binary data")
 	binary2 := []byte("updated binary data")
-	envJSON1 := `{"KEY1":"value1"}`
-	envJSON2 := `{"KEY2":"value2","KEY3":"value3"}`
+	envJSON1 := addMetaTypeToEnvJSON(t, `{"KEY1":"value1"}`, "default")
+	envJSON2 := addMetaTypeToEnvJSON(t, `{"KEY2":"value2","KEY3":"value3"}`, "default")
 
 	// Clean up after test
 	ctx := context.Background()
@@ -541,8 +581,9 @@ func TestDeploy_UpdateFunction_E2E(t *testing.T) {
 	// Verify environment variables are replaced (old vars removed, new vars added)
 	envVars := queryDatabaseForEnvVars(t, db, deployResp2.ID)
 	expectedEnvVars := map[string]string{
-		"KEY2": "value2",
-		"KEY3": "value3",
+		"KEY2":     "value2",
+		"KEY3":     "value3",
+		"META_TYPE": "default",
 	}
 	if len(envVars) != len(expectedEnvVars) {
 		t.Errorf("Expected %d environment variables after update, got %d: %v", len(expectedEnvVars), len(envVars), envVars)

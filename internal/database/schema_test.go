@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestInitializeSchema_CreatesTablesInRealDatabase(t *testing.T) {
+func TestIntInitializeSchema_CreatesTablesInRealDatabase(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 
@@ -57,7 +57,7 @@ func TestInitializeSchema_CreatesTablesInRealDatabase(t *testing.T) {
 	}
 }
 
-func TestInitializeSchema_IsIdempotent_RealDatabase(t *testing.T) {
+func TestIntInitializeSchema_IsIdempotent_RealDatabase(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 
@@ -95,7 +95,7 @@ func TestInitializeSchema_IsIdempotent_RealDatabase(t *testing.T) {
 	}
 }
 
-func TestInitializeSchema_CreatesCorrectTableStructure(t *testing.T) {
+func TestIntInitializeSchema_CreatesCorrectTableStructure(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 
@@ -138,7 +138,7 @@ func TestInitializeSchema_CreatesCorrectTableStructure(t *testing.T) {
 	}
 }
 
-func TestInitializeSchema_CreatesIndexes(t *testing.T) {
+func TestIntInitializeSchema_CreatesIndexes(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 

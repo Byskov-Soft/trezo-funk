@@ -43,7 +43,7 @@ func TestLoginFlow_E2E(t *testing.T) {
 	// Test data
 	loginFunctionName := "login"
 	description := "Login function for JWT authentication"
-	envJSON := `{}` // No PROCESS=true
+	envJSON := addMetaTypeToEnvJSON(t, `{}`, "default") // No PROCESS=true
 
 	// Read login function binary
 	binary := getLoginFunctionBinary(t)
@@ -120,7 +120,8 @@ func TestLoginFlow_E2E(t *testing.T) {
 	// First, deploy a test function
 	testFunctionName := fmt.Sprintf("test-jwt-funk-%d", time.Now().UnixNano())
 	testBinary := getTestFunctionBinary(t)
-	testReq := createMultipartFormRequest(t, deployURL, testFunctionName, "Test function for JWT", `{}`, testBinary)
+	testEnvJSON := addMetaTypeToEnvJSON(t, `{}`, "default")
+	testReq := createMultipartFormRequest(t, deployURL, testFunctionName, "Test function for JWT", testEnvJSON, testBinary)
 	testResp, err := client.Do(testReq)
 	if err != nil {
 		t.Fatalf("Failed to deploy test function: %v", err)
@@ -178,7 +179,7 @@ func TestLoginFailure_E2E(t *testing.T) {
 	// Deploy login function with LOGIN_FORCE_FAILURE=true to force failure
 	loginFunctionName := "login"
 	description := "Login function for JWT authentication (failure test)"
-	envJSON := `{"LOGIN_FORCE_FAILURE":"true"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"LOGIN_FORCE_FAILURE":"true"}`, "default")
 	binary := getLoginFunctionBinary(t)
 
 	// Deploy login function with failure flag
@@ -197,7 +198,7 @@ func TestLoginFailure_E2E(t *testing.T) {
 
 	// Clean up: restore login function to normal (without failure flag) after test
 	defer func() {
-		normalEnvJSON := `{}`
+		normalEnvJSON := addMetaTypeToEnvJSON(t, `{}`, "default")
 		restoreReq := createMultipartFormRequest(t, deployURL, loginFunctionName, "Login function for E2E tests", normalEnvJSON, binary)
 		restoreResp, _ := client.Do(restoreReq)
 		if restoreResp != nil {
@@ -300,7 +301,7 @@ func TestLoginFunctionDeploymentRestriction_E2E(t *testing.T) {
 	// Test data
 	loginFunctionName := "login"
 	description := "Login function"
-	envJSON := `{"PROCESS": "true"}` // Try to deploy as process
+	envJSON := addMetaTypeToEnvJSON(t, `{}`, "process") // Try to deploy as process
 
 	// Read login function binary
 	binary := getLoginFunctionBinary(t)
@@ -370,7 +371,7 @@ func TestSignUpFlow_E2E(t *testing.T) {
 	// Test data
 	signUpFunctionName := "sign-up"
 	description := "Sign-up function for user registration"
-	envJSON := `{}` // No PROCESS=true
+	envJSON := addMetaTypeToEnvJSON(t, `{}`, "default") // No PROCESS=true
 
 	// Read sign-up function binary
 	binary := getSignUpFunctionBinary(t)
@@ -490,7 +491,7 @@ func TestSignUpFunctionDeploymentRestriction_E2E(t *testing.T) {
 	// Test data
 	signUpFunctionName := "sign-up"
 	description := "Sign-up function"
-	envJSON := `{"PROCESS": "true"}` // Try to deploy as process
+	envJSON := addMetaTypeToEnvJSON(t, `{}`, "process") // Try to deploy as process
 
 	// Read sign-up function binary
 	binary := getSignUpFunctionBinary(t)

@@ -79,12 +79,12 @@ func (s *ProcessManagementService) getProcessResources(ctx context.Context, func
 	}, nil
 }
 
-// prepareEnvironmentVariables adds PROCESS=true to env vars and handles nil maps.
+// prepareEnvironmentVariables handles nil maps (metadata variables are already in env vars).
 func prepareEnvironmentVariables(envVars map[string]string) map[string]string {
 	if envVars == nil {
 		envVars = make(map[string]string)
 	}
-	envVars["PROCESS"] = "true"
+	// Metadata variables (including META_TYPE) are already in env vars, no need to add anything
 	return envVars
 }
 
@@ -118,15 +118,25 @@ func (s *ProcessManagementService) getFunctionMetadata(ctx context.Context, func
 	return s.db.GetFunctionMetadata(ctx, functionName)
 }
 
-// validateProcessExists checks if a function is a process (has PID or enabled flag set).
+// validateProcessExists checks if a function is a process by checking META_TYPE=process in environment variables.
 func (s *ProcessManagementService) validateProcessExists(ctx context.Context, functionName string, metadata *database.FunctionMetadata) error {
-	pid, _ := s.db.GetProcessPID(ctx, metadata.ID)
-	enabled, _ := s.db.GetProcessEnabled(ctx, metadata.ID)
-	if pid == nil && enabled == nil {
+	// Get environment variables to check META_TYPE
+	envVars, err := s.db.GetFunctionEnvVars(ctx, metadata.ID)
+	if err != nil {
+		return &ProcessManagementError{
+			Type:    "Database",
+			Message: "failed to get function environment variables",
+			Err:     err,
+		}
+	}
+
+	// Check if META_TYPE=process
+	metaType, exists := envVars["META_TYPE"]
+	if !exists || metaType != "process" {
 		// Function exists but is not a process
 		return &ProcessManagementError{
 			Type:    "InvalidOperation",
-			Message: fmt.Sprintf("function '%s' is not a process", functionName),
+			Message: fmt.Sprintf("function '%s' is not a process (META_TYPE != process)", functionName),
 		}
 	}
 	return nil

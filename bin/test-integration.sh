@@ -1,7 +1,8 @@
 #!/bin/bash
 
-# test.sh - Orchestrate test environment setup, execution, and teardown
-# This script manages the lifecycle of tests using docker-compose-test.yml
+# test-integration.sh - Orchestrate integration test environment setup, execution, and teardown
+# This script manages the lifecycle of integration tests using docker-compose-test.yml
+# Only runs tests named TestInt*
 
 set -euo pipefail
 
@@ -77,9 +78,11 @@ main() {
     # Check for optional test name argument
     TEST_NAME="${1:-}"
     
-    echo -e "${BLUE}Starting test environment...${NC}"
+    echo -e "${BLUE}Starting integration test environment...${NC}"
     if [ -n "$TEST_NAME" ]; then
-        echo -e "${YELLOW}Running single test: $TEST_NAME${NC}"
+        echo -e "${YELLOW}Running single integration test: $TEST_NAME${NC}"
+    else
+        echo -e "${YELLOW}Running all integration tests (TestInt*)${NC}"
     fi
     echo ""
     
@@ -96,7 +99,7 @@ main() {
     
     # Step 3: Run tests
     echo ""
-    echo -e "${BLUE}Step 2: Running tests...${NC}"
+    echo -e "${BLUE}Step 2: Running integration tests...${NC}"
     echo ""
     
     # Set environment variables for tests
@@ -111,23 +114,23 @@ main() {
     cd "$PROJECT_ROOT"
     PACKAGES=$(go list ./... | grep -v /e2e-tests)
     if [ -n "$TEST_NAME" ]; then
-        # Run specific test
-        if go test $PACKAGES -run "^${TEST_NAME}$" -v; then
+        # Run specific test (must match TestInt* pattern)
+        if go test $PACKAGES -run "^TestInt${TEST_NAME}$" -v; then
             echo ""
-            echo -e "${GREEN}✓ Test $TEST_NAME passed${NC}"
+            echo -e "${GREEN}✓ Test TestInt${TEST_NAME} passed${NC}"
         else
             echo ""
-            echo -e "${RED}✗ Test $TEST_NAME failed${NC}"
+            echo -e "${RED}✗ Test TestInt${TEST_NAME} failed${NC}"
             exit 1
         fi
     else
-        # Run all tests
-        if go test $PACKAGES -v; then
+        # Run all integration tests (TestInt*)
+        if go test $PACKAGES -run "^TestInt" -v; then
             echo ""
-            echo -e "${GREEN}✓ All tests passed${NC}"
+            echo -e "${GREEN}✓ All integration tests passed${NC}"
         else
             echo ""
-            echo -e "${RED}✗ Tests failed${NC}"
+            echo -e "${RED}✗ Integration tests failed${NC}"
             exit 1
         fi
     fi

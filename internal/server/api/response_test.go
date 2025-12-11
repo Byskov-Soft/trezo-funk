@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestRespondJSON(t *testing.T) {
+func TestUnitRespondJSON(t *testing.T) {
 	tests := []struct {
 		name       string
 		statusCode int
@@ -53,7 +53,7 @@ func TestRespondJSON(t *testing.T) {
 	}
 }
 
-func TestRespondSuccess(t *testing.T) {
+func TestUnitRespondSuccess(t *testing.T) {
 	w := httptest.NewRecorder()
 	data := map[string]string{"message": "ok"}
 	RespondSuccess(w, http.StatusOK, data)

@@ -9,7 +9,7 @@ import (
 )
 
 // TestGetFunctionEnvVars_WithMultipleVariables_Integration tests retrieving multiple environment variables
-func TestGetFunctionEnvVars_WithMultipleVariables_Integration(t *testing.T) {
+func TestIntGetFunctionEnvVars_WithMultipleVariables_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -64,7 +64,7 @@ func TestGetFunctionEnvVars_WithMultipleVariables_Integration(t *testing.T) {
 }
 
 // TestGetFunctionEnvVars_EmptyResult_Integration tests returning empty map when no env vars exist
-func TestGetFunctionEnvVars_EmptyResult_Integration(t *testing.T) {
+func TestIntGetFunctionEnvVars_EmptyResult_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()

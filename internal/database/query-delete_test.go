@@ -9,7 +9,7 @@ import (
 )
 
 // TestDeleteFunction_ExistingFunction_Integration tests deleting an existing function
-func TestDeleteFunction_ExistingFunction_Integration(t *testing.T) {
+func TestIntDeleteFunction_ExistingFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -79,7 +79,7 @@ func TestDeleteFunction_ExistingFunction_Integration(t *testing.T) {
 }
 
 // TestDeleteFunction_NonExistentFunction_Integration tests deleting a non-existent function (idempotent)
-func TestDeleteFunction_NonExistentFunction_Integration(t *testing.T) {
+func TestIntDeleteFunction_NonExistentFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -98,7 +98,7 @@ func TestDeleteFunction_NonExistentFunction_Integration(t *testing.T) {
 }
 
 // TestDeleteFunction_MultipleFunctions_Integration tests that deletion only affects the specified function
-func TestDeleteFunction_MultipleFunctions_Integration(t *testing.T) {
+func TestIntDeleteFunction_MultipleFunctions_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()

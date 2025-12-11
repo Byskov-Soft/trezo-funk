@@ -121,7 +121,7 @@ func (m *mockProcessRunner) StopProcess(ctx context.Context, functionID int, pid
 	return errors.New("mock not configured")
 }
 
-func TestGetProcessOverview_Success(t *testing.T) {
+func TestUnitGetProcessOverview_Success(t *testing.T) {
 	overview := []database.FunctionOverview{
 		{Name: "func1"},
 		{Name: "func2"},
@@ -145,7 +145,7 @@ func TestGetProcessOverview_Success(t *testing.T) {
 	}
 }
 
-func TestGetProcessOverview_DatabaseError(t *testing.T) {
+func TestUnitGetProcessOverview_DatabaseError(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getAllFunctionsFunc: func(ctx context.Context) ([]database.FunctionOverview, error) {
 			return nil, errors.New("database connection failed")

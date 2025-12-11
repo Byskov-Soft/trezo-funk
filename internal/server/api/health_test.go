@@ -36,7 +36,7 @@ func createMockDBForHealth(t *testing.T, pingErr error) *database.DB {
 	return db
 }
 
-func TestHealth_Returns200WithConnectedStatus(t *testing.T) {
+func TestUnitHealth_Returns200WithConnectedStatus(t *testing.T) {
 	mockDB := createMockDBForHealth(t, nil) // Database is healthy
 
 	handler := Health(mockDB)
@@ -67,7 +67,7 @@ func TestHealth_Returns200WithConnectedStatus(t *testing.T) {
 	}
 }
 
-func TestHealth_Returns200WithDisconnectedStatus(t *testing.T) {
+func TestUnitHealth_Returns200WithDisconnectedStatus(t *testing.T) {
 	mockDB := createMockDBForHealth(t, errors.New("connection failed"))
 
 	handler := Health(mockDB)
@@ -98,7 +98,7 @@ func TestHealth_Returns200WithDisconnectedStatus(t *testing.T) {
 	}
 }
 
-func TestHealth_SetsContentTypeHeader(t *testing.T) {
+func TestUnitHealth_SetsContentTypeHeader(t *testing.T) {
 	mockDB := createMockDBForHealth(t, nil)
 
 	handler := Health(mockDB)
@@ -113,7 +113,7 @@ func TestHealth_SetsContentTypeHeader(t *testing.T) {
 	}
 }
 
-func TestHealth_ResponseBodyContainsValidJSON(t *testing.T) {
+func TestUnitHealth_ResponseBodyContainsValidJSON(t *testing.T) {
 	mockDB := createMockDBForHealth(t, nil)
 
 	handler := Health(mockDB)
@@ -137,7 +137,7 @@ func TestHealth_ResponseBodyContainsValidJSON(t *testing.T) {
 	}
 }
 
-func TestHealth_HandlesContextTimeout(t *testing.T) {
+func TestUnitHealth_HandlesContextTimeout(t *testing.T) {
 	// Create a context that will timeout to simulate ping failure
 	timeoutCtx, cancel := context.WithTimeout(context.Background(), 1*time.Nanosecond)
 	defer cancel()

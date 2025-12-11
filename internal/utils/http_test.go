@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestRespondError(t *testing.T) {
+func TestUnitRespondError(t *testing.T) {
 	tests := []struct {
 		name       string
 		statusCode int
@@ -60,7 +60,7 @@ func TestRespondError(t *testing.T) {
 	}
 }
 
-func TestErrorResponse_JSONStructure(t *testing.T) {
+func TestUnitErrorResponse_JSONStructure(t *testing.T) {
 	// Verify ErrorResponse has the correct JSON structure
 	resp := ErrorResponse{Error: "test error"}
 	jsonData, err := json.Marshal(resp)

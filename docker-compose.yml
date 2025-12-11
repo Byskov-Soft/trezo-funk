@@ -68,6 +68,7 @@ services:
     volumes:
       - .:/app
       - go_modules:/go/pkg/mod
+      - uploads:/uploads
     healthcheck:
       test:
         [
@@ -89,6 +90,7 @@ volumes:
   trezo-funk-db:
   trezo-data-db:
   go_modules:
+  uploads:
 
 networks:
   trezo-network:

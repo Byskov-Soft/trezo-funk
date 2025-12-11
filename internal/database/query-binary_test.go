@@ -9,7 +9,7 @@ import (
 )
 
 // TestGetFunctionBinary_ExistingFunction_Integration tests retrieving binary for existing function
-func TestGetFunctionBinary_ExistingFunction_Integration(t *testing.T) {
+func TestIntGetFunctionBinary_ExistingFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()
@@ -52,7 +52,7 @@ func TestGetFunctionBinary_ExistingFunction_Integration(t *testing.T) {
 }
 
 // TestGetFunctionBinary_NonExistentFunction_Integration tests error handling for non-existent function
-func TestGetFunctionBinary_NonExistentFunction_Integration(t *testing.T) {
+func TestIntGetFunctionBinary_NonExistentFunction_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := setupTestDB(t)
 	defer db.Close()

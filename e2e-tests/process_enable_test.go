@@ -29,7 +29,7 @@ func TestProcessEnable_Success_E2E(t *testing.T) {
 	// Test data - deploy as a long-running process
 	name := fmt.Sprintf("test-e2e-process-enable-%d", time.Now().UnixNano())
 	description := "E2E test process for enable"
-	envJSON := `{"PROCESS":"true","TEST_ENABLE":"value1"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_ENABLE":"value1"}`, "process")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)
@@ -248,7 +248,7 @@ func TestProcessEnable_NonProcessFunction_E2E(t *testing.T) {
 	// Test data - deploy as regular function (not a process)
 	name := fmt.Sprintf("test-e2e-process-enable-nonprocess-%d", time.Now().UnixNano())
 	description := "E2E test regular function"
-	envJSON := `{"TEST_NONPROCESS":"value1"}`
+	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_NONPROCESS":"value1"}`, "default")
 
 	// Read test function binary
 	binary := getTestFunctionBinary(t)

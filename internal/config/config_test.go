@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestLoad_AllEnvironmentVariablesSet(t *testing.T) {
+func TestUnitLoad_AllEnvironmentVariablesSet(t *testing.T) {
 	// Set all environment variables
 	_ = os.Setenv("SERVER_HOST", "127.0.0.1")
 	_ = os.Setenv("SERVER_PORT", "9090")
@@ -82,7 +82,7 @@ func TestLoad_AllEnvironmentVariablesSet(t *testing.T) {
 	}
 }
 
-func TestLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
+func TestUnitLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
 	// Clear all environment variables except required ones
 	os.Clearenv()
 	_ = os.Setenv("FUNK_DB_USER", "testuser")
@@ -138,7 +138,7 @@ func TestLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
 	}
 }
 
-func TestLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
+func TestUnitLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
 	os.Clearenv()
 	_ = os.Setenv("DISABLE_AUTH", "true")
 	_ = os.Setenv("SERVER_PORT", "invalid")
@@ -173,7 +173,7 @@ func TestLoad_InvalidIntegerValuesUsesDefaults(t *testing.T) {
 	}
 }
 
-func TestLoad_InvalidDurationValuesUsesDefaults(t *testing.T) {
+func TestUnitLoad_InvalidDurationValuesUsesDefaults(t *testing.T) {
 	os.Clearenv()
 	_ = os.Setenv("FUNK_DB_USER", "testuser")
 	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
@@ -208,7 +208,7 @@ func TestLoad_InvalidDurationValuesUsesDefaults(t *testing.T) {
 	}
 }
 
-func TestValidate_AllRequiredFieldsPresent(t *testing.T) {
+func TestUnitValidate_AllRequiredFieldsPresent(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			User:     "testuser",
@@ -226,7 +226,7 @@ func TestValidate_AllRequiredFieldsPresent(t *testing.T) {
 	}
 }
 
-func TestValidate_MissingDB_USER(t *testing.T) {
+func TestUnitValidate_MissingDB_USER(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			Password: "testpass",
@@ -243,7 +243,7 @@ func TestValidate_MissingDB_USER(t *testing.T) {
 	}
 }
 
-func TestValidate_MissingDB_PASSWORD(t *testing.T) {
+func TestUnitValidate_MissingDB_PASSWORD(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			User:     "testuser",
@@ -260,7 +260,7 @@ func TestValidate_MissingDB_PASSWORD(t *testing.T) {
 	}
 }
 
-func TestValidate_MissingDB_NAME(t *testing.T) {
+func TestUnitValidate_MissingDB_NAME(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			User:     "testuser",
@@ -277,7 +277,7 @@ func TestValidate_MissingDB_NAME(t *testing.T) {
 	}
 }
 
-func TestGetEnvOrDefault(t *testing.T) {
+func TestUnitGetEnvOrDefault(t *testing.T) {
 	tests := []struct {
 		name         string
 		envValue     string
@@ -322,7 +322,7 @@ func TestGetEnvOrDefault(t *testing.T) {
 	}
 }
 
-func TestGetEnvAsIntOrDefault(t *testing.T) {
+func TestUnitGetEnvAsIntOrDefault(t *testing.T) {
 	tests := []struct {
 		name         string
 		envValue     string
@@ -373,7 +373,7 @@ func TestGetEnvAsIntOrDefault(t *testing.T) {
 	}
 }
 
-func TestGetEnvAsDurationOrDefault(t *testing.T) {
+func TestUnitGetEnvAsDurationOrDefault(t *testing.T) {
 	tests := []struct {
 		name         string
 		envValue     string
@@ -424,7 +424,7 @@ func TestGetEnvAsDurationOrDefault(t *testing.T) {
 	}
 }
 
-func TestValidate_APIKeyRequired_WhenAuthEnabled(t *testing.T) {
+func TestUnitValidate_APIKeyRequired_WhenAuthEnabled(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			User:     "testuser",
@@ -446,7 +446,7 @@ func TestValidate_APIKeyRequired_WhenAuthEnabled(t *testing.T) {
 	}
 }
 
-func TestValidate_APIKeyMinimumLength(t *testing.T) {
+func TestUnitValidate_APIKeyMinimumLength(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			User:     "testuser",
@@ -468,7 +468,7 @@ func TestValidate_APIKeyMinimumLength(t *testing.T) {
 	}
 }
 
-func TestValidate_APIKeyNotRequired_WhenAuthDisabled(t *testing.T) {
+func TestUnitValidate_APIKeyNotRequired_WhenAuthDisabled(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			User:     "testuser",
@@ -487,7 +487,7 @@ func TestValidate_APIKeyNotRequired_WhenAuthDisabled(t *testing.T) {
 	}
 }
 
-func TestValidate_ValidAPIKey(t *testing.T) {
+func TestUnitValidate_ValidAPIKey(t *testing.T) {
 	cfg := &Config{
 		Database: DatabaseConfig{
 			User:     "testuser",
@@ -506,7 +506,7 @@ func TestValidate_ValidAPIKey(t *testing.T) {
 	}
 }
 
-func TestLoad_DisableAuthExactMatch(t *testing.T) {
+func TestUnitLoad_DisableAuthExactMatch(t *testing.T) {
 	tests := []struct {
 		name        string
 		envValue    string
@@ -572,35 +572,35 @@ func TestLoad_DisableAuthExactMatch(t *testing.T) {
 	}
 }
 
-func TestParseCORSOrigins_Default(t *testing.T) {
+func TestUnitParseCORSOrigins_Default(t *testing.T) {
 	result := parseCORSOrigins("")
 	if len(result) != 1 || result[0] != "*" {
 		t.Errorf("Expected ['*'] for empty input, got %v", result)
 	}
 }
 
-func TestParseCORSOrigins_Single(t *testing.T) {
+func TestUnitParseCORSOrigins_Single(t *testing.T) {
 	result := parseCORSOrigins("https://example.com")
 	if len(result) != 1 || result[0] != "https://example.com" {
 		t.Errorf("Expected ['https://example.com'], got %v", result)
 	}
 }
 
-func TestParseCORSOrigins_Multiple(t *testing.T) {
+func TestUnitParseCORSOrigins_Multiple(t *testing.T) {
 	result := parseCORSOrigins("http://localhost:3000,https://example.com")
 	if len(result) != 2 || result[0] != "http://localhost:3000" || result[1] != "https://example.com" {
 		t.Errorf("Expected two origins, got %v", result)
 	}
 }
 
-func TestParseCORSOrigins_WithWhitespace(t *testing.T) {
+func TestUnitParseCORSOrigins_WithWhitespace(t *testing.T) {
 	result := parseCORSOrigins("  http://localhost:3000  ,  https://example.com  ")
 	if len(result) != 2 || result[0] != "http://localhost:3000" || result[1] != "https://example.com" {
 		t.Errorf("Expected trimmed origins, got %v", result)
 	}
 }
 
-func TestLoad_JWTConfiguration(t *testing.T) {
+func TestUnitLoad_JWTConfiguration(t *testing.T) {
 	os.Clearenv()
 	_ = os.Setenv("FUNK_DB_USER", "testuser")
 	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
@@ -624,7 +624,7 @@ func TestLoad_JWTConfiguration(t *testing.T) {
 	}
 }
 
-func TestLoad_JWTConfigurationDefaults(t *testing.T) {
+func TestUnitLoad_JWTConfigurationDefaults(t *testing.T) {
 	os.Clearenv()
 	_ = os.Setenv("FUNK_DB_USER", "testuser")
 	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")
@@ -646,7 +646,7 @@ func TestLoad_JWTConfigurationDefaults(t *testing.T) {
 	}
 }
 
-func TestLoad_JWTConfigurationInvalidDuration(t *testing.T) {
+func TestUnitLoad_JWTConfigurationInvalidDuration(t *testing.T) {
 	os.Clearenv()
 	_ = os.Setenv("FUNK_DB_USER", "testuser")
 	_ = os.Setenv("FUNK_DB_PASSWORD", "testpass")

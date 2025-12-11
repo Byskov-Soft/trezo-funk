@@ -62,7 +62,7 @@ func getEnvAsIntOrDefault(key string, defaultValue int) int {
 	return value
 }
 
-func TestNew_RealConnection(t *testing.T) {
+func TestIntNew_RealConnection(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 
@@ -78,7 +78,7 @@ func TestNew_RealConnection(t *testing.T) {
 	}
 }
 
-func TestConnectAndInitializeSchema_RealDatabase(t *testing.T) {
+func TestIntConnectAndInitializeSchema_RealDatabase(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 
@@ -94,7 +94,7 @@ func TestConnectAndInitializeSchema_RealDatabase(t *testing.T) {
 	}
 }
 
-func TestPing_RealDatabase(t *testing.T) {
+func TestIntPing_RealDatabase(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 
@@ -113,7 +113,7 @@ func TestPing_RealDatabase(t *testing.T) {
 	}
 }
 
-func TestClose_RealDatabase(t *testing.T) {
+func TestIntClose_RealDatabase(t *testing.T) {
 	ctx := context.Background()
 	cfg := GetTestConfig(t)
 

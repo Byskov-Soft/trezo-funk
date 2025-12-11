@@ -103,10 +103,10 @@ func Funk(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalK
 				return
 			}
 
-			// Check if function is internal (has INTERNAL=true or INTERNAL=1 in environment variables)
+			// Check if function is internal (has META_TYPE=internal in environment variables)
 			isInternal := false
-			if internalVal, exists := envVars["INTERNAL"]; exists {
-				isInternal = internalVal == "true" || internalVal == "1"
+			if metaType, exists := envVars["META_TYPE"]; exists {
+				isInternal = metaType == "internal"
 			}
 
 			// If function is internal and no INTERNAL_KEY provided, return 401

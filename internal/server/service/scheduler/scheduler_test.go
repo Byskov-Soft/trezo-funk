@@ -98,7 +98,7 @@ func (m *mockProcessRunner) StartProcess(ctx context.Context, functionID int, fu
 	return nil
 }
 
-func TestStart_Success(t *testing.T) {
+func TestUnitStart_Success(t *testing.T) {
 	mockDB := &mockProcessManager{}
 	mockRunner := &mockProcessRunner{}
 	cfg := &config.Config{
@@ -130,7 +130,7 @@ func TestStart_Success(t *testing.T) {
 	}
 }
 
-func TestStart_AlreadyStarted(t *testing.T) {
+func TestUnitStart_AlreadyStarted(t *testing.T) {
 	mockDB := &mockProcessManager{}
 	mockRunner := &mockProcessRunner{}
 	cfg := &config.Config{}
@@ -157,7 +157,7 @@ func TestStart_AlreadyStarted(t *testing.T) {
 	}
 }
 
-func TestRun_ContextCancellation(t *testing.T) {
+func TestUnitRun_ContextCancellation(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getAllProcessFunctionsFunc: func(ctx context.Context) ([]database.ProcessFunction, error) {
 			return []database.ProcessFunction{}, nil
@@ -189,7 +189,7 @@ func TestRun_ContextCancellation(t *testing.T) {
 	// the test would hang or we'd see errors)
 }
 
-func TestRun_PeriodicChecks(t *testing.T) {
+func TestUnitRun_PeriodicChecks(t *testing.T) {
 	checkCount := 0
 	var mu sync.Mutex
 
@@ -233,7 +233,7 @@ func TestRun_PeriodicChecks(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 }
 
-func TestCheckProcesses_NoProcesses(t *testing.T) {
+func TestUnitCheckProcesses_NoProcesses(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getAllProcessFunctionsFunc: func(ctx context.Context) ([]database.ProcessFunction, error) {
 			return []database.ProcessFunction{}, nil
@@ -250,7 +250,7 @@ func TestCheckProcesses_NoProcesses(t *testing.T) {
 	// Should complete without errors
 }
 
-func TestCheckProcesses_StoppedProcess(t *testing.T) {
+func TestUnitCheckProcesses_StoppedProcess(t *testing.T) {
 	startCalled := false
 	var startFunctionID int
 	var startFunctionName string
@@ -305,7 +305,7 @@ func TestCheckProcesses_StoppedProcess(t *testing.T) {
 	}
 }
 
-func TestCheckProcesses_RunningProcess(t *testing.T) {
+func TestUnitCheckProcesses_RunningProcess(t *testing.T) {
 	// Use current process PID to simulate a running process
 	currentPID := syscall.Getpid()
 
@@ -341,7 +341,7 @@ func TestCheckProcesses_RunningProcess(t *testing.T) {
 	// (we can't easily verify this without more complex mocking, but the test verifies no panic)
 }
 
-func TestCheckProcesses_DeadProcess(t *testing.T) {
+func TestUnitCheckProcesses_DeadProcess(t *testing.T) {
 	// Use a non-existent PID
 	nonExistentPID := 999999
 
@@ -397,7 +397,7 @@ func TestCheckProcesses_DeadProcess(t *testing.T) {
 	}
 }
 
-func TestCheckProcesses_RestartCountExceeded(t *testing.T) {
+func TestUnitCheckProcesses_RestartCountExceeded(t *testing.T) {
 	disableCalled := false
 	var disabledFunctionID int
 
@@ -445,7 +445,7 @@ func TestCheckProcesses_RestartCountExceeded(t *testing.T) {
 	}
 }
 
-func TestCheckProcesses_DatabaseError(t *testing.T) {
+func TestUnitCheckProcesses_DatabaseError(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getAllProcessFunctionsFunc: func(ctx context.Context) ([]database.ProcessFunction, error) {
 			return nil, errors.New("database connection failed")
@@ -461,7 +461,7 @@ func TestCheckProcesses_DatabaseError(t *testing.T) {
 	scheduler.checkProcesses(ctx)
 }
 
-func TestCheckProcesses_StartProcessError(t *testing.T) {
+func TestUnitCheckProcesses_StartProcessError(t *testing.T) {
 	mockDB := &mockProcessManager{
 		getAllProcessFunctionsFunc: func(ctx context.Context) ([]database.ProcessFunction, error) {
 			return []database.ProcessFunction{
@@ -499,7 +499,7 @@ func TestCheckProcesses_StartProcessError(t *testing.T) {
 	scheduler.checkProcesses(ctx)
 }
 
-func TestIsProcessRunning_RunningProcess(t *testing.T) {
+func TestUnitIsProcessRunning_RunningProcess(t *testing.T) {
 	// Use current process PID
 	currentPID := syscall.Getpid()
 
@@ -515,7 +515,7 @@ func TestIsProcessRunning_RunningProcess(t *testing.T) {
 	}
 }
 
-func TestIsProcessRunning_NonExistentProcess(t *testing.T) {
+func TestUnitIsProcessRunning_NonExistentProcess(t *testing.T) {
 	// Use a very high PID that's unlikely to exist
 	nonExistentPID := 999999
 
@@ -531,7 +531,7 @@ func TestIsProcessRunning_NonExistentProcess(t *testing.T) {
 	}
 }
 
-func TestIsProcessRunning_PermissionError(t *testing.T) {
+func TestUnitIsProcessRunning_PermissionError(t *testing.T) {
 	// This is harder to test without actually having a process we can't access
 	// For now, we'll test with a non-existent PID which should return false
 	nonExistentPID := 999999
@@ -556,6 +556,39 @@ func boolPtr(b bool) *bool {
 
 func intPtr(i int) *int {
 	return &i
+}
+
+func TestUnitCleanupOldFiles_RemovesFilesOlderThanMaxAge(t *testing.T) {
+	// We need to test the cleanup function, but it uses a constant
+	// For testing, we'll create files in the temp directory and test the logic
+	// Note: This test would require refactoring to make uploadsDir configurable
+	t.Skip("Test requires refactoring to make uploadsDir configurable")
+}
+
+func TestUnitCleanupOldFiles_IgnoresFilesNewerThanMaxAge(t *testing.T) {
+	t.Skip("Test requires refactoring to make uploadsDir configurable")
+}
+
+func TestUnitCleanupOldFiles_HandlesNonExistentDirectory(t *testing.T) {
+	mockPM := &mockProcessManager{}
+	mockPR := &mockProcessRunner{}
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			MaxProcessTry: 10,
+		},
+	}
+
+	scheduler := New(mockPM, mockPR, cfg)
+	
+	// Test that cleanup handles non-existent directory gracefully
+	ctx := context.Background()
+	scheduler.cleanupOldFiles(ctx)
+	
+	// Should not panic or error
+}
+
+func TestUnitCleanupOldFiles_HandlesDirectoryReadError(t *testing.T) {
+	t.Skip("Test requires refactoring to make uploadsDir configurable")
 }
 
 

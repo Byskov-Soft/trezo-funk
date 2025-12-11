@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestCleanupJSONFiles(t *testing.T) {
+func TestUnitCleanupJSONFiles(t *testing.T) {
 	// Create temporary directory for testing
 	tempDir := t.TempDir()
 
@@ -41,12 +41,12 @@ func TestCleanupJSONFiles(t *testing.T) {
 	}
 }
 
-func TestCleanupJSONFiles_NonExistentFiles(t *testing.T) {
+func TestUnitCleanupJSONFiles_NonExistentFiles(t *testing.T) {
 	// Should not panic or error when files don't exist
 	CleanupJSONFiles("/nonexistent/file.json", "/nonexistent/file.out.json")
 }
 
-func TestCleanupFunctionFiles(t *testing.T) {
+func TestUnitCleanupFunctionFiles(t *testing.T) {
 	// Create temporary directory for testing
 	tempDir := t.TempDir()
 
@@ -108,7 +108,7 @@ func TestCleanupFunctionFiles(t *testing.T) {
 	_ = functionID        // Suppress unused variable warning
 }
 
-func TestCleanupFunctionFiles_NoFiles(t *testing.T) {
+func TestUnitCleanupFunctionFiles_NoFiles(t *testing.T) {
 	// Should not error when no files match
 	tempDir := t.TempDir()
 	pattern := filepath.Join(tempDir, "999-*")

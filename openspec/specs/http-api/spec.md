@@ -150,12 +150,23 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 - **AND** service performs database upsert operation with transactional consistency
 - **AND** service returns structured result to handler for HTTP response formatting
 
+#### Scenario: Metadata type validation
+
+- **WHEN** POST request is made to `/api/deploy` with environment variables
+- **AND** environment variables include `META_TYPE`
+- **THEN** deployment service validates `META_TYPE` value
+- **AND** only `default`, `process`, and `upload-handler` are allowed values
+- **AND** if `META_TYPE` has unknown value, deployment fails with 400 Bad Request
+- **AND** error message indicates invalid `META_TYPE` value
+- **AND** if `META_TYPE` is not provided, deployment fails with 400 Bad Request
+- **AND** error message indicates `META_TYPE` is required
+
 #### Scenario: Long-running process detection
 
 - **WHEN** POST request is made to `/api/deploy` with environment variables
-- **AND** environment variables include `PROCESS=true`
+- **AND** environment variables include `META_TYPE=process`
 - **THEN** deployment service detects this as a long-running process deployment
-- **AND** service stores all environment variables in database (including `PROCESS=true`)
+- **AND** service stores all environment variables in database (including all `META_*` variables)
 - **AND** service performs full binary validation (filesystem checks) before starting process
 - **AND** if function already exists with a running process, existing process is stopped first
 - **AND** new process is started immediately after successful deployment
@@ -163,7 +174,7 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 
 #### Scenario: Process start on deployment
 
-- **WHEN** POST request is made to `/api/deploy` with `PROCESS=true` environment variable
+- **WHEN** POST request is made to `/api/deploy` with `META_TYPE=process` environment variable
 - **AND** deployment succeeds
 - **THEN** long-running process is started immediately after database upsert
 - **AND** binary is validated using full filesystem checks (not just in-memory validation)
@@ -172,7 +183,7 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 
 #### Scenario: Process stop on re-deployment
 
-- **WHEN** POST request is made to `/api/deploy` with `PROCESS=true` environment variable
+- **WHEN** POST request is made to `/api/deploy` with `META_TYPE=process` environment variable
 - **AND** function with same name already exists
 - **AND** existing function has a non-null PID in database
 - **THEN** existing process is stopped (SIGTERM, then SIGKILL if needed) before deploying new version
@@ -188,6 +199,7 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 - **AND** error response format remains identical to existing behavior
 - **AND** all validation errors, database errors, and parsing errors are handled consistently
 - **AND** process start errors are returned as deployment errors
+- **AND** `META_TYPE` validation errors are returned as 400 Bad Request
 
 #### Scenario: Response Formatting
 
@@ -197,183 +209,26 @@ The application SHALL provide a POST endpoint at `/api/deploy` for uploading fun
 - **AND** status code is 201 Created for new functions, 200 OK for updates
 - **AND** response Content-Type remains application/json
 
-#### Scenario: Backward Compatibility
+#### Scenario: Metadata variable storage
 
-- **WHEN** existing client makes POST request to `/api/deploy` without `PROCESS=true`
-- **THEN** all request formats continue to work identically
-- **AND** all response formats remain unchanged
-- **AND** all validation rules and error messages are preserved
-- **AND** no process is started (only functions with `PROCESS=true` start processes)
-- **AND** no breaking changes to external API contract (except authentication requirement)
+- **WHEN** POST request is made to `/api/deploy` with environment variables
+- **AND** environment variables include `META_*` prefixed variables (e.g., `META_TYPE`, `META_LOG_LEVEL`, `META_LOG_PREFIX`, `META_RUN_METHOD`)
+- **THEN** all metadata variables are stored in database (no filtering)
+- **AND** metadata variables are treated the same as user-defined environment variables
+- **AND** all metadata variables are available to functions and processes during execution
 
 ### Requirement: Funk Execution Endpoint
 
 The application SHALL provide a POST endpoint at `/api/funk/<function-name>` for executing deployed functions by name.
 
-#### Scenario: JWT authentication required (no INTERNAL_ID)
-
-- **WHEN** POST request is made to `/api/funk/<function-name>`
-- **AND** `INTERNAL_ID` header is not provided
-- **THEN** request must include valid JWT in `Authorization: Bearer <token>` header
-- **AND** JWT must be signed with configured `JWT_SECRET`
-- **AND** JWT must not be expired
-- **AND** request fails with 401 Unauthorized if JWT is missing, invalid, or expired
-- **NOTE**: Functions are not inherently "internal" or "user-facing" - authentication method is determined by whether `INTERNAL_ID` is provided in the request
-
-#### Scenario: JWT validation (when INTERNAL_ID not provided)
-
-- **WHEN** POST request is made to `/api/funk/<function-name>`
-- **AND** `INTERNAL_ID` header is not provided
-- **AND** `Authorization: Bearer <token>` header is present
-- **AND** token has JWT format (three dot-separated parts)
-- **THEN** token is validated as JWT
-- **AND** signature is verified using `JWT_SECRET`
-- **AND** expiration (`exp` claim) is checked
-- **AND** if validation fails, response status is 401 Unauthorized
-
-#### Scenario: Internal key authentication (INTERNAL_ID provided)
-
-- **WHEN** POST request is made to `/api/funk/<function-name>`
-- **AND** `INTERNAL_ID` header is provided (or `Authorization: Bearer <internal-key>` with internal key)
-- **THEN** internal key is validated against internal key pool
-- **AND** key must be locked (currently in use by a running function)
-- **AND** JWT validation is skipped
-- **AND** request fails with 401 Unauthorized if internal key is missing, invalid, or unlocked
-- **NOTE**: This allows any function to be called by other functions using internal keys, regardless of function properties
-
-#### Scenario: Authentication method selection
-
-- **WHEN** POST request is made to `/api/funk/<function-name>`
-- **AND** authentication is enabled
-- **THEN** authentication method is determined by request context:
-  - If `INTERNAL_ID` header is present → validate internal key
-  - If `INTERNAL_ID` header is absent → require JWT authentication
-- **AND** request fails with 401 Unauthorized if authentication fails
-- **NOTE**: Functions are not marked as "internal" or "user-facing" - they can be called in either context
-
-#### Scenario: Successful function execution
-
-- **WHEN** POST request is made to `/api/funk/<function-name>` with a valid function name that exists in the database
-- **AND** request body contains valid JSON with a "data" field containing the payload
-- **THEN** response status is 200 OK
-- **AND** function binary is retrieved from database or filesystem cache
-- **AND** binary file is created at `/tmp/trezo-funk/<id>-<update-time>` if it doesn't exist
-- **AND** the value of the "data" field from request body is serialized to JSON and written to `/tmp/trezo-funk/<id>-<update-time>.json`
-- **AND** function binary is executed with environment variables from database
-- **AND** JSON file path `/tmp/trezo-funk/<id>-<update-time>.json` is passed as command-line argument to the binary
-- **AND** STDOUT output from binary execution is captured
-- **AND** STDOUT output is validated as valid JSON
-- **AND** validated JSON output is returned in response body with Content-Type application/json
-
-#### Scenario: Function not found
-
-- **WHEN** POST request is made to `/api/funk/<function-name>` with a function name that doesn't exist in the database
-- **THEN** response status is 404 Not Found
-- **AND** response body contains JSON error message indicating function not found
-
-#### Scenario: Binary file caching
-
-- **WHEN** POST request is made to `/api/funk/<function-name>` for the first time
-- **THEN** function binary is retrieved from database
-- **AND** binary file is written to `/tmp/trezo-funk/<id>-<update-time>`
-- **AND** file permissions are set to allow execution (0755)
-
-#### Scenario: Cached binary reuse
-
-- **WHEN** POST request is made to `/api/funk/<function-name>`
-- **AND** binary file already exists at `/tmp/trezo-funk/<id>-<update-time>` with matching update time
-- **THEN** binary file is not re-fetched from database
-- **AND** existing cached binary is used for execution
-
-#### Scenario: Binary cache invalidation on update
-
-- **WHEN** function is updated in database (new updated_at timestamp)
-- **AND** POST request is made to `/api/funk/<function-name>`
-- **THEN** old cached binary file (if exists) is not used
-- **AND** new binary is fetched from database
-- **AND** new binary file is written to `/tmp/trezo-funk/<id>-<new-update-time>`
-
 #### Scenario: Environment variable injection
 
 - **WHEN** POST request is made to `/api/funk/<function-name>`
 - **THEN** all environment variables associated with the function are retrieved from database
+- **AND** all metadata variables (`META_*` prefixed) are included in environment variables
 - **AND** environment variables are set in the execution environment before running the binary
-- **AND** binary is executed with environment variables available and JSON file path as argument (e.g., `VAR1=VALUE1 VAR2=VALUE2 <binary> /tmp/trezo-funk/<id>-<update-time>.json`)
-
-#### Scenario: Payload file creation and argument passing
-
-- **WHEN** POST request is made to `/api/funk/<function-name>` with request body containing valid JSON with a "data" field
-- **THEN** request body is parsed as JSON
-- **AND** the "data" field is extracted from the request body
-- **AND** the value of the "data" field is serialized to JSON and written to `/tmp/trezo-funk/<id>-<update-time>.json`
-- **AND** file is created before binary execution
-- **AND** JSON file path `/tmp/trezo-funk/<id>-<update-time>.json` is passed as the first command-line argument to the binary
-- **AND** binary receives the file path as an argument and can read the payload from that file
-
-#### Scenario: Execution error handling
-
-- **WHEN** binary execution fails (non-zero exit code or execution error)
-- **THEN** response status is 500 Internal Server Error
-- **AND** response body contains JSON error message with execution error details
-- **AND** STDOUT output (if any) may be included in error response for debugging
-
-#### Scenario: Invalid JSON output from function
-
-- **WHEN** binary execution succeeds (zero exit code)
-- **AND** STDOUT output from binary is not valid JSON
-- **THEN** response status is 500 Internal Server Error
-- **AND** response body contains JSON error message indicating invalid output format
-- **AND** execution is considered failed
-
-#### Scenario: STDOUT capture and JSON validation
-
-- **WHEN** binary execution succeeds (zero exit code)
-- **AND** STDOUT output from binary is valid JSON
-- **THEN** STDOUT output is captured
-- **AND** output is validated as valid JSON
-- **AND** validated JSON is returned in response body with Content-Type application/json
-- **AND** response status is 200 OK
-
-#### Scenario: Database error during execution
-
-- **WHEN** POST request is made to `/api/funk/<function-name>`
-- **AND** database query fails (connection error, query error)
-- **THEN** response status is 500 Internal Server Error
-- **AND** response body contains JSON error message
-
-#### Scenario: File system error handling
-
-- **WHEN** POST request is made to `/api/funk/<function-name>`
-- **AND** file system operation fails (cannot create directory, cannot write file, cannot set permissions)
-- **THEN** response status is 500 Internal Server Error
-- **AND** response body contains JSON error message
-
-#### Scenario: Missing data field
-
-- **WHEN** POST request is made to `/api/funk/<function-name>` with request body that doesn't contain a "data" field
-- **THEN** response status is 400 Bad Request
-- **AND** response body contains JSON error message indicating that "data" field is required
-
-#### Scenario: Invalid JSON request body
-
-- **WHEN** POST request is made to `/api/funk/<function-name>` with request body that is not valid JSON
-- **THEN** response status is 400 Bad Request
-- **AND** response body contains JSON error message indicating that request body must be valid JSON
-
-#### Scenario: Old binary cleanup
-
-- **WHEN** POST request is made to `/api/funk/<function-name>` and execution completes
-- **THEN** HTTP response is sent to client
-- **AND** after response is sent, cleanup process identifies all binary files matching pattern `/tmp/trezo-funk/<id>-*` for the function
-- **AND** all old binary files are deleted, keeping only the binary with the latest update time
-- **AND** cleanup does not block or delay the HTTP response
-
-#### Scenario: Cleanup failure handling
-
-- **WHEN** binary cleanup fails (file system error, permission error)
-- **THEN** HTTP response is not affected (already sent)
-- **AND** cleanup error is logged
-- **AND** execution is considered successful from client perspective
+- **AND** `PROTOCOL` environment variable is automatically injected with the protocol value (currently "http")
+- **AND** binary is executed with environment variables available and JSON file path as argument (e.g., `VAR1=VALUE1 META_TYPE=default META_LOG_LEVEL=info PROTOCOL=http <binary> /tmp/trezo-funk/<id>-<update-time>.json`)
 
 ### Requirement: Function Deletion Endpoint
 
@@ -578,7 +433,7 @@ The application SHALL provide a POST endpoint at `/api/process/{function-name}/s
 
 - **WHEN** POST request is made to `/api/process/{function-name}/start`
 - **AND** function exists in database
-- **AND** function is a long-running process (has PROCESS=true or was deployed as process)
+- **AND** function is a long-running process (has `META_TYPE=process` in environment variables)
 - **AND** process is not currently running
 - **THEN** response status is 200 OK
 - **AND** process is started (binary validation, spawn process, store PID)
@@ -603,16 +458,9 @@ The application SHALL provide a POST endpoint at `/api/process/{function-name}/s
 #### Scenario: Non-process function
 
 - **WHEN** POST request is made to `/api/process/{function-name}/start`
-- **AND** function exists but is not a long-running process (no PROCESS=true, no binary)
+- **AND** function exists but is not a long-running process (no `META_TYPE=process` in environment variables)
 - **THEN** response status is 400 Bad Request
 - **AND** response body contains JSON error message indicating function is not a process
-
-#### Scenario: Start failure handling
-
-- **WHEN** POST request is made to `/api/process/{function-name}/start`
-- **AND** process start fails (binary validation fails, spawn fails)
-- **THEN** response status is 500 Internal Server Error
-- **AND** response body contains JSON error message with details
 
 ### Requirement: Process Stop Endpoint
 
@@ -1043,4 +891,100 @@ The application SHALL enforce restrictions on how the "sign-up" function can be 
 - **AND** environment variables do not include `PROCESS=true`
 - **THEN** deployment proceeds normally
 - **AND** function is stored in database
+
+### Requirement: PROTOCOL Environment Variable Injection
+
+The application SHALL automatically inject a `PROTOCOL` environment variable into all function executions to enable proper URL construction for function-to-function calls.
+
+#### Scenario: PROTOCOL automatic injection for all functions
+
+- **WHEN** POST request is made to `/api/funk/<function-name>` for any function
+- **THEN** `PROTOCOL` environment variable is automatically injected regardless of function type
+- **AND** protocol value is obtained from the protocol utility function
+- **AND** protocol value is available to the function during execution
+- **AND** protocol value is currently "http" (will be updated when HTTPS support is added)
+
+#### Scenario: PROTOCOL for long-running processes
+
+- **WHEN** long-running process is started (via deployment with `PROCESS=true` or via `/api/process/{function-name}/start`)
+- **THEN** system detects `PROCESS=true` in environment variables
+- **AND** `PROTOCOL` environment variable is automatically injected into the process environment
+- **AND** protocol value is obtained from the protocol utility function
+- **AND** protocol value is currently "http" (will be updated when HTTPS support is added)
+- **AND** protocol value remains available for the lifetime of the process
+
+### Requirement: File Upload Endpoint
+
+The application SHALL provide a POST endpoint at `/api/upload` for uploading files that can be processed by deployed handler functions.
+
+#### Scenario: Authentication required
+
+- **WHEN** POST request is made to `/api/upload`
+- **AND** authentication is enabled
+- **THEN** request must include valid JWT token in `Authorization: Bearer <token>` header
+- **AND** request fails with 401 Unauthorized if authentication fails
+- **AND** JWT authentication is used (not API key authentication)
+
+#### Scenario: Multipart form data upload
+
+- **WHEN** POST request is made to `/api/upload` with multipart/form-data
+- **THEN** request must include `file` form field containing the uploaded file
+- **AND** request must include `handler` form field containing the name of the handler function
+- **AND** `RUN_METHOD` form field is no longer used (ignored if provided)
+
+#### Scenario: Upload handler validation
+
+- **WHEN** POST request is made to `/api/upload` with handler function name
+- **THEN** system queries database to verify handler function exists
+- **AND** system checks that handler function has `META_TYPE=upload-handler` in environment variables
+- **AND** if handler function doesn't exist, request fails with 400 Bad Request
+- **AND** if handler function exists but doesn't have `META_TYPE=upload-handler`, request fails with 400 Bad Request
+- **AND** error response indicates handler function not found or not an upload handler
+- **AND** file is not uploaded if handler function validation fails
+
+#### Scenario: File storage
+
+- **WHEN** file is successfully uploaded
+- **THEN** file is saved to `/uploads` directory
+- **AND** original filename is preserved
+- **AND** `/uploads` directory is created if it doesn't exist
+- **AND** file permissions allow read access
+
+#### Scenario: Synchronous handler execution
+
+- **WHEN** POST request is made to `/api/upload`
+- **AND** handler function has `META_RUN_METHOD=sync` (or `META_RUN_METHOD` not provided, defaults to "sync")
+- **AND** file is successfully uploaded
+- **THEN** handler function is executed with file path as argument
+- **AND** file path is passed directly as command-line argument (not wrapped in JSON)
+- **AND** request waits for handler function execution to complete
+- **AND** response contains handler function output (same format as `/api/funk` endpoint)
+- **AND** response status is 200 OK on success
+- **AND** response status is 500 Internal Server Error if handler execution fails
+
+#### Scenario: Asynchronous handler execution
+
+- **WHEN** POST request is made to `/api/upload`
+- **AND** handler function has `META_RUN_METHOD=async` in environment variables
+- **AND** file is successfully uploaded
+- **THEN** handler function is executed in background goroutine
+- **AND** file path is passed directly as command-line argument (not wrapped in JSON)
+- **AND** request returns immediately after file upload (does not wait for handler execution)
+- **AND** response contains `{ "status": "success" }` with 200 OK status
+- **AND** handler execution errors are logged but don't affect response
+
+#### Scenario: Asynchronous execution error response
+
+- **WHEN** POST request is made to `/api/upload`
+- **AND** handler function has `META_RUN_METHOD=async`
+- **AND** file upload fails
+- **THEN** response contains `{ "status": "error", "message": "<error-message>" }`
+- **AND** response status is appropriate error code (400, 500, etc.)
+
+#### Scenario: File upload errors
+
+- **WHEN** file upload fails (filesystem error, permission error, etc.)
+- **THEN** response status is 500 Internal Server Error
+- **AND** response contains error message indicating upload failure
+- **AND** no file is saved if upload fails
 

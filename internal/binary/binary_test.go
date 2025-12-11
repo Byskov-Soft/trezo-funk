@@ -55,7 +55,7 @@ func createEmptyFile(t *testing.T, dir string) string {
 	return binaryPath
 }
 
-func TestCheckBinary_ValidELF(t *testing.T) {
+func TestUnitCheckBinary_ValidELF(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createTestELFBinary(t, tmpDir)
 	
@@ -94,7 +94,7 @@ func TestCheckBinary_ValidELF(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_InvalidBinary(t *testing.T) {
+func TestUnitCheckBinary_InvalidBinary(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createInvalidBinary(t, tmpDir)
 	
@@ -116,7 +116,7 @@ func TestCheckBinary_InvalidBinary(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_EmptyFile(t *testing.T) {
+func TestUnitCheckBinary_EmptyFile(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createEmptyFile(t, tmpDir)
 	
@@ -138,7 +138,7 @@ func TestCheckBinary_EmptyFile(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_NonExistentFile(t *testing.T) {
+func TestUnitCheckBinary_NonExistentFile(t *testing.T) {
 	tmpDir := t.TempDir()
 	nonExistentPath := filepath.Join(tmpDir, "does-not-exist")
 	
@@ -156,7 +156,7 @@ func TestCheckBinary_NonExistentFile(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_FilePermissions(t *testing.T) {
+func TestUnitCheckBinary_FilePermissions(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createTestELFBinary(t, tmpDir)
 	
@@ -185,7 +185,7 @@ func TestCheckBinary_FilePermissions(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_Directory(t *testing.T) {
+func TestUnitCheckBinary_Directory(t *testing.T) {
 	tmpDir := t.TempDir()
 	
 	result, err := CheckBinary(tmpDir)
@@ -206,7 +206,7 @@ func TestCheckBinary_Directory(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_GracefulToolHandling(t *testing.T) {
+func TestUnitCheckBinary_GracefulToolHandling(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createTestELFBinary(t, tmpDir)
 	
@@ -223,7 +223,7 @@ func TestCheckBinary_GracefulToolHandling(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_ArchitectureDetection(t *testing.T) {
+func TestUnitCheckBinary_ArchitectureDetection(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createTestELFBinary(t, tmpDir)
 	
@@ -250,7 +250,7 @@ func TestCheckBinary_ArchitectureDetection(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_DependencyAnalysis(t *testing.T) {
+func TestUnitCheckBinary_DependencyAnalysis(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createTestELFBinary(t, tmpDir)
 	
@@ -281,7 +281,7 @@ func TestCheckBinary_DependencyAnalysis(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_ShellScript(t *testing.T) {
+func TestUnitCheckBinary_ShellScript(t *testing.T) {
 	tmpDir := t.TempDir()
 	scriptPath := filepath.Join(tmpDir, "test-script.sh")
 	scriptContent := "#!/bin/bash\necho 'Hello World'\n"
@@ -315,7 +315,7 @@ func TestCheckBinary_ShellScript(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_PythonScript(t *testing.T) {
+func TestUnitCheckBinary_PythonScript(t *testing.T) {
 	tmpDir := t.TempDir()
 	scriptPath := filepath.Join(tmpDir, "test-script.py")
 	scriptContent := "#!/usr/bin/env python3\nprint('Hello World')\n"
@@ -341,7 +341,7 @@ func TestCheckBinary_PythonScript(t *testing.T) {
 	}
 }
 
-func TestCheckBinary_InvalidScript(t *testing.T) {
+func TestUnitCheckBinary_InvalidScript(t *testing.T) {
 	tmpDir := t.TempDir()
 	scriptPath := filepath.Join(tmpDir, "invalid-script.sh")
 	// Missing shebang
@@ -360,7 +360,7 @@ func TestCheckBinary_InvalidScript(t *testing.T) {
 	}
 }
 
-func TestValidateBinaryInMemory_ShellScript(t *testing.T) {
+func TestUnitValidateBinaryInMemory_ShellScript(t *testing.T) {
 	scriptContent := []byte("#!/bin/bash\necho 'Hello World'\n")
 	
 	// This should not panic and should detect the script
@@ -370,14 +370,14 @@ func TestValidateBinaryInMemory_ShellScript(t *testing.T) {
 	// The function logs warnings/errors but doesn't return anything
 }
 
-func TestValidateBinaryInMemory_PythonScript(t *testing.T) {
+func TestUnitValidateBinaryInMemory_PythonScript(t *testing.T) {
 	scriptContent := []byte("#!/usr/bin/env python3\nprint('Hello')\n")
 	
 	// This should not panic and should detect the script
 	ValidateBinaryInMemory(scriptContent)
 }
 
-func TestEnsureExecutable(t *testing.T) {
+func TestUnitEnsureExecutable(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := createTestELFBinary(t, tmpDir)
 	
@@ -407,7 +407,7 @@ func TestEnsureExecutable(t *testing.T) {
 	}
 }
 
-func TestEnsureExecutable_NonExistentFile(t *testing.T) {
+func TestUnitEnsureExecutable_NonExistentFile(t *testing.T) {
 	tmpDir := t.TempDir()
 	nonExistentPath := filepath.Join(tmpDir, "does-not-exist")
 	
