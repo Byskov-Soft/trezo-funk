@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"trezo-funk/internal/binary"
+	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/internalkeymanager"
 )
@@ -22,13 +23,21 @@ const processCacheDir = "/tmp/trezo-funk-processes"
 type ProcessRunner struct {
 	db                database.ProcessManager
 	internalKeyManager *internalkeymanager.InternalKeyManager
+	serverPort        int
+	serverProtocol    string
 }
 
 // New creates a new ProcessRunner instance.
-func New(db database.ProcessManager, ikm *internalkeymanager.InternalKeyManager) *ProcessRunner {
+func New(db database.ProcessManager, ikm *internalkeymanager.InternalKeyManager, cfg *config.Config) *ProcessRunner {
+	port := cfg.Server.Port
+	if port == 0 {
+		port = 8080 // Default fallback
+	}
 	return &ProcessRunner{
 		db:                db,
 		internalKeyManager: ikm,
+		serverPort:        port,
+		serverProtocol:    "http", // Default to "http" for now, will support "https" when SSL is added
 	}
 }
 
@@ -95,9 +104,13 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 			os.Remove(binaryPath)
 			return fmt.Errorf("failed to get internal key: %w", err)
 		}
-		// Add INTERNAL_KEY to environment variables
-		envVars["INTERNAL_KEY"] = internalKey
+		// Add SRV_INTERNAL_KEY to environment variables
+		envVars["SRV_INTERNAL_KEY"] = internalKey
 	}
+
+	// Add server-provided environment variables
+	envVars["SRV_PROTOCOL"] = pr.serverProtocol
+	envVars["SRV_PORT"] = strconv.Itoa(pr.serverPort)
 
 	// Build environment variables slice for exec.Cmd
 	env := os.Environ() // Start with current environment

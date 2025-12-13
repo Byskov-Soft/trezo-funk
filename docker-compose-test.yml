@@ -58,7 +58,6 @@ services:
       - "8081:8080"
     volumes:
       - test_binary:/app:ro # Mount the built binary
-      - /tmp/trezo-funk:/tmp/trezo-funk # Mount cache directory for e2e test verification
       - test_uploads:/uploads
     command: ["/app/server"]
     # Healthcheck is optional for test environment

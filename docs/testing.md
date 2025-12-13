@@ -48,6 +48,14 @@ task test:e2e
 
 - Runs against a database provided by `docker-compose-test.yml`
 
+You can use the `bin/test-e2e.sh` script directly (called by `task test:e2e`). It supports an `-a` flag (auto failure grepping). This will print out all test failures (greps `FAIL:`) after the regular output.
+
+```bash
+./bin/test-e2e.sh TestName    # Run specific test
+./bin/test-e2e.sh -a          # Run all tests with auto failure grepping
+./bin/test-e2e.sh -a TestName # Run specific test with auto failure grepping
+```
+
 ### Test Name Validation
 
 ```bash

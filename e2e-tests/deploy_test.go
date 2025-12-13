@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
+	"os/exec"
 	"testing"
 	"time"
 
@@ -47,6 +48,22 @@ func addAuthHeader(req *http.Request, apiKey string) {
 // addJWTHeader adds the Authorization header with a JWT token to an HTTP request
 func addJWTHeader(req *http.Request, token string) {
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
+}
+
+// execInContainer executes a command inside the test server container
+// Returns stdout, stderr, and error
+func execInContainer(t *testing.T, command ...string) (string, string, error) {
+	t.Helper()
+	containerName := "trezo-funk-test-server"
+	args := append([]string{"exec", containerName}, command...)
+	cmd := exec.Command("docker", args...)
+	
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	
+	err := cmd.Run()
+	return stdout.String(), stderr.String(), err
 }
 
 // getJWTToken gets a JWT token by calling the login endpoint

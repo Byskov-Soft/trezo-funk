@@ -46,9 +46,9 @@ func (m *mockFunctionRepository) GetFunctionEnvVars(ctx context.Context, id int)
 }
 
 func TestUnitRun_Success(t *testing.T) {
-	// Create a simple test binary that writes JSON to JSON_OUT file
+	// Create a simple test binary that writes JSON to SRV_JSON_OUT file
 	testBinary := createTestBinary(t, `#!/bin/sh
-echo '{"result":"success","input":"$1"}' > "$JSON_OUT"
+echo '{"result":"success","input":"$1"}' > "$SRV_JSON_OUT"
 `)
 	defer os.Remove(testBinary)
 
@@ -200,6 +200,7 @@ func createTestConfig() *config.Config {
 	return &config.Config{
 		Server: config.ServerConfig{
 			FunctionExecutionTimeout: 30 * time.Second,
+			Port:                    8080,
 		},
 	}
 }

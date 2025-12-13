@@ -70,10 +70,10 @@ func main() {
 		outputPath = fmt.Sprintf("/tmp/trezo-funk/process-caller-%s-%d.json", targetFunction, time.Now().UnixNano())
 	}
 
-	// Get INTERNAL_KEY from environment
-	internalKey := os.Getenv("INTERNAL_KEY")
+	// Get SRV_INTERNAL_KEY from environment
+	internalKey := os.Getenv("SRV_INTERNAL_KEY")
 	if internalKey == "" {
-		fmt.Fprintf(os.Stderr, "INTERNAL_KEY environment variable is required\n")
+		fmt.Fprintf(os.Stderr, "SRV_INTERNAL_KEY environment variable is required\n")
 		os.Exit(1)
 	}
 

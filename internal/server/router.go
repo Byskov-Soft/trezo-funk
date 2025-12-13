@@ -5,8 +5,9 @@ import (
 	"log"
 	"net/http"
 
-	"trezo-funk/internal/server/api"
-	"trezo-funk/internal/server/api/process"
+	"trezo-funk/internal/server/api/admin"
+	"trezo-funk/internal/server/api/public"
+	"trezo-funk/internal/server/api/user"
 	"trezo-funk/internal/server/middleware"
 
 	"github.com/go-chi/chi/v5"
@@ -18,16 +19,16 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 	router.Use(middleware.CORS(s.cfg))
 
 	// Public routes (no authentication required)
-	router.Get("/health", api.Health(s.db))
+	router.Get("/health", public.Health(s.db))
 
 	// Auth login route (public, no authentication required)
 	router.Post("/api/auth/login", func(w http.ResponseWriter, r *http.Request) {
-		api.Login(s.db, s.cfg, s.jwtManager)(w, r)
+		user.Login(s.db, s.cfg, s.internalKeyManager, s.jwtManager)(w, r)
 	})
 
 	// Auth sign-up route (public, no authentication required)
 	router.Post("/api/auth/sign-up", func(w http.ResponseWriter, r *http.Request) {
-		api.SignUp(s.db, s.cfg)(w, r)
+		user.SignUp(s.db, s.cfg, s.internalKeyManager)(w, r)
 	})
 
 	// Block direct access to login function via /api/funk/login
@@ -51,13 +52,13 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 	// Funk route (handles authentication internally based on function type)
 	// Use closure to access internalKeyManager, jwtManager, and config at request time
 	router.Post("/api/funk/{function-name}", func(w http.ResponseWriter, r *http.Request) {
-		api.Funk(s.db, s.cfg, s.internalKeyManager, s.jwtManager)(w, r)
+		user.Funk(s.db, s.cfg, s.internalKeyManager, s.jwtManager)(w, r)
 	})
 
 	// Upload route (requires JWT authentication, handled in handler)
 	// Use closure to access jwtManager and config at request time
 	router.Post("/api/upload", func(w http.ResponseWriter, r *http.Request) {
-		api.Upload(s.db, s.cfg, s.jwtManager)(w, r)
+		user.Upload(s.db, s.cfg, s.internalKeyManager, s.jwtManager)(w, r)
 	})
 
 		// Protected routes (require authentication)
@@ -66,16 +67,16 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 			
 			// Use closure to access processManager and processRunner at request time
 			r.Post("/api/deploy", func(w http.ResponseWriter, r *http.Request) {
-				api.Deploy(s.db, s.processManager, s.processRunner)(w, r)
+				admin.Deploy(s.db, s.processManager, s.processRunner)(w, r)
 			})
 			
 			// Resource deletion endpoint (unified endpoint for functions and processes)
 			r.Delete("/api/resource/{name}/delete", func(w http.ResponseWriter, r *http.Request) {
 				if s.processManagementSvc == nil {
 					// Fallback to basic deletion if process management is not available
-					api.ResourceDelete(s.db, nil)(w, r)
+					admin.ResourceDelete(s.db, nil)(w, r)
 				} else {
-					api.ResourceDelete(s.db, s.processManagementSvc)(w, r)
+					admin.ResourceDelete(s.db, s.processManagementSvc)(w, r)
 				}
 			})
 			
@@ -89,7 +90,7 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 					}
 					return
 				}
-				process.ProcessStart(s.processManagementSvc)(w, r)
+				admin.ProcessStart(s.processManagementSvc)(w, r)
 			})
 			r.Post("/api/process/{function-name}/stop", func(w http.ResponseWriter, r *http.Request) {
 				if s.processManagementSvc == nil {
@@ -100,7 +101,7 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 					}
 					return
 				}
-				process.ProcessStop(s.processManagementSvc)(w, r)
+				admin.ProcessStop(s.processManagementSvc)(w, r)
 			})
 			r.Post("/api/process/{function-name}/disable", func(w http.ResponseWriter, r *http.Request) {
 				if s.processManagementSvc == nil {
@@ -111,7 +112,7 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 					}
 					return
 				}
-				process.ProcessDisable(s.processManagementSvc)(w, r)
+				admin.ProcessDisable(s.processManagementSvc)(w, r)
 			})
 			r.Post("/api/process/{function-name}/enable", func(w http.ResponseWriter, r *http.Request) {
 				if s.processManagementSvc == nil {
@@ -122,7 +123,7 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 					}
 					return
 				}
-				process.ProcessEnable(s.processManagementSvc)(w, r)
+				admin.ProcessEnable(s.processManagementSvc)(w, r)
 			})
 			r.Get("/api/status", func(w http.ResponseWriter, r *http.Request) {
 				if s.processManagementSvc == nil {
@@ -133,7 +134,7 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 					}
 					return
 				}
-				api.Status(s.processManagementSvc)(w, r)
+				admin.Status(s.processManagementSvc)(w, r)
 			})
 		})
 }

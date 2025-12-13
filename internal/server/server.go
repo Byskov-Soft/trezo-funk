@@ -8,6 +8,7 @@ import (
 
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/server/service/bouncemanager"
 	"trezo-funk/internal/server/service/deployer"
 	"trezo-funk/internal/server/service/internalkeymanager"
 	"trezo-funk/internal/server/service/jwtmanager"
@@ -37,6 +38,9 @@ func New(cfg *config.Config, db *database.DB) *Server {
 		db:     db,
 		cfg:    cfg,
 	}
+
+	// Initialize BounceManager singleton
+	bouncemanager.CreateBounceManager()
 
 	// Configure middleware
 	s.router.Use(middleware.RequestID)

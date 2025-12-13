@@ -152,12 +152,31 @@ wait_for_server() {
 
 # Main execution
 main() {
-    # Check for optional test name argument
-    TEST_NAME="${1:-}"
+    # Parse arguments
+    AUTO_FAILURE_GREP=false
+    TEST_NAME=""
+    
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            -a)
+                AUTO_FAILURE_GREP=true
+                shift
+                ;;
+            *)
+                if [ -z "$TEST_NAME" ]; then
+                    TEST_NAME="$1"
+                fi
+                shift
+                ;;
+        esac
+    done
     
     echo -e "${BLUE}Starting E2E test environment...${NC}"
     if [ -n "$TEST_NAME" ]; then
         echo -e "${YELLOW}Running single test: $TEST_NAME${NC}"
+    fi
+    if [ "$AUTO_FAILURE_GREP" = true ]; then
+        echo -e "${YELLOW}Auto failure grepping enabled${NC}"
     fi
     echo ""
     
@@ -255,27 +274,77 @@ main() {
     export SERVER_URL="$SERVER_URL"
     
     # Run Go e2e tests
-    if [ -n "$TEST_NAME" ]; then
-        # Run specific test
-        TEST_CMD="go test ./e2e-tests -run \"^${TEST_NAME}$\" -v"
-        echo -e "${BLUE}Running: $TEST_CMD${NC}"
-        if eval "$TEST_CMD"; then
-            echo ""
-            echo -e "${GREEN}✓ Test $TEST_NAME passed${NC}"
+    if [ "$AUTO_FAILURE_GREP" = true ]; then
+        # Create temp file for test output
+        TEST_OUTPUT_FILE="/tmp/trezo-funk-e2e-test-output-$(date +%s).log"
+        
+        TEST_EXIT_CODE=0
+        if [ -n "$TEST_NAME" ]; then
+            # Run specific test, redirecting output to file
+            TEST_CMD="go test ./e2e-tests -run \"^${TEST_NAME}$\" -v"
+            echo -e "${BLUE}Running: $TEST_CMD${NC}"
+            if eval "$TEST_CMD" > "$TEST_OUTPUT_FILE" 2>&1; then
+                echo ""
+                echo -e "${GREEN}✓ Test $TEST_NAME passed${NC}"
+            else
+                TEST_EXIT_CODE=$?
+                echo ""
+                echo -e "${RED}✗ Test $TEST_NAME failed${NC}"
+            fi
         else
-            echo ""
-            echo -e "${RED}✗ Test $TEST_NAME failed${NC}"
-            exit 1
+            # Run all tests, redirecting output to file
+            if go test ./e2e-tests/... -v > "$TEST_OUTPUT_FILE" 2>&1; then
+                echo ""
+                echo -e "${GREEN}✓ All E2E tests passed${NC}"
+            else
+                TEST_EXIT_CODE=$?
+                echo ""
+                echo -e "${RED}✗ E2E tests failed${NC}"
+            fi
+        fi
+        
+        # Display full test output
+        echo ""
+        echo -e "${BLUE}=== Full Test Output ===${NC}"
+        cat "$TEST_OUTPUT_FILE"
+        
+        # Display failures only
+        echo ""
+        echo -e "${BLUE}=== Failures Only ===${NC}"
+        if grep "FAIL:" "$TEST_OUTPUT_FILE" > /dev/null 2>&1; then
+            grep "FAIL:" "$TEST_OUTPUT_FILE"
+        else
+            echo -e "${GREEN}No failures found${NC}"
+        fi
+        
+        # Exit with test exit code
+        if [ $TEST_EXIT_CODE -ne 0 ]; then
+            exit $TEST_EXIT_CODE
         fi
     else
-        # Run all tests
-        if go test ./e2e-tests/... -v; then
-            echo ""
-            echo -e "${GREEN}✓ All E2E tests passed${NC}"
+        # Run tests normally without redirection
+        if [ -n "$TEST_NAME" ]; then
+            # Run specific test
+            TEST_CMD="go test ./e2e-tests -run \"^${TEST_NAME}$\" -v"
+            echo -e "${BLUE}Running: $TEST_CMD${NC}"
+            if eval "$TEST_CMD"; then
+                echo ""
+                echo -e "${GREEN}✓ Test $TEST_NAME passed${NC}"
+            else
+                echo ""
+                echo -e "${RED}✗ Test $TEST_NAME failed${NC}"
+                exit 1
+            fi
         else
-            echo ""
-            echo -e "${RED}✗ E2E tests failed${NC}"
-            exit 1
+            # Run all tests
+            if go test ./e2e-tests/... -v; then
+                echo ""
+                echo -e "${GREEN}✓ All E2E tests passed${NC}"
+            else
+                echo ""
+                echo -e "${RED}✗ E2E tests failed${NC}"
+                exit 1
+            fi
         fi
     fi
 }

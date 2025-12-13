@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -423,19 +424,20 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 		t.Fatalf("Expected status code 200 for first execution, got %d", funkResp1.StatusCode)
 	}
 
-	// Check if binary file exists in cache directory
+	// Check if binary file exists in cache directory inside container
 	cacheDir := "/tmp/trezo-funk"
 	pattern := fmt.Sprintf("%s/%d-*", cacheDir, deployResp.ID)
-	matches, err := filepath.Glob(pattern)
+	stdout, stderr, err := execInContainer(t, "sh", "-c", fmt.Sprintf("ls -1 %s 2>/dev/null | grep -v '\\.json$' || true", pattern))
 	if err != nil {
-		t.Fatalf("Failed to glob cache files: %v", err)
+		t.Fatalf("Failed to list cache files in container: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
 
-	// Filter out JSON files to find binary files
+	// Parse binary files from output (one per line, filter out JSON files)
 	var binaryFiles []string
-	for _, match := range matches {
-		if filepath.Ext(match) != ".json" {
-			binaryFiles = append(binaryFiles, match)
+	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
+		lineStr := string(bytes.TrimSpace(line))
+		if len(lineStr) > 0 && filepath.Ext(lineStr) != ".json" {
+			binaryFiles = append(binaryFiles, lineStr)
 		}
 	}
 
@@ -444,9 +446,15 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 	}
 
 	binaryPath := binaryFiles[0]
-	binaryInfo1, err := os.Stat(binaryPath)
+	// Get modification time using stat in container
+	stdout, stderr, err = execInContainer(t, "stat", "-c", "%Y", binaryPath)
 	if err != nil {
-		t.Fatalf("Failed to stat binary file: %v", err)
+		t.Fatalf("Failed to stat binary file in container: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
+	}
+	modTime1Str := string(bytes.TrimSpace([]byte(stdout)))
+	modTime1, err := strconv.ParseInt(modTime1Str, 10, 64)
+	if err != nil {
+		t.Fatalf("Failed to parse modification time: %v", err)
 	}
 
 	// Execute function second time
@@ -476,14 +484,19 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 	}
 
 	// Verify binary file is reused (modification time should not change)
-	binaryInfo2, err := os.Stat(binaryPath)
+	stdout, stderr, err = execInContainer(t, "stat", "-c", "%Y", binaryPath)
 	if err != nil {
-		t.Fatalf("Failed to stat binary file after second execution: %v", err)
+		t.Fatalf("Failed to stat binary file after second execution in container: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
+	}
+	modTime2Str := string(bytes.TrimSpace([]byte(stdout)))
+	modTime2, err := strconv.ParseInt(modTime2Str, 10, 64)
+	if err != nil {
+		t.Fatalf("Failed to parse modification time after second execution: %v", err)
 	}
 
-		if !binaryInfo1.ModTime().Equal(binaryInfo2.ModTime()) {
-		t.Errorf("Expected binary file to be reused (same modification time), got %v != %v",
-			binaryInfo1.ModTime(), binaryInfo2.ModTime())
+	if modTime1 != modTime2 {
+		t.Errorf("Expected binary file to be reused (same modification time), got %d != %d",
+			modTime1, modTime2)
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"trezo-funk/internal/binary"
+	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/internalkeymanager"
 )
@@ -109,7 +110,7 @@ func TestUnitStartProcess_Success(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	envVars := map[string]string{
 		"TEST_VAR": "test_value",
@@ -180,7 +181,7 @@ func TestUnitStartProcess_BinaryValidationFailure(t *testing.T) {
 
 	mockDB := &mockProcessManager{}
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	ctx := context.Background()
 	err = runner.StartProcess(ctx, 1, "test-function", binaryData, map[string]string{})
@@ -210,7 +211,7 @@ func TestUnitStartProcess_DatabaseUpdateFailure(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	ctx := context.Background()
 	err = runner.StartProcess(ctx, 1, "test-function", binaryData, map[string]string{})
@@ -242,7 +243,7 @@ func TestUnitStartProcess_InternalKeyFailure(t *testing.T) {
 	// Pass nil for internalKeyManager to simulate failure scenario
 	// Actually, we need to test when GetKey fails, but that's hard to simulate
 	// without modifying InternalKeyManager. For now, test with nil (which should work)
-	runner := New(mockDB, nil)
+	runner := New(mockDB, nil, createTestConfig())
 
 	ctx := context.Background()
 	// This should work even without internal key manager
@@ -271,7 +272,7 @@ func TestUnitStartProcess_EnvironmentVariables(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	envVars := map[string]string{
 		"CUSTOM_VAR": "custom_value",
@@ -319,7 +320,7 @@ func TestUnitStopProcess_Success(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	ctx := context.Background()
 	err := runner.StopProcess(ctx, 1, pid)
@@ -356,7 +357,7 @@ func TestUnitStopProcess_ProcessNotFound(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	ctx := context.Background()
 	err := runner.StopProcess(ctx, 1, nonExistentPID)
@@ -394,7 +395,7 @@ func TestUnitStopProcess_SignalFailure(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	ctx := context.Background()
 	err := runner.StopProcess(ctx, 1, pid)
@@ -429,7 +430,7 @@ func TestUnitStopProcess_DatabaseClearFailure(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	ctx := context.Background()
 	err := runner.StopProcess(ctx, 1, pid)
@@ -469,7 +470,7 @@ func TestUnitStopProcess_Timeout(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	runner := New(mockDB, ikm)
+	runner := New(mockDB, ikm, createTestConfig())
 
 	ctx := context.Background()
 	err := runner.StopProcess(ctx, 1, pid)
@@ -513,5 +514,14 @@ func createTestIgnoreTermScript(t *testing.T) string {
 		t.Fatalf("Failed to create test script: %v", err)
 	}
 	return scriptPath
+}
+
+// createTestConfig creates a test configuration with default values.
+func createTestConfig() *config.Config {
+	return &config.Config{
+		Server: config.ServerConfig{
+			Port: 8080,
+		},
+	}
 }
 

@@ -24,6 +24,8 @@ type FunctionRunner struct {
 	db                database.FunctionRepository
 	timeout           time.Duration
 	internalKeyManager *internalkeymanager.InternalKeyManager
+	serverPort        int
+	serverProtocol    string
 }
 
 // NewFunctionRunner creates a new FunctionRunner instance.
@@ -32,10 +34,16 @@ func NewFunctionRunner(db database.FunctionRepository, cfg *config.Config, ikm *
 	if timeout == 0 {
 		timeout = 30 * time.Second // Default fallback
 	}
+	port := cfg.Server.Port
+	if port == 0 {
+		port = 8080 // Default fallback
+	}
 	return &FunctionRunner{
 		db:                db,
 		timeout:           timeout,
 		internalKeyManager: ikm,
+		serverPort:        port,
+		serverProtocol:    "http", // Default to "http" for now, will support "https" when SSL is added
 	}
 }
 
@@ -214,13 +222,13 @@ func (fr *FunctionRunner) getFunctionEnvironment(ctx context.Context, functionID
 
 // readAndValidateOutput reads output file and validates it as JSON.
 func readAndValidateOutput(jsonOutPath, functionName string, functionID int) (string, error) {
-	// Read output from the output file
+		// Read output from the output file
 	outputData, err := os.ReadFile(jsonOutPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return "", &ExecutionError{
 				Type:    "Validation",
-				Message: fmt.Sprintf("function did not write output file (JSON_OUT=%s)", jsonOutPath),
+				Message: fmt.Sprintf("function did not write output file (SRV_JSON_OUT=%s)", jsonOutPath),
 			}
 		}
 		return "", &ExecutionError{
@@ -261,7 +269,7 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 		return "", err
 	}
 
-	// Get internal key and inject it as INTERNAL_KEY environment variable
+	// Get internal key and inject it as SRV_INTERNAL_KEY environment variable
 	if fr.internalKeyManager != nil {
 		internalKey, err := fr.internalKeyManager.GetKey(functionID, functionName)
 		if err != nil {
@@ -271,7 +279,7 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 				Err:     err,
 			}
 		}
-		envVars["INTERNAL_KEY"] = internalKey
+		envVars["SRV_INTERNAL_KEY"] = internalKey
 
 		// Release key after execution completes (use defer for cleanup)
 		defer fr.internalKeyManager.ReleaseKey(internalKey)
@@ -284,10 +292,10 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 	}
 	utils.Debug("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
 
-	// Execute the binary (function writes output to JSON_OUT file) with timeout
+	// Execute the binary (function writes output to SRV_JSON_OUT file) with timeout
 	if err := fr.runBinary(ctx, binaryPath, jsonPath, jsonOutPath, envVars); err != nil {
 		// Even if execution failed, try to read output file if it exists
-		// This allows functions to return error details in JSON_OUT
+		// This allows functions to return error details in SRV_JSON_OUT
 		if output, readErr := readAndValidateOutput(jsonOutPath, functionName, functionID); readErr == nil {
 			// Output file exists and is valid JSON, include it in the error
 			if execErr, ok := err.(*ExecutionError); ok {
@@ -311,7 +319,7 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 }
 
 // executeFunctionWithFilePath runs the binary with a file path as argument (not JSON).
-// The function must write its JSON output to the file specified in JSON_OUT environment variable.
+// The function must write its JSON output to the file specified in SRV_JSON_OUT environment variable.
 func (fr *FunctionRunner) executeFunctionWithFilePath(ctx context.Context, functionID int, binaryPath, filePath, jsonOutPath, functionName string) (string, error) {
 	// Ensure binary exists and is ready for execution
 	if err := fr.ensureBinaryReadyForExecution(functionID, binaryPath); err != nil {
@@ -324,7 +332,7 @@ func (fr *FunctionRunner) executeFunctionWithFilePath(ctx context.Context, funct
 		return "", err
 	}
 
-	// Get internal key and inject it as INTERNAL_KEY environment variable
+	// Get internal key and inject it as SRV_INTERNAL_KEY environment variable
 	if fr.internalKeyManager != nil {
 		internalKey, err := fr.internalKeyManager.GetKey(functionID, functionName)
 		if err != nil {
@@ -334,7 +342,7 @@ func (fr *FunctionRunner) executeFunctionWithFilePath(ctx context.Context, funct
 				Err:     err,
 			}
 		}
-		envVars["INTERNAL_KEY"] = internalKey
+		envVars["SRV_INTERNAL_KEY"] = internalKey
 
 		// Release key after execution completes (use defer for cleanup)
 		defer fr.internalKeyManager.ReleaseKey(internalKey)
@@ -347,10 +355,10 @@ func (fr *FunctionRunner) executeFunctionWithFilePath(ctx context.Context, funct
 	}
 	utils.Debug("Function '%s' (ID: %d) environment variables: %v", functionName, functionID, envKeys)
 
-	// Execute the binary with file path as argument (function writes output to JSON_OUT file) with timeout
+	// Execute the binary with file path as argument (function writes output to SRV_JSON_OUT file) with timeout
 	if err := fr.runBinary(ctx, binaryPath, filePath, jsonOutPath, envVars); err != nil {
 		// Even if execution failed, try to read output file if it exists
-		// This allows functions to return error details in JSON_OUT
+		// This allows functions to return error details in SRV_JSON_OUT
 		if output, readErr := readAndValidateOutput(jsonOutPath, functionName, functionID); readErr == nil {
 			// Output file exists and is valid JSON, include it in the error
 			if execErr, ok := err.(*ExecutionError); ok {
@@ -491,7 +499,7 @@ func (fr *FunctionRunner) checkExecutionResult(execCtx context.Context, waitErr 
 }
 
 // runBinary executes the binary with the given arguments and environment variables.
-// The function must write its JSON output to the file specified in JSON_OUT environment variable.
+// The function must write its JSON output to the file specified in SRV_JSON_OUT environment variable.
 // stdout/stderr are captured separately for logging purposes.
 // The execution is subject to a timeout configured in FunctionRunner.
 func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, jsonOutPath string, envVars map[string]string) error {
@@ -500,7 +508,7 @@ func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, j
 	defer cancel()
 
 	// Build environment variables slice for exec.Cmd
-	env := utils.BuildCommandEnvironment(envVars, jsonOutPath)
+	env := utils.BuildCommandEnvironment(envVars, jsonOutPath, fr.serverProtocol, fr.serverPort)
 
 	// Execute binary with environment variables set and timeout context
 	cmd := exec.CommandContext(execCtx, binaryPath, jsonPath)
@@ -510,7 +518,7 @@ func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, j
 	utils.Debug("Executing command: %s %s", binaryPath, jsonPath)
 	utils.Debug("Command path: %s", cmd.Path)
 	utils.Debug("Command args: %v", cmd.Args)
-	utils.Debug("JSON_OUT environment variable: %s", jsonOutPath)
+	utils.Debug("SRV_JSON_OUT environment variable: %s", jsonOutPath)
 	utils.Debug("Working directory: %s", cmd.Dir)
 	if cmd.Dir == "" {
 		if wd, err := os.Getwd(); err == nil {

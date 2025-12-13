@@ -59,14 +59,14 @@ func main() {
 		}
 	}
 
-	// Read INTERNAL_KEY if available
-	internalKey := os.Getenv("INTERNAL_KEY")
+	// Read SRV_INTERNAL_KEY if available
+	internalKey := os.Getenv("SRV_INTERNAL_KEY")
 	internalKeyLength := 0
 	if internalKey != "" {
 		internalKeyLength = len(internalKey)
 	} else {
-		// Log to stderr if INTERNAL_KEY is missing (for debugging)
-		fmt.Fprintf(os.Stderr, "WARNING: INTERNAL_KEY environment variable is not set\n")
+		// Log to stderr if SRV_INTERNAL_KEY is missing (for debugging)
+		fmt.Fprintf(os.Stderr, "WARNING: SRV_INTERNAL_KEY environment variable is not set\n")
 	}
 
 	// Create output structure
@@ -87,10 +87,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Write output to file specified in JSON_OUT environment variable
-	jsonOutPath := os.Getenv("JSON_OUT")
+	// Write output to file specified in SRV_JSON_OUT environment variable
+	jsonOutPath := os.Getenv("SRV_JSON_OUT")
 	if jsonOutPath == "" {
-		fmt.Fprintf(os.Stderr, "JSON_OUT environment variable is not set\n")
+		fmt.Fprintf(os.Stderr, "SRV_JSON_OUT environment variable is not set\n")
 		os.Exit(1)
 	}
 

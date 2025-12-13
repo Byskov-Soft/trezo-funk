@@ -192,7 +192,7 @@ Functions deployed to trezo-funk must:
 1. Be standalone Go binaries (compiled executables)
 2. Accept a JSON file path as the first command-line argument (`os.Args[1]`) containing the input data
 3. Read environment variables from the process environment (`os.Environ()`)
-4. Write valid JSON output to the file specified in the `JSON_OUT` environment variable
+4. Write valid JSON output to the file specified in the `SRV_JSON_OUT` environment variable
 
 ### Function Execution Contract
 
@@ -200,13 +200,17 @@ When trezo-funk executes your function, it:
 
 1. **Passes input data**: The input JSON is written to a temporary file, and the file path is passed as the first command-line argument (`os.Args[1]`)
 2. **Sets environment variables**:
-   - `JSON_OUT`: The path where your function must write its JSON output
-   - `INTERNAL_KEY`: A cryptographically secure 64-character hex key automatically injected for function-to-function calls (available to all functions)
+   - `SRV_JSON_OUT`: The path where your function must write its JSON output
+   - `SRV_INTERNAL_KEY`: A cryptographically secure 64-character hex key automatically injected for function-to-function calls (available to all functions)
+   - `SRV_PROTOCOL`: Server protocol (currently "http", will support "https" when SSL is added)
+   - `SRV_PORT`: Server listening port (from `SERVER_PORT` config, default 8080)
    - Any custom environment variables configured during deployment
-3. **Expects output**: Your function must write valid JSON to the file specified in `JSON_OUT`
+3. **Expects output**: Your function must write valid JSON to the file specified in `SRV_JSON_OUT`
 4. **Validates output**: The runner validates that the output file contains valid JSON
 
-**Important**: Your function **must** write to the file specified in `JSON_OUT`. Writing to stdout will not work - the runner reads the output from the `JSON_OUT` file.
+**Important**: Your function **must** write to the file specified in `SRV_JSON_OUT`. Writing to stdout will not work - the runner reads the output from the `SRV_JSON_OUT` file.
+
+**Note**: When making function-to-function calls, use the `INTERNAL_KEY` HTTP header (not `SRV_INTERNAL_KEY`). The `SRV_` prefix is only for environment variable names to distinguish server-provided variables.
 
 ## Recommended Repository Structure
 
@@ -831,11 +835,11 @@ func ReadInput(path string) (map[string]interface{}, error) {
     return result, nil
 }
 
-// WriteOutput writes JSON output to the file specified in JSON_OUT environment variable
+// WriteOutput writes JSON output to the file specified in SRV_JSON_OUT environment variable
 func WriteOutput(data interface{}) error {
-    jsonOutPath := os.Getenv("JSON_OUT")
+    jsonOutPath := os.Getenv("SRV_JSON_OUT")
     if jsonOutPath == "" {
-        return fmt.Errorf("JSON_OUT environment variable is not set")
+        return fmt.Errorf("SRV_JSON_OUT environment variable is not set")
     }
 
     outputJSON, err := json.Marshal(data)

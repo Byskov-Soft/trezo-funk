@@ -139,11 +139,19 @@ All metadata variables use the `META_` prefix to distinguish them from user-defi
   - **Purpose**: Adds a prefix to log messages from function execution
   - **Usage**: Passed to functions/processes as an environment variable
 
-### Automatic Environment Variables
+### Server-Provided Environment Variables (SRV\_ prefix)
 
-The following environment variables are automatically injected into all function executions (both regular functions and long-running processes):
+The following environment variables are automatically injected into all function executions (both regular functions and long-running processes). All server-provided variables use the `SRV_` prefix to distinguish them from user-defined and metadata variables:
 
-- `INTERNAL_KEY` - A cryptographically secure 64-character hexadecimal key for function-to-function calls
+- `SRV_JSON_OUT` - Path to the output file where your function must write its JSON response
+
+  - **Required**: Yes - your function must write its output to this file
+  - **Format**: Absolute file path (e.g., `/tmp/trezo-funk/123-1234567890-abc123.json`)
+  - **Purpose**: Specifies where functions must write their JSON output
+  - **Note**: Writing to stdout or stderr will not work - the runner only reads from this file
+
+- `SRV_INTERNAL_KEY` - A cryptographically secure 64-character hexadecimal key for function-to-function calls
+
   - Automatically generated and injected at execution time
   - Unique per execution (keys are pooled and reused after execution completes)
   - For regular functions: Key is released after execution completes
@@ -151,7 +159,40 @@ The following environment variables are automatically injected into all function
   - **Purpose**: Enables secure function-to-function calls without exposing management API keys
   - **Format**: 64-character hexadecimal string (e.g., `a1b2c3d4e5f6...`)
   - **Note**: Pool size is fixed at 50 keys (not configurable)
-  - **Usage for Internal Functions**: When calling an internal function, provide this key in the `INTERNAL_KEY` header or `Authorization: Bearer <internal-key>` header
+  - **Usage for Internal Functions**: When calling an internal function, provide this key in the `INTERNAL_KEY` HTTP header (not `SRV_INTERNAL_KEY`) or `Authorization: Bearer <SRV_INTERNAL_KEY>` header
+  - **Important**: The HTTP header name is `INTERNAL_KEY` (not `SRV_INTERNAL_KEY`). The `SRV_` prefix is only for environment variable names.
+
+- `SRV_PROTOCOL` - Server protocol for constructing function-to-function call URLs
+
+  - **Default**: `"http"` (will support `"https"` when SSL is added)
+  - **Purpose**: Enables functions to construct server URLs for function-to-function calls
+  - **Usage**: Combine with `SRV_PORT` to build server URLs (host is always "localhost")
+
+- `SRV_PORT` - Server listening port for constructing function-to-function call URLs
+  - **Default**: `8080` (from `SERVER_PORT` config)
+  - **Purpose**: Enables functions to construct server URLs for function-to-function calls
+  - **Usage**: Combine with `SRV_PROTOCOL` to build server URLs (host is always "localhost")
+
+**Constructing Server URLs:**
+
+Functions and processes can construct server URLs using `SRV_PROTOCOL` and `SRV_PORT`:
+
+- **Go Example:**
+
+  ```go
+  protocol := os.Getenv("SRV_PROTOCOL")
+  port := os.Getenv("SRV_PORT")
+  serverURL := fmt.Sprintf("%s://localhost:%s", protocol, port)
+  ```
+
+- **JavaScript/Node.js Example:**
+  ```javascript
+  const protocol = process.env.SRV_PROTOCOL;
+  const port = process.env.SRV_PORT;
+  const serverURL = `${protocol}://localhost:${port}`;
+  ```
+
+**Note:** The host is always "localhost" for function-to-function calls since functions/processes run in the same container/process as the server.
 
 ## Development vs Production
 

@@ -34,7 +34,7 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 	calleeEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Configure process to wait 2 seconds, then make call
-	// Output file will be in /tmp/trezo-funk (mounted in Docker)
+	// Output file will be in /tmp/trezo-funk (inside container)
 	outputPath := fmt.Sprintf("/tmp/trezo-funk/process-caller-%s-%d.json", callerName, time.Now().UnixNano())
 	callDataJSON := `{"message":"hello from process caller","value":456}`
 	// Build environment variables as a map and marshal to JSON to properly escape values
@@ -70,8 +70,8 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 			resp.Body.Close()
 		}
 
-		// Clean up output file
-		os.Remove(outputPath)
+		// Clean up output file in container
+		execInContainer(t, "rm", "-f", outputPath)
 
 		// Clean up database
 		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
@@ -142,11 +142,12 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 	// Wait for process to make the call (timeout is 2 seconds, wait a bit more)
 	time.Sleep(3 * time.Second)
 
-	// Read the output file
-	outputData, err := os.ReadFile(outputPath)
+	// Read the output file from inside the container
+	stdout, stderr, err := execInContainer(t, "cat", outputPath)
 	if err != nil {
-		t.Fatalf("Failed to read process output file: %v", err)
+		t.Fatalf("Failed to read process output file from container: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
+	outputData := []byte(stdout)
 
 	// Parse response JSON
 	var processResponse CallResponse
@@ -255,8 +256,8 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 			resp.Body.Close()
 		}
 
-		// Clean up output files
-		os.Remove(outputPath1)
+		// Clean up output files in container
+		execInContainer(t, "rm", "-f", outputPath1)
 
 		// Clean up database
 		_, _ = db.Pool.Exec(ctx, "DELETE FROM function WHERE name = $1", calleeName)
@@ -317,11 +318,12 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	// Wait for process to make the first call (timeout is 2 seconds)
 	time.Sleep(3 * time.Second)
 
-	// Read the first output file
-	outputData1, err := os.ReadFile(outputPath1)
+	// Read the first output file from inside the container
+	stdout1, stderr1, err := execInContainer(t, "cat", outputPath1)
 	if err != nil {
-		t.Fatalf("Failed to read first process output file: %v", err)
+		t.Fatalf("Failed to read first process output file from container: %v (stdout: %s, stderr: %s)", err, stdout1, stderr1)
 	}
+	outputData1 := []byte(stdout1)
 
 	var processResponse1 CallResponse
 	if err := json.Unmarshal(outputData1, &processResponse1); err != nil {
@@ -394,11 +396,12 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	// Wait for process to make the second call (timeout is 2 seconds, wait a bit more)
 	time.Sleep(4 * time.Second)
 
-	// Read the second output file
-	outputData2, err := os.ReadFile(outputPath2)
+	// Read the second output file from inside the container
+	stdout2, stderr2, err := execInContainer(t, "cat", outputPath2)
 	if err != nil {
-		t.Fatalf("Failed to read second process output file: %v", err)
+		t.Fatalf("Failed to read second process output file from container: %v (stdout: %s, stderr: %s)", err, stdout2, stderr2)
 	}
+	outputData2 := []byte(stdout2)
 
 	var processResponse2 CallResponse
 	if err := json.Unmarshal(outputData2, &processResponse2); err != nil {

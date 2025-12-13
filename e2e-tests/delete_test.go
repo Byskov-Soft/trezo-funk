@@ -11,8 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -87,15 +85,23 @@ func TestDelete_Success_E2E(t *testing.T) {
 		t.Fatalf("Expected status code 200 for funk execution, got %d", funkResp.StatusCode)
 	}
 
-	// Verify cached files exist
+	// Verify cached files exist in container
 	cacheDir := "/tmp/trezo-funk"
 	pattern := fmt.Sprintf("%s/%d-*", cacheDir, functionID)
-	matches, err := filepath.Glob(pattern)
+	stdout, stderr, err := execInContainer(t, "sh", "-c", fmt.Sprintf("ls -1 %s 2>/dev/null || true", pattern))
 	if err != nil {
-		t.Fatalf("Failed to glob cache files: %v", err)
+		t.Fatalf("Failed to list cache files: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
-
-	if len(matches) == 0 {
+	
+	// Count non-empty lines
+	fileCount := 0
+	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
+		if len(bytes.TrimSpace(line)) > 0 {
+			fileCount++
+		}
+	}
+	
+	if fileCount == 0 {
 		t.Fatalf("Expected cached files to exist, found none matching pattern: %s", pattern)
 	}
 
@@ -155,14 +161,22 @@ func TestDelete_Success_E2E(t *testing.T) {
 		t.Errorf("Expected 0 environment variables after deletion, got %d", len(envVarsAfter))
 	}
 
-	// Verify cached files are deleted
-	matchesAfter, err := filepath.Glob(pattern)
+	// Verify cached files are deleted in container
+	stdout, stderr, err = execInContainer(t, "sh", "-c", fmt.Sprintf("ls -1 %s 2>/dev/null || true", pattern))
 	if err != nil {
-		t.Fatalf("Failed to glob cache files after deletion: %v", err)
+		t.Fatalf("Failed to list cache files after deletion: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
-
-	if len(matchesAfter) != 0 {
-		t.Errorf("Expected all cached files to be deleted, found %d files: %v", len(matchesAfter), matchesAfter)
+	
+	// Count non-empty lines
+	fileCountAfter := 0
+	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
+		if len(bytes.TrimSpace(line)) > 0 {
+			fileCountAfter++
+		}
+	}
+	
+	if fileCountAfter != 0 {
+		t.Errorf("Expected all cached files to be deleted, found %d files: %s", fileCountAfter, stdout)
 	}
 }
 
@@ -247,46 +261,76 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 
 	functionID := deployResp.ID
 
-	// Create multiple cached files manually
+	// Create multiple cached files manually inside the container
 	cacheDir := "/tmp/trezo-funk"
-	if err := os.MkdirAll(cacheDir, 0755); err != nil {
-		t.Fatalf("Failed to create cache directory: %v", err)
+	
+	// Ensure cache directory exists in container
+	_, _, err = execInContainer(t, "mkdir", "-p", cacheDir)
+	if err != nil {
+		t.Fatalf("Failed to create cache directory in container: %v", err)
 	}
 
 	// Create multiple binary files with different timestamps
 	timestamps := []int64{1234567890, 1234567891, 1234567892}
 	for _, ts := range timestamps {
-		binaryPath := filepath.Join(cacheDir, fmt.Sprintf("%d-%d", functionID, ts))
-		jsonPath := filepath.Join(cacheDir, fmt.Sprintf("%d-%d.json", functionID, ts))
+		binaryPath := fmt.Sprintf("%s/%d-%d", cacheDir, functionID, ts)
+		jsonPath := fmt.Sprintf("%s/%d-%d.json", cacheDir, functionID, ts)
 
-		if err := os.WriteFile(binaryPath, []byte("test binary"), 0755); err != nil {
-			t.Fatalf("Failed to create test binary file: %v", err)
+		// Create binary file using echo and redirect (Alpine doesn't have printf by default)
+		stdout, stderr, err := execInContainer(t, "sh", "-c", fmt.Sprintf("echo -n 'test binary' > %s", binaryPath))
+		if err != nil {
+			t.Fatalf("Failed to create test binary file %s: %v (stdout: %s, stderr: %s)", binaryPath, err, stdout, stderr)
 		}
-		if err := os.WriteFile(jsonPath, []byte("{}"), 0644); err != nil {
-			t.Fatalf("Failed to create test JSON file: %v", err)
+		
+		// Set executable permission
+		_, _, err = execInContainer(t, "chmod", "755", binaryPath)
+		if err != nil {
+			t.Fatalf("Failed to set permissions on binary file %s: %v", binaryPath, err)
+		}
+		
+		// Create JSON file
+		stdout, stderr, err = execInContainer(t, "sh", "-c", fmt.Sprintf("echo -n '{}' > %s", jsonPath))
+		if err != nil {
+			t.Fatalf("Failed to create test JSON file %s: %v (stdout: %s, stderr: %s)", jsonPath, err, stdout, stderr)
 		}
 	}
 
 	// Create files for a different function ID to verify they're not affected
 	otherFunctionID := functionID + 1000
-	otherBinaryPath := filepath.Join(cacheDir, fmt.Sprintf("%d-1234567890", otherFunctionID))
-	otherJSONPath := filepath.Join(cacheDir, fmt.Sprintf("%d-1234567890.json", otherFunctionID))
-	if err := os.WriteFile(otherBinaryPath, []byte("other binary"), 0755); err != nil {
-		t.Fatalf("Failed to create other binary file: %v", err)
-	}
-	if err := os.WriteFile(otherJSONPath, []byte("{}"), 0644); err != nil {
-		t.Fatalf("Failed to create other JSON file: %v", err)
-	}
-
-	// Verify all files exist before deletion
-	pattern := fmt.Sprintf("%s/%d-*", cacheDir, functionID)
-	matches, err := filepath.Glob(pattern)
+	otherBinaryPath := fmt.Sprintf("%s/%d-1234567890", cacheDir, otherFunctionID)
+	otherJSONPath := fmt.Sprintf("%s/%d-1234567890.json", cacheDir, otherFunctionID)
+	
+	stdout, stderr, err := execInContainer(t, "sh", "-c", fmt.Sprintf("echo -n 'other binary' > %s", otherBinaryPath))
 	if err != nil {
-		t.Fatalf("Failed to glob cache files: %v", err)
+		t.Fatalf("Failed to create other binary file: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
+	}
+	_, _, err = execInContainer(t, "chmod", "755", otherBinaryPath)
+	if err != nil {
+		t.Fatalf("Failed to set permissions on other binary file: %v", err)
+	}
+	
+	stdout, stderr, err = execInContainer(t, "sh", "-c", fmt.Sprintf("echo -n '{}' > %s", otherJSONPath))
+	if err != nil {
+		t.Fatalf("Failed to create other JSON file: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
 
-	if len(matches) != 6 { // 3 binaries + 3 JSON files
-		t.Errorf("Expected 6 cached files before deletion, found %d: %v", len(matches), matches)
+	// Verify all files exist before deletion using ls in container
+	pattern := fmt.Sprintf("%s/%d-*", cacheDir, functionID)
+	stdout, stderr, err = execInContainer(t, "sh", "-c", fmt.Sprintf("ls -1 %s", pattern))
+	if err != nil {
+		t.Fatalf("Failed to list cache files: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
+	}
+	
+	// Count non-empty lines (each file is one line)
+	fileCount := 0
+	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
+		if len(bytes.TrimSpace(line)) > 0 {
+			fileCount++
+		}
+	}
+	
+	if fileCount != 6 { // 3 binaries + 3 JSON files
+		t.Errorf("Expected 6 cached files before deletion, found %d. Files: %s", fileCount, stdout)
 	}
 
 	// Delete function
@@ -309,27 +353,36 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 		t.Fatalf("Expected status code 200, got %d. Response: %s", deleteResp.StatusCode, string(body))
 	}
 
-	// Verify all matching files are deleted
-	matchesAfter, err := filepath.Glob(pattern)
+	// Verify all matching files are deleted using ls in container
+	stdout, stderr, err = execInContainer(t, "sh", "-c", fmt.Sprintf("ls -1 %s 2>/dev/null || true", pattern))
 	if err != nil {
-		t.Fatalf("Failed to glob cache files after deletion: %v", err)
+		t.Fatalf("Failed to list cache files after deletion: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
-
-	if len(matchesAfter) != 0 {
-		t.Errorf("Expected all cached files to be deleted, found %d files: %v", len(matchesAfter), matchesAfter)
+	
+	// Count non-empty lines
+	fileCountAfter := 0
+	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
+		if len(bytes.TrimSpace(line)) > 0 {
+			fileCountAfter++
+		}
+	}
+	
+	if fileCountAfter != 0 {
+		t.Errorf("Expected all cached files to be deleted, found %d files: %s", fileCountAfter, stdout)
 	}
 
 	// Verify files for other function ID are not affected
-	if _, err := os.Stat(otherBinaryPath); os.IsNotExist(err) {
+	stdout, stderr, err = execInContainer(t, "test", "-f", otherBinaryPath)
+	if err != nil {
 		t.Error("Other function's binary file should not be deleted")
 	}
-	if _, err := os.Stat(otherJSONPath); os.IsNotExist(err) {
+	stdout, stderr, err = execInContainer(t, "test", "-f", otherJSONPath)
+	if err != nil {
 		t.Error("Other function's JSON file should not be deleted")
 	}
 
 	// Clean up other function's files
-	os.Remove(otherBinaryPath)
-	os.Remove(otherJSONPath)
+	execInContainer(t, "rm", "-f", otherBinaryPath, otherJSONPath)
 }
 
 // TestDelete_RunningProcess_E2E tests deletion of a long-running process

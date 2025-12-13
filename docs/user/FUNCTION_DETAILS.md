@@ -24,7 +24,7 @@ Only the value of the `data` field is written to the file. For example, if a cli
 
 ### Output Payload
 
-Your function must write its response as valid JSON to the file specified in the `JSON_OUT` environment variable. The output can be any valid JSON structure — there are no required fields or specific format constraints.
+Your function must write its response as valid JSON to the file specified in the `SRV_JSON_OUT` environment variable. The output can be any valid JSON structure — there are no required fields or specific format constraints.
 
 **Output JSON Structure:**
 
@@ -58,7 +58,7 @@ You have complete freedom in your output structure. Common patterns include:
   }
   ```
 
-**Important:** Your function must write to the file specified in `JSON_OUT`. Writing to stdout or stderr will not work — the runner only reads from the `JSON_OUT` file.
+**Important:** Your function must write to the file specified in `SRV_JSON_OUT`. Writing to stdout or stderr will not work — the runner only reads from the `SRV_JSON_OUT` file.
 
 ## Invoking Other Functions
 
@@ -66,16 +66,18 @@ Functions can call other functions by making HTTP requests to the trezo-funk API
 
 ### Authentication
 
-When a function calls another function, it must use the `INTERNAL_KEY` environment variable for authentication. This key is automatically provided to all functions at execution time and is valid only while the function is running.
+When a function calls another function, it must use the `SRV_INTERNAL_KEY` environment variable for authentication. This key is automatically provided to all functions at execution time and is valid only while the function is running.
+
+**Important:** The HTTP header name is `INTERNAL_KEY` (not `SRV_INTERNAL_KEY`). The `SRV_` prefix is only for environment variable names to distinguish server-provided variables.
 
 **Request Headers:**
 
 ```
 Content-Type: application/json
-INTERNAL_KEY: <value from INTERNAL_KEY environment variable>
+INTERNAL_KEY: <value from SRV_INTERNAL_KEY environment variable>
 ```
 
-Alternatively, you can use the `Authorization: Bearer <INTERNAL_KEY>` header format.
+Alternatively, you can use the `Authorization: Bearer <SRV_INTERNAL_KEY>` header format.
 
 ### Request Format
 
@@ -106,8 +108,39 @@ Mark functions as internal (`INTERNAL=true` during deployment) when they should 
 ## Best Practices
 
 1. **Parse the JSON file directly** — the file contains your payload data without any wrapper (trezo-funk extracts the `data` field before writing to the file)
-2. **Always write valid JSON** to the `JSON_OUT` file for your output
+2. **Always write valid JSON** to the `SRV_JSON_OUT` file for your output
 3. **Use invoke-and-forget** for function-to-function calls when possible
 4. **Create internal functions** for infrastructure and backend services
 5. **Handle errors gracefully** when invoking other functions — don't let their failures break your function
-6. **Never expose `INTERNAL_KEY`** in your function's output — it's sensitive and only for function-to-function authentication
+6. **Never expose `SRV_INTERNAL_KEY`** in your function's output — it's sensitive and only for function-to-function authentication
+
+## Server-Provided Environment Variables
+
+The server automatically provides the following environment variables to all functions:
+
+- `SRV_JSON_OUT` - Path to the output file where your function must write its JSON response
+- `SRV_INTERNAL_KEY` - Cryptographically secure key for function-to-function authentication (valid only while the function is running)
+- `SRV_PROTOCOL` - Server protocol (currently "http", will support "https" when SSL is added)
+- `SRV_PORT` - Server listening port (from `SERVER_PORT` config, default 8080)
+
+### Constructing Server URLs
+
+Functions can construct server URLs for function-to-function calls using `SRV_PROTOCOL` and `SRV_PORT`:
+
+**Go Example:**
+
+```go
+protocol := os.Getenv("SRV_PROTOCOL")
+port := os.Getenv("SRV_PORT")
+serverURL := fmt.Sprintf("%s://localhost:%s", protocol, port)
+```
+
+**JavaScript/Node.js Example:**
+
+```javascript
+const protocol = process.env.SRV_PROTOCOL;
+const port = process.env.SRV_PORT;
+const serverURL = `${protocol}://localhost:${port}`;
+```
+
+**Note:** The host is always "localhost" for function-to-function calls since functions run in the same container/process as the server.

@@ -21,7 +21,9 @@ Since processes cannot be invoked with payloads, all input must be provided thro
 
 ## Invoking Functions
 
-Processes can call functions via `POST /api/funk/{function-name}` with JSON body `{"data": {...}}` and `INTERNAL_KEY` header (or `Authorization: Bearer <INTERNAL_KEY>`). All processes automatically receive `INTERNAL_KEY` (a cryptographically secure key valid only while the process is running).
+Processes can call functions via `POST /api/funk/{function-name}` with JSON body `{"data": {...}}` and `INTERNAL_KEY` header (or `Authorization: Bearer <SRV_INTERNAL_KEY>`). All processes automatically receive `SRV_INTERNAL_KEY` (a cryptographically secure key valid only while the process is running).
+
+**Important:** The HTTP header name is `INTERNAL_KEY` (not `SRV_INTERNAL_KEY`). The `SRV_` prefix is only for environment variable names to distinguish server-provided variables.
 
 Since processes are long-running, call-and-wait is acceptable when you need the response. Event listeners should use invoke-and-forget to handle high-frequency events without blocking.
 
@@ -38,5 +40,35 @@ Processes start automatically on deployment and can be managed via lifecycle end
 3. **Call-and-wait is acceptable for processes** — unlike regular functions, processes can wait for responses when needed
 4. **Create internal functions** for infrastructure services called by processes
 5. **Handle errors gracefully** — don't let function failures crash your process
-6. **Never expose `INTERNAL_KEY`** in logs or output
+6. **Never expose `SRV_INTERNAL_KEY`** in logs or output
 7. **Design for resilience** — handle restarts gracefully and recover from failures
+
+## Server-Provided Environment Variables
+
+The server automatically provides the following environment variables to all processes:
+
+- `SRV_INTERNAL_KEY` - Cryptographically secure key for function-to-function authentication (valid only while the process is running)
+- `SRV_PROTOCOL` - Server protocol (currently "http", will support "https" when SSL is added)
+- `SRV_PORT` - Server listening port (from `SERVER_PORT` config, default 8080)
+
+### Constructing Server URLs
+
+Processes can construct server URLs for function-to-function calls using `SRV_PROTOCOL` and `SRV_PORT`:
+
+**Go Example:**
+
+```go
+protocol := os.Getenv("SRV_PROTOCOL")
+port := os.Getenv("SRV_PORT")
+serverURL := fmt.Sprintf("%s://localhost:%s", protocol, port)
+```
+
+**JavaScript/Node.js Example:**
+
+```javascript
+const protocol = process.env.SRV_PROTOCOL;
+const port = process.env.SRV_PORT;
+const serverURL = `${protocol}://localhost:${port}`;
+```
+
+**Note:** The host is always "localhost" for function-to-function calls since processes run in the same container/process as the server.

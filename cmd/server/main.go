@@ -60,7 +60,7 @@ func main() {
 	}
 
 	// Create process runner and scheduler
-	processRunner := processrunner.New(db, internalKeyManager)
+	processRunner := processrunner.New(db, internalKeyManager, cfg)
 	processScheduler := scheduler.New(db, processRunner, cfg)
 
 	// Create and start HTTP server

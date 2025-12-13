@@ -23,7 +23,7 @@ func TestUnitBuildCommandEnvironment(t *testing.T) {
 	}
 	jsonOutPath := "/tmp/output.json"
 
-	env := BuildCommandEnvironment(envVars, jsonOutPath)
+	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080)
 
 	// Verify environment includes original environment
 	foundTestVar := false
@@ -55,39 +55,87 @@ func TestUnitBuildCommandEnvironment(t *testing.T) {
 		t.Error("Expected to find CUSTOM_VAR2 in environment")
 	}
 
-	// Verify JSON_OUT is included
+	// Verify SRV_JSON_OUT is included
 	foundJSONOut := false
 	for _, e := range env {
-		if e == "JSON_OUT=/tmp/output.json" {
+		if e == "SRV_JSON_OUT=/tmp/output.json" {
 			foundJSONOut = true
 			break
 		}
 	}
 	if !foundJSONOut {
-		t.Error("Expected to find JSON_OUT in environment")
+		t.Error("Expected to find SRV_JSON_OUT in environment")
+	}
+
+	// Verify SRV_PROTOCOL is included
+	foundProtocol := false
+	for _, e := range env {
+		if e == "SRV_PROTOCOL=http" {
+			foundProtocol = true
+			break
+		}
+	}
+	if !foundProtocol {
+		t.Error("Expected to find SRV_PROTOCOL in environment")
+	}
+
+	// Verify SRV_PORT is included
+	foundPort := false
+	for _, e := range env {
+		if e == "SRV_PORT=8080" {
+			foundPort = true
+			break
+		}
+	}
+	if !foundPort {
+		t.Error("Expected to find SRV_PORT in environment")
 	}
 }
 
 func TestUnitBuildCommandEnvironment_EmptyEnvVars(t *testing.T) {
 	jsonOutPath := "/tmp/output.json"
 
-	env := BuildCommandEnvironment(map[string]string{}, jsonOutPath)
+	env := BuildCommandEnvironment(map[string]string{}, jsonOutPath, "http", 8080)
 
-	// Should still include system environment and JSON_OUT
+	// Should still include system environment and SRV_* variables
 	if len(env) == 0 {
 		t.Error("Expected environment to include at least system environment variables")
 	}
 
-	// Verify JSON_OUT is included
+	// Verify SRV_JSON_OUT is included
 	foundJSONOut := false
 	for _, e := range env {
-		if e == "JSON_OUT=/tmp/output.json" {
+		if e == "SRV_JSON_OUT=/tmp/output.json" {
 			foundJSONOut = true
 			break
 		}
 	}
 	if !foundJSONOut {
-		t.Error("Expected to find JSON_OUT in environment")
+		t.Error("Expected to find SRV_JSON_OUT in environment")
+	}
+
+	// Verify SRV_PROTOCOL is included
+	foundProtocol := false
+	for _, e := range env {
+		if e == "SRV_PROTOCOL=http" {
+			foundProtocol = true
+			break
+		}
+	}
+	if !foundProtocol {
+		t.Error("Expected to find SRV_PROTOCOL in environment")
+	}
+
+	// Verify SRV_PORT is included
+	foundPort := false
+	for _, e := range env {
+		if e == "SRV_PORT=8080" {
+			foundPort = true
+			break
+		}
+	}
+	if !foundPort {
+		t.Error("Expected to find SRV_PORT in environment")
 	}
 }
 
@@ -101,7 +149,7 @@ func TestUnitBuildCommandEnvironment_OverridesSystemEnv(t *testing.T) {
 	}
 	jsonOutPath := "/tmp/output.json"
 
-	env := BuildCommandEnvironment(envVars, jsonOutPath)
+	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080)
 
 	// Verify custom value is used (should appear later in the slice, overriding system value)
 	foundCustom := false

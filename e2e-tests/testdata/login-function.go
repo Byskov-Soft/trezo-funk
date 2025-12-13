@@ -67,10 +67,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Write output to file specified in JSON_OUT environment variable
-	jsonOutPath := os.Getenv("JSON_OUT")
+	// Write output to file specified in SRV_JSON_OUT environment variable
+	jsonOutPath := os.Getenv("SRV_JSON_OUT")
 	if jsonOutPath == "" {
-		fmt.Fprintf(os.Stderr, "JSON_OUT environment variable is not set\n")
+		fmt.Fprintf(os.Stderr, "SRV_JSON_OUT environment variable is not set\n")
 		os.Exit(1)
 	}
 
