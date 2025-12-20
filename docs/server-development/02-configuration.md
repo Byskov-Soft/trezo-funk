@@ -1,7 +1,6 @@
 # Server Configuration
 
-The server is configured via environment variables. This document highlights key server-side configurations. For a complete list of all variables, see [Environment Variables](../../environment-variables.md).
-
+The server is configured via environment variables. This document highlights key server-side configurations.
 ## Core Configuration
 
 | Variable | Description | Default | Required |
