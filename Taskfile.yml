@@ -67,7 +67,7 @@ tasks:
       - docker-compose stop trezo-funk-postgres
 
   validate:
-    desc: Validate a binary for trezo-funk compatibility
+    desc: Validate a binary for trezo-funk compatibility - "task validate -- <path-to-binary>"
     cmds:
       - go run ./cmd/validate {{.CLI_ARGS}}
 
