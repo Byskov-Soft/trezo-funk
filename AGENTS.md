@@ -25,21 +25,22 @@ Keep this managed block so 'openspec update' can refresh the instructions.
 This project uses shell scripts to orchestrate test environments. To run tests:
 
 ```bash
-# Run component tests (requires Docker for database)
-./bin/test.sh
+# Run unit tests
+./bin/test-unit.sh
 
-# Run end-to-end tests (requires Docker for full stack)
+# Run integrations tests - uses docker-compose-test.yml (database only)
+./bin/test-integration.sh
+
+# Run end-to-end tests - uses docker-compose-test.yml
 ./bin/test-e2e.sh
 ```
 
-These scripts handle the complete test lifecycle:
+Integration/e2e test lifecycle:
 
-- Starting test database and services via docker-compose-test.yml
+- Starting test database and/or services via docker-compose-test.yml
 - Waiting for services to be ready
 - Running tests with proper environment configuration
 - Cleaning up containers and volumes
-
-**Important**: Tests use a hybrid approach - some components are real (like databases), others are mocked. Each test file has a comment at the top describing its mocking strategy.
 
 See `docs/server-development/04-testing.md` for detailed testing documentation, including mocking strategies and best practices.
 
