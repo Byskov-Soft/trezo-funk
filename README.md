@@ -2,6 +2,8 @@
 
 Trezo Funk is a serverless function execution framework built with Go, Chi, and PostgreSQL. It provides a foundational HTTP server using Chi for routing and pgx for high-performance PostgreSQL connectivity.
 
+> **Disclaimer**: This project is under active development. Until further notice, there will be no focus on providing releases, Docker images, etc.
+
 ## Overview
 
 ### Function Execution Model
