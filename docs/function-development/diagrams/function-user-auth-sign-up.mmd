@@ -1,0 +1,14 @@
+flowchart TD
+N6["Client receives response"]
+N0["Client"]
+N1["Server"]
+N4["Execute sign-up<br>function with data as<br>env vars"]
+N3["Return Error"]
+N2{"Function<br>Deployed?<br>"}
+N5["Function returns JSON"]
+N2 -->|"No"| N3
+N2 -->|"Yes"| N4
+N0 -->|"POST /api/auth/sign- up<br>JSON: username, email, ..."| N1
+N1 -->|"Validates sign-up<br>function exists"| N2
+N4 -->|"Function processes"| N5
+N5 -->|"Server returns function output"| N6

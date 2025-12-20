@@ -1,0 +1,18 @@
+flowchart TD
+N6["Server issues JWT token"]
+N1["Server"]
+N5{"Function<br> Retu<br>rns"}
+N4["Execute login<br>function with data as<br>env vars"]
+N2{"Function<br>Deployed?"}
+N8["Client receives token"]
+N0["Client"]
+N3["Return 401"]
+N7["Return 401"]
+N2 -->|"No"| N3
+N2 -->|"Yes"| N4
+N5 -->|"login: success user_id, claims"| N6
+N5 -->|"login: failure"| N7
+N0 -->|"POST /api/auth/login<br>JSON: username, password"| N1
+N1 -->|"Validates function exists name: login"| N2
+N4 -->|"Function processes"| N5
+N6 -->|"Return JWT"| N8

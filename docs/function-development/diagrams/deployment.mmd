@@ -1,0 +1,23 @@
+flowchart TD
+N2{"Validate<br>Request"}
+N0["Developer"]
+N8["Store Only"]
+N3["400 Bad Request"]
+N1["Deploy Endpoint"]
+N9["Return 201/200"]
+N10["Function Ready"]
+N4["Extract: name, file, env,<br>description"]
+N6{"META_TYPE?"}
+N7["Start Process Automatically"]
+N5["Store in Database"]
+N2 -->|"Invalid"| N3
+N2 -->|"Valid"| N4
+N6 -->|"Process"| N7
+N6 -->|"Other types"| N8
+N1 --> N2
+N4 --> N5
+N5 --> N6
+N9 --> N10
+N0 -->|"POST /api/deploy<br>multipart/form-data"| N1
+N8 --> N9
+N7 --> N9

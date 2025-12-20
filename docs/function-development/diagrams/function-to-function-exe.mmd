@@ -1,0 +1,26 @@
+flowchart TD
+subgraph N5 ["Call Patterns"]
+  N9["Wait for Response<br>Handle Errors"]
+  N7["Fire &amp; Continue No<br>Response Wait"]
+end
+
+N13["401 Unauthorized"]
+N15["SRV_* META_*<br> and other variables"]
+N11{"Check<br>INTERNAL_KEY"}
+N1["Server API"]
+N12["Execute Target Function"]
+subgraph N0 ["Calling Function "]
+  N2["Calling<br>Function"]
+  N3["Read<br>SRV_INTERNAL_KEY"]
+  N4["Construct Server URL<br>SRV_PROTOCOL://localhost:SRV_PORT/api/funk/{name}<br>Bearer: INTERNAL_KEY"]
+end
+N14["Returns JSON Response"]
+N11 -->|"Valid"| N12
+N11 -->|"Invalid"| N13
+N3 --> N4
+N5 -.->|"Call Pattern Choice"| N2
+N4 -->|"HTTP Post"| N1
+N12 --> N14
+N1 -->|"POST /api/funk/target"| N11
+N2 --> N3
+N15 -->|"Inject"| N12

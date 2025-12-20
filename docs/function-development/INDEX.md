@@ -1,0 +1,13 @@
+# Function Development Documentation
+
+This directory contains detailed documentation for developing, deploying, and managing functions and processes on the trezo-funk platform.
+
+* [Overview](01-overview.md) - Implementation cheat sheet and quick reference for function types and variables.
+* [Default Functions](02-function-default.md) - Guide to creating standard on-demand functions.
+* [Internal Functions](03-function-internal.md) - Guide to creating secure, internal-only functions.
+* [Upload Handlers](04-function-upload-handler.md) - Guide to handling file uploads with specialized functions.
+* [User Authentication](05-function-user-auth.md) - Creating functions for login and sign-up flows.
+* [Processes](06-process.md) - Developing long-running background processes.
+* [Function-to-Function Execution](07-function-to-function-exe.md) - Patterns and protocols for inter-function communication.
+* [Deployment](08-deployment.md) - API reference and details for deploying functions.
+* [Binary Compatibility](09-binary-compatibility.md) - Build requirements and validation for function binaries.

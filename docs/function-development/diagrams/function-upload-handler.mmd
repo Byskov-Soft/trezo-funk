@@ -1,0 +1,35 @@
+flowchart TD
+N12["Execute<br>Handler Return<br>Immediately"]
+N2["Validate JWT Token"]
+N5{"Handler has<br>META_TYPE=<br>upload-handler?"}
+N11["Execute<br>Handler Wait for<br>Response"]
+N9["Save File to /uploads"]
+N10{"Read<br>META_RUN_METHOD"}
+N4["Extract handler Name"]
+N14["Handler Writes Output to SRV_JSON_OUT"]
+N7["Check Bounce"]
+N16["Return Handler Output"]
+N17["Return Success Status"]
+N0["Client Upload"]
+N1["Upload Endpoint"]
+N13["Handler Processes File"]
+N6["400 Bad Request"]
+N8["503 Service Unavailable"]
+N3["401 Unauthorized"]
+N2 -->|"Invalid"| N3
+N2 -->|"Valid"| N4
+N5 -->|"No"| N6
+N5 -->|"Yes"| N7
+N7 -->|"Bounce Required"| N8
+N7 -->|"OK"| N9
+N10 -->|"sync"| N11
+N10 -->|"async"| N12
+N0 -->|"POST /api/upload multipart/form-data<br>Authorization: Bearer JWT"| N1
+N1 --> N2
+N4 --> N5
+N9 --> N10
+N11 --> N13
+N12 -.->|"Background"| N13
+N12 -->|"Immediate"| N17
+N13 --> N14
+N14 --> N16

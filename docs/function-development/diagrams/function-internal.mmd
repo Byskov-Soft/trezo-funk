@@ -1,0 +1,33 @@
+flowchart TD
+N0["Function/Process Call"]
+N1["Function Execution Endpoint"]
+N2{"Check<br>Bounce"}
+N3["503 Service Unavailable"]
+N4{"Is internal<br>function called?"}
+N5["Default Function Handling"]
+N6{"Was valid<br>INTERNAL_KEY<br>provided?"}
+N7["401 Unauthorized"]
+N10["Load Function Binary"]
+N11["Prepare Environment Variables"]
+N12["Inject SRV_* Variables"]
+N13["Write Input JSON to Temp File"]
+N15["Function Reads Input File"]
+N14["Execute Binary with Args"]
+N16["Function Writes Output to SRV_JSON_OUT"]
+N17["Return JSON Response"]
+
+N0 -->|"POST /api/funk/{name}<br>INTERNAL_KEY Header"| N1
+N1 --> N2
+N2 -->|"OK"| N4
+N2 -->|"Bounce Required"| N3
+N4 -->|"No"| N5
+N4 -->|"Yes"| N6
+N6 -->|"No"| N7
+N6 -->|"Yes"| N10
+N10 --> N11
+N11 --> N12
+N12 --> N13
+N13 --> N14
+N14 --> N15
+N15 --> N16
+N16 --> N17

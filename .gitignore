@@ -38,6 +38,7 @@ Thumbs.db
 # Build artifacts
 /server
 /cmd/server/server
+cmd/validate/validate
 
 .rest/
-server
+

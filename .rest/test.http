@@ -1,0 +1,15 @@
+### Test Endpoint
+### Test the /api/test endpoint which executes a test script
+
+@baseUrl = http://localhost:8080
+@apiKey = some-api-key
+
+### Test endpoint (requires authentication and test function deployed)
+GET {{baseUrl}}/api/test
+Authorization: Bearer {{apiKey}}
+
+### Test endpoint without authentication (will fail if auth is enabled)
+GET {{baseUrl}}/api/test
+
+### Health check (no authentication required)
+GET {{baseUrl}}/health

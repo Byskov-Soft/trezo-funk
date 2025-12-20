@@ -70,3 +70,8 @@ tasks:
     desc: Validate a binary for trezo-funk compatibility
     cmds:
       - go run ./cmd/validate {{.CLI_ARGS}}
+
+  dia-2-svg:
+    desc: Convert Mermaid diagram files (.mmd) to SVG
+    cmds:
+      - ./bin/mermaid-convert.sh

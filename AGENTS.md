@@ -41,7 +41,7 @@ These scripts handle the complete test lifecycle:
 
 **Important**: Tests use a hybrid approach - some components are real (like databases), others are mocked. Each test file has a comment at the top describing its mocking strategy.
 
-See `docs/testing.md` for detailed testing documentation, including mocking strategies and best practices.
+See `docs/server-development/04-testing.md` for detailed testing documentation, including mocking strategies and best practices.
 
 ## Code Quality Guidelines
 

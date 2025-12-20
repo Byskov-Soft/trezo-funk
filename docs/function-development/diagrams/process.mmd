@@ -1,0 +1,41 @@
+flowchart TD
+N1{"restart_count &gt;<br>MAX_PROCESS_TRY?"}
+N2["Restart Process"]
+N10["Auto-Start Process"]
+N6["Deployment Service"]
+N12["Stop Process"]
+N14["Start Process"]
+N3["Increment restart_count"]
+N4["Disable Process"]
+N8["Manual Stop"]
+N5["Deploy Function"]
+N9["Manual Start"]
+N7["Store Binary &amp; Env Vars"]
+N13["Clear PID"]
+N0{"Scheduler<br>Check Every<br>30s"}
+N11["Process Running"]
+N15["Process Stopped"]
+
+
+
+N9 -->|"POST /api/admin/process/start"| N14
+N14 --> N11
+
+N8 -->|"POST /api/admin/process/stop"| N12
+N12 --> N13
+N13 --> N15
+N15 --> N0
+
+N5 -->|"META_TYPE=process"| N6
+N6 --> N7
+N7 --> N10
+N10 --> N11
+
+N11 <--> N0
+
+N0 -->|"Process crashed<br>or<br>Stopped but Enabled"| N1
+
+N1 -->|"NO"| N4
+N1 -->|"YES"| N2
+N2 --> N3
+N3 --> N11

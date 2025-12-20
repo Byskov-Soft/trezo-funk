@@ -1,0 +1,30 @@
+flowchart TD
+N4["Validate JWT Token"]
+N6["Load Function Binary"]
+N0["Client Request"]
+N1["Function Execution Endpoint"]
+N5["401 Unauthorized"]
+N3["503 Service Unavailable"]
+N9["Write Input JSON to Temp File"]
+N11["Function Reads Input File"]
+N10["Execute Binary with Args"]
+N13["Return JSON Response"]
+N8["Add SRV_* variables to<br>prepared variables"]
+N7["Prepare Environment Variables"]
+N12["Function Writes Output to SRV_JSON_OUT"]
+N14["Client Receives Response"]
+N2{"Check<br>Bounce"}
+N1 -->|"POST /api/funk/{name}<br>Authorization: Bearer JWT"| N2
+N2 -->|"Bounce Required"| N3
+N2 -->|"OK"| N4
+N4 -->|"Invalid"| N5
+N4 -->|"Valid"| N6
+N6 --> N7
+N7 --> N8
+N8 --> N9
+N9 --> N10
+N10 --> N11
+N11 --> N12
+N12 --> N13
+N13 --> N14
+N0 --> N1
