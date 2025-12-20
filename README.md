@@ -48,7 +48,7 @@ See the **[Server Development Setup Guide](docs/server-development/01-setup.md)*
 
 ## Server Development
 
-For Server architecture and development, see [Server Development Documentation](docs/server-development/INDEX.md) which covers:
+For Server architecture and development, see [Server Development Documentation](docs/server-development/README.md) which covers:
 
 - Development setup
 - Configuration
@@ -57,7 +57,7 @@ For Server architecture and development, see [Server Development Documentation](
 
 ## Function Development
 
-For function and process creators, see the **[Function Development Documentation](docs/function-development/INDEX.md)** which covers:
+For function and process creators, see the **[Function Development Documentation](docs/function-development/README.md)** which covers:
 
 - Deploying and managing functions and processes
 - Function implementation details (payload handling, function-to-function calls)
@@ -81,7 +81,7 @@ trezo-funk/
 ├── docs/
 │   ├── function-development/    # Documentation for function creators
 │   ├── server-development/      # Documentation for server contributors
-│   └── INDEX.md                 # Documentation index
+│   └── README.md                # Documentation index
 ├── .air.toml                    # Air hot reload configuration
 ├── .env-example                 # Environment variables template
 ├── docker-compose.yml           # Docker Compose configuration
