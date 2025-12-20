@@ -8,7 +8,7 @@ Trezo Funk is a serverless function execution framework built with Go, Chi, and 
 
 Trezo Funk implements a "poor man's" function runner designed for simplicity:
 
-- **Deployment**: Developers upload pre-compiled binaries (Linux AMD64) along with necessary environment variables.
+- **Deployment**: Developers upload pre-compiled binaries (Linux AMD64) along with necessary environment variables. Binaries must be self-contained (statically linked) with no dynamic library dependencies. Interpreted code is not supported; use languages like Go, Bun, Dart, Rust, Zig, etc.
 - **Execution**: When a function is triggered, the payload is written to a temporary file. The binary is then executed with the file path as its argument.
 
 ### Security Implications
