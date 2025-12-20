@@ -16,6 +16,24 @@
 - `description`: Function description
 - `env`: JSON object with environment variables
 
+**Example Request:**
+
+```bash
+curl -X POST http://localhost:8080/api/deploy \
+  -H "Authorization: Bearer <api-key>" \
+  -F "name=my-function" \
+  -F "description=My awesome function" \
+  -F "file=@./my-function-binary" \
+  -F 'env={
+    "META_TYPE": "default",
+    "DB_HOST": "localhost",
+    "DB_PORT": "5432",
+    "DB_USER": "postgres",
+    "DB_PASS": "secret",
+    "DB_NAME": "data"
+  }'
+```
+
 **Deploying same name** updates existing function (replaces binary and env vars).
 
 **Response (201 Created / 200 OK):**
