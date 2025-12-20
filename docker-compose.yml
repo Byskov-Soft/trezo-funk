@@ -19,6 +19,8 @@ services:
     networks:
       - trezo-network
 
+  # trezo-data-db is optional. It exists to support data storage for functions
+  # and may not be relevant to your specific use case.
   trezo-data-db:
     image: postgres:18
     container_name: trezo-data-db
