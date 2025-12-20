@@ -1,5 +1,6 @@
 # We don't want to commit the test function binaries
 caller-function
+sign-up-function
 login-function
 process-caller-function
 test-function
