@@ -111,4 +111,4 @@ Authentication can be disabled for testing by setting `DISABLE_AUTH=true`. Never
 
 ## License
 
-MIT
+AGPL 3
