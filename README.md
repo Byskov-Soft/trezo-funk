@@ -1,10 +1,22 @@
 # Trezo Funk
 
-A serverless function execution framework built with Go, Chi, and PostgreSQL.
+Trezo Funk is a serverless function execution framework built with Go, Chi, and PostgreSQL. It provides a foundational HTTP server using Chi for routing and pgx for high-performance PostgreSQL connectivity.
 
 ## Overview
 
-Trezo Funk provides a foundational HTTP server with PostgreSQL connectivity for building serverless function execution capabilities. The application uses Chi for routing and pgx for high-performance PostgreSQL access.
+### Function Execution Model
+
+Trezo Funk implements a "poor man's" function runner designed for simplicity:
+
+- **Deployment**: Developers upload pre-compiled binaries (Linux AMD64) along with necessary environment variables.
+- **Execution**: When a function is triggered, the payload is written to a temporary file. The binary is then executed with the file path as its argument.
+
+### Security Implications
+
+**Important:** This execution model implies significant trust. Only trusted parties should be allowed to upload binaries, as an uploaded binary can execute arbitrary code with the privileges of the runner process.
+
+- **Containerization**: It is strongly recommended to run the Trezo Funk server within a container to limit the blast radius of executed functions.
+- **Sandboxing**: Advanced sandboxing features are not currently implemented but may be considered for future releases.
 
 ## Features
 
