@@ -8,7 +8,6 @@ Trezo Funk is a serverless function execution framework built with Go, Chi, and 
 
 Trezo Funk serves as the function execution backbone for **TrezoFlow** (treasure flow), a wealth management and portfolio tracking platform under development.
 
-
 ## Overview
 
 ### Function Execution Model
@@ -64,7 +63,6 @@ Choose one of the following development setups:
 
 See the **[Server Development Setup Guide](docs/server-development/01-setup.md)** for detailed instructions on setting up with or without Docker.
 
-
 ## Server Development
 
 For Server architecture and development, see [Server Development Documentation](docs/server-development/README.md) which covers:
@@ -82,6 +80,10 @@ For function and process creators, see the **[Function Development Documentation
 - Function implementation details (payload handling, function-to-function calls)
 - Process implementation details (configuration, lifecycle, invoking functions)
 - User authentication setup (JWT-based login and sign-up functions)
+
+**Getting Started**
+
+We provide a [function bootstrapping template project](https://github.com/Byskov-Soft/trezo-funktions-starter) that includes example functions and tooling (build, deploy, etc.) written in Go. While it targets Go, the template also contains general instructions to help you get started creating function binaries in any language using any tool. As mentioned above, interpreted code is not supported—this includes Java and other languages that depend on a VM.
 
 ## Project Structure
 
@@ -118,8 +120,6 @@ The server exposes public endpoints (`/health`, `/api/funk/sign-up` and `/api/fu
 Trezo Funk uses API key (administration) or JWT token (function calls) authentication to protect API endpoints. Requests must include an `Authorization` header with a Bearer token.
 
 Authentication can be disabled for testing by setting `DISABLE_AUTH=true`. Never do this in production.
-
-
 
 ## Contributing
 
