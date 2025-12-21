@@ -2,7 +2,9 @@
 
 This directory contains detailed documentation for developing, deploying, and managing functions and processes on the trezo-funk platform.
 
-* [Overview](01-overview.md) - Implementation cheat sheet and quick reference for function types and variables.
+**Note:** Don't start with the cheat sheet. You will need some basic understanding of the function types before it will be useful to you.
+
+* [Chear Sheet](01-cheat-sheet.md) - Implementation cheat sheet and quick reference for function types and variables.
 * [Default Functions](02-function-default.md) - Guide to creating standard on-demand functions.
 * [Internal Functions](03-function-internal.md) - Guide to creating secure, internal-only functions.
 * [Upload Handlers](04-function-upload-handler.md) - Guide to handling file uploads with specialized functions.
