@@ -83,7 +83,7 @@ echo '{"result":"success","input":"$1"}' > "$SRV_JSON_OUT"
 		},
 	}
 
-	result, err := runner.Run(context.Background(), "test-function", requestData)
+	result, err := runner.Run(context.Background(), "test-function", requestData, "")
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
 	}
@@ -111,7 +111,7 @@ func TestUnitRun_FunctionNotFound(t *testing.T) {
 		"data": map[string]interface{}{"key": "value"},
 	}
 
-	result, err := runner.Run(context.Background(), "non-existent", requestData)
+	result, err := runner.Run(context.Background(), "non-existent", requestData, "")
 	if err == nil {
 		t.Fatal("Expected error for non-existent function, got nil")
 	}
@@ -148,7 +148,7 @@ func TestUnitRun_MissingDataField(t *testing.T) {
 		"other": "field",
 	}
 
-	result, err := runner.Run(context.Background(), "test-function", requestData)
+	result, err := runner.Run(context.Background(), "test-function", requestData, "")
 	if err == nil {
 		t.Fatal("Expected error for missing data field, got nil")
 	}
@@ -178,7 +178,7 @@ func TestUnitRun_DatabaseError(t *testing.T) {
 		"data": map[string]interface{}{"key": "value"},
 	}
 
-	result, err := runner.Run(context.Background(), "test-function", requestData)
+	result, err := runner.Run(context.Background(), "test-function", requestData, "")
 	if err == nil {
 		t.Fatal("Expected error for database failure, got nil")
 	}

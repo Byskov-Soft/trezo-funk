@@ -203,12 +203,12 @@ func TestUnitDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with login function and META_TYPE=process
+	// Create multipart form with auth-login function and META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	_ = writer.WriteField("name", "login")
-	_ = writer.WriteField("description", "Login function")
+	_ = writer.WriteField("name", "auth-login")
+	_ = writer.WriteField("description", "Auth-login function")
 	_ = writer.WriteField("env", `{"META_TYPE": "process"}`)
 
 	// Create a dummy binary file
@@ -223,7 +223,7 @@ func TestUnitDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 	// Deploy should fail with validation error
 	result, depErr := service.Deploy(context.Background(), req)
 	if depErr == nil {
-		t.Fatal("Expected error for login function with META_TYPE=process")
+		t.Fatal("Expected error for auth-login function with META_TYPE=process")
 	}
 	if result != nil {
 		t.Error("Expected nil result when deployment fails")
@@ -233,8 +233,8 @@ func TestUnitDeploy_LoginFunctionWithProcessTrue(t *testing.T) {
 	if depErr.Type != ErrorTypeValidation {
 		t.Errorf("Expected ErrorTypeValidation, got %v", depErr.Type)
 	}
-	if !strings.Contains(depErr.Message, "login function cannot be deployed as a long-running process") {
-		t.Errorf("Expected error message about login function, got: %s", depErr.Message)
+	if !strings.Contains(depErr.Message, "auth-login function cannot be deployed as a long-running process") {
+		t.Errorf("Expected error message about auth-login function, got: %s", depErr.Message)
 	}
 }
 
@@ -242,13 +242,13 @@ func TestUnitDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 	// Create mock that should be called successfully
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
-			if name != "login" {
-				t.Errorf("Expected name 'login', got '%s'", name)
+			if name != "auth-login" {
+				t.Errorf("Expected name 'auth-login', got '%s'", name)
 			}
 			return &database.FunctionResult{
 				ID:          1,
-				Name:        "login",
-				Description: "Login function",
+				Name:        "auth-login",
+				Description: "Auth-login function",
 				CreatedAt:   time.Now(),
 				UpdatedAt:   time.Now(),
 				IsUpdate:    false,
@@ -258,12 +258,12 @@ func TestUnitDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with login function but without META_TYPE=process
+	// Create multipart form with auth-login function but without META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	_ = writer.WriteField("name", "login")
-	_ = writer.WriteField("description", "Login function")
+	_ = writer.WriteField("name", "auth-login")
+	_ = writer.WriteField("description", "Auth-login function")
 	_ = writer.WriteField("env", `{"META_TYPE": "default", "KEY": "value"}`)
 
 	// Create a dummy binary file
@@ -278,13 +278,13 @@ func TestUnitDeploy_LoginFunctionWithoutProcessTrue(t *testing.T) {
 	// Deploy should succeed
 	result, err := service.Deploy(context.Background(), req)
 	if err != nil {
-		t.Fatalf("Expected no error for login function without META_TYPE=process, got %v", err)
+		t.Fatalf("Expected no error for auth-login function without META_TYPE=process, got %v", err)
 	}
 	if result == nil {
 		t.Fatal("Expected non-nil result")
 	}
-	if result.Name != "login" {
-		t.Errorf("Expected name 'login', got '%s'", result.Name)
+	if result.Name != "auth-login" {
+		t.Errorf("Expected name 'auth-login', got '%s'", result.Name)
 	}
 }
 
@@ -299,12 +299,12 @@ func TestUnitDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with sign-up function and META_TYPE=process
+	// Create multipart form with auth-sign-up function and META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	_ = writer.WriteField("name", "sign-up")
-	_ = writer.WriteField("description", "Sign-up function")
+	_ = writer.WriteField("name", "auth-sign-up")
+	_ = writer.WriteField("description", "Auth-sign-up function")
 	_ = writer.WriteField("env", `{"META_TYPE": "process"}`)
 
 	// Create a dummy binary file
@@ -319,7 +319,7 @@ func TestUnitDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
 	// Deploy should fail with validation error
 	result, depErr := service.Deploy(context.Background(), req)
 	if depErr == nil {
-		t.Fatal("Expected error for sign-up function with META_TYPE=process")
+		t.Fatal("Expected error for auth-sign-up function with META_TYPE=process")
 	}
 	if result != nil {
 		t.Error("Expected nil result when deployment fails")
@@ -329,8 +329,8 @@ func TestUnitDeploy_SignUpFunctionWithProcessTrue(t *testing.T) {
 	if depErr.Type != ErrorTypeValidation {
 		t.Errorf("Expected ErrorTypeValidation, got %v", depErr.Type)
 	}
-	if !strings.Contains(depErr.Message, "sign-up function cannot be deployed as a long-running process") {
-		t.Errorf("Expected error message about sign-up function, got: %s", depErr.Message)
+	if !strings.Contains(depErr.Message, "auth-sign-up function cannot be deployed as a long-running process") {
+		t.Errorf("Expected error message about auth-sign-up function, got: %s", depErr.Message)
 	}
 }
 
@@ -338,13 +338,13 @@ func TestUnitDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
 	// Create mock that should be called successfully
 	mockDB := &mockFunctionUpserter{
 		upsertFunc: func(ctx context.Context, name, description string, binary []byte, envVars map[string]string) (*database.FunctionResult, error) {
-			if name != "sign-up" {
-				t.Errorf("Expected name 'sign-up', got '%s'", name)
+			if name != "auth-sign-up" {
+				t.Errorf("Expected name 'auth-sign-up', got '%s'", name)
 			}
 			return &database.FunctionResult{
 				ID:          1,
-				Name:        "sign-up",
-				Description: "Sign-up function",
+				Name:        "auth-sign-up",
+				Description: "Auth-sign-up function",
 				CreatedAt:   time.Now(),
 				UpdatedAt:   time.Now(),
 				IsUpdate:    false,
@@ -354,12 +354,12 @@ func TestUnitDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
 
 	service := New(mockDB)
 
-	// Create multipart form with sign-up function but without META_TYPE=process
+	// Create multipart form with auth-sign-up function but without META_TYPE=process
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	_ = writer.WriteField("name", "sign-up")
-	_ = writer.WriteField("description", "Sign-up function")
+	_ = writer.WriteField("name", "auth-sign-up")
+	_ = writer.WriteField("description", "Auth-sign-up function")
 	_ = writer.WriteField("env", `{"META_TYPE": "default", "KEY": "value"}`)
 
 	// Create a dummy binary file
@@ -374,13 +374,13 @@ func TestUnitDeploy_SignUpFunctionWithoutProcessTrue(t *testing.T) {
 	// Deploy should succeed
 	result, err := service.Deploy(context.Background(), req)
 	if err != nil {
-		t.Fatalf("Expected no error for sign-up function without META_TYPE=process, got %v", err)
+		t.Fatalf("Expected no error for auth-sign-up function without META_TYPE=process, got %v", err)
 	}
 	if result == nil {
 		t.Fatal("Expected non-nil result")
 	}
-	if result.Name != "sign-up" {
-		t.Errorf("Expected name 'sign-up', got '%s'", result.Name)
+	if result.Name != "auth-sign-up" {
+		t.Errorf("Expected name 'auth-sign-up', got '%s'", result.Name)
 	}
 }
 

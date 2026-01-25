@@ -53,6 +53,8 @@ func Funk(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalK
 
 		// Check for INTERNAL_KEY header first
 		internalKey := r.Header.Get("INTERNAL_KEY")
+		var userID string // Will be populated from JWT if authenticated
+
 		if internalKey == "" {
 			// Try Authorization: Bearer <key> header for internal key
 			authHeader := r.Header.Get("Authorization")
@@ -142,10 +144,18 @@ func Funk(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalK
 					return
 				}
 
-				_, err := jwtMgr.ValidateToken(token)
+				claims, err := jwtMgr.ValidateToken(token)
 				if err != nil {
 					log.Printf("Function '%s' called with invalid JWT token: %v", functionName, err)
 					utils.RespondError(w, http.StatusUnauthorized, "unauthorized")
+					return
+				}
+
+				// Extract user ID from JWT claims
+				userID = claims.UserID
+				if userID == "" {
+					log.Printf("Function '%s' called with JWT containing empty user ID", functionName)
+					utils.RespondError(w, http.StatusUnauthorized, "invalid user ID in token")
 					return
 				}
 			}
@@ -168,13 +178,13 @@ func Funk(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalK
 		}
 
 		// Execute function using the runner
-		result, err := functionRunner.Run(r.Context(), functionName, requestData)
+		result, err := functionRunner.Run(r.Context(), functionName, requestData, userID)
 		
 		// Update bounce manager after execution (regardless of success or failure)
 		shared.UpdateBounce(funcData.EnvVars)
 		
 		if err != nil {
-			shared.HandleExecutionErrorSimple(w, err, functionName)
+			shared.HandleExecutionError(w, err, functionName)
 			return
 		}
 

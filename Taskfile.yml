@@ -22,9 +22,9 @@ tasks:
       - go run ./cmd/server/main.go
 
   test:
-    desc: Run all tests (unit + integration)
+    desc: Run all tests (unit + integration + e2e)
     cmds:
-      - task test:validate && task test:unit && task test:integration && task test:e2e
+      - bin/test-validate.sh && bin/test-unit.sh && bin/test-integration.sh && bin/test-e2e.sh
 
   test:unit:
     desc: Run unit tests (TestUnit*)

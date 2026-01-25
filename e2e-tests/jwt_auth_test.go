@@ -41,8 +41,8 @@ func TestLoginFlow_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	loginFunctionName := "login"
-	description := "Login function for JWT authentication"
+	loginFunctionName := "auth-login"
+	description := "Auth-login function for JWT authentication"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "default") // No PROCESS=true
 
 	// Read login function binary
@@ -176,9 +176,9 @@ func TestLoginFailure_E2E(t *testing.T) {
 
 	client := &http.Client{Timeout: 30 * time.Second}
 
-	// Deploy login function with LOGIN_FORCE_FAILURE=true to force failure
-	loginFunctionName := "login"
-	description := "Login function for JWT authentication (failure test)"
+	// Deploy auth-login function with LOGIN_FORCE_FAILURE=true to force failure
+	loginFunctionName := "auth-login"
+	description := "Auth-login function for JWT authentication (failure test)"
 	envJSON := addMetaTypeToEnvJSON(t, `{"LOGIN_FORCE_FAILURE":"true"}`, "default")
 	binary := getLoginFunctionBinary(t)
 
@@ -299,8 +299,8 @@ func TestLoginFunctionDeploymentRestriction_E2E(t *testing.T) {
 	waitForServerReady(t, serverURL, 30*time.Second)
 
 	// Test data
-	loginFunctionName := "login"
-	description := "Login function"
+	loginFunctionName := "auth-login"
+	description := "Auth-login function"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "process") // Try to deploy as process
 
 	// Read login function binary
@@ -369,8 +369,8 @@ func TestSignUpFlow_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	signUpFunctionName := "sign-up"
-	description := "Sign-up function for user registration"
+	signUpFunctionName := "auth-sign-up"
+	description := "Auth-sign-up function for user registration"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "default") // No PROCESS=true
 
 	// Read sign-up function binary
@@ -440,15 +440,15 @@ func TestSignUpFlow_E2E(t *testing.T) {
 	}
 }
 
-// TestBlockedFunkSignUpRoute_E2E tests that /api/funk/sign-up returns 404
+// TestBlockedFunkSignUpRoute_E2E tests that /api/funk/auth-sign-up returns 404
 func TestBlockedFunkSignUpRoute_E2E(t *testing.T) {
 	serverURL := getServerURL()
-	blockedURL := fmt.Sprintf("%s/api/funk/sign-up", serverURL)
+	blockedURL := fmt.Sprintf("%s/api/funk/auth-sign-up", serverURL)
 
 	// Wait for server to be ready
 	waitForServerReady(t, serverURL, 30*time.Second)
 
-	// Try to call /api/funk/sign-up directly
+	// Try to call /api/funk/auth-sign-up directly
 	requestBody := map[string]interface{}{
 		"data": map[string]interface{}{
 			"username": "testuser",
@@ -489,8 +489,8 @@ func TestSignUpFunctionDeploymentRestriction_E2E(t *testing.T) {
 	waitForServerReady(t, serverURL, 30*time.Second)
 
 	// Test data
-	signUpFunctionName := "sign-up"
-	description := "Sign-up function"
+	signUpFunctionName := "auth-sign-up"
+	description := "Auth-sign-up function"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "process") // Try to deploy as process
 
 	// Read sign-up function binary

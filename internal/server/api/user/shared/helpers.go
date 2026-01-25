@@ -116,28 +116,6 @@ func HandleExecutionError(w http.ResponseWriter, err error, functionName string)
 	}
 }
 
-// HandleExecutionErrorSimple is a simpler version that doesn't handle JSON output in errors.
-// Use this when you want standard error responses without checking for JSON output.
-func HandleExecutionErrorSimple(w http.ResponseWriter, err error, functionName string) {
-	if execErr, ok := err.(*runner.ExecutionError); ok {
-		switch execErr.Type {
-		case "NotFound":
-			utils.RespondError(w, http.StatusNotFound, execErr.Message)
-		case "Validation":
-			utils.RespondError(w, http.StatusBadRequest, execErr.Message)
-		case "Timeout":
-			log.Printf("Function execution timeout: %v", execErr)
-			utils.RespondError(w, http.StatusRequestTimeout, execErr.Message)
-		default:
-			log.Printf("Function execution error: %v", execErr)
-			utils.RespondError(w, http.StatusInternalServerError, execErr.Message)
-		}
-	} else {
-		log.Printf("Unexpected error during function execution: %v", err)
-		utils.RespondError(w, http.StatusInternalServerError, "internal server error")
-	}
-}
-
 // LimitRequestSize limits the request body size to the specified maximum.
 func LimitRequestSize(r *http.Request, maxSize int64) {
 	r.Body = http.MaxBytesReader(nil, r.Body, maxSize)

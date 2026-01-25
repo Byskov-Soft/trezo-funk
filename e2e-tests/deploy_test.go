@@ -138,9 +138,9 @@ func ensureLoginFunctionDeployed(t *testing.T, serverURL string, client *http.Cl
 	// Try to get login function binary
 	loginBinary := getLoginFunctionBinary(t)
 	
-	// Deploy login function
+	// Deploy auth-login function
 	envJSON := addMetaTypeToEnvJSON(t, "{}", "default")
-	req := createMultipartFormRequest(t, deployURL, "login", "Login function for E2E tests", envJSON, loginBinary)
+	req := createMultipartFormRequest(t, deployURL, "auth-login", "Auth-login function for E2E tests", envJSON, loginBinary)
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to deploy login function: %v", err)

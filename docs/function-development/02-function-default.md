@@ -27,6 +27,7 @@ Server automatically injects `SRV_*` prefixed variables at execution time (not s
 
 - `SRV_JSON_OUT`: Path where function must write JSON output (required) - read this to know where to write your response
 - `SRV_INTERNAL_KEY`: 64-char hex key for calling other functions - use in `INTERNAL_KEY` header when calling functions
+- `SRV_USER_ID`: User ID (tenant ID) from JWT authentication - available when function is called with JWT token
 - `SRV_PROTOCOL`: Server protocol (http/https) - use with `SRV_PORT` to build server URLs
 - `SRV_PORT`: Server port (default 8080) - use with `SRV_PROTOCOL` to build server URLs
 

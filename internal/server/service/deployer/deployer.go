@@ -397,17 +397,17 @@ func (s *DeploymentService) validateDeploymentRequest(req *DeploymentRequest) er
 		return err
 	}
 
-	// Block deployment of "login" function with META_TYPE=process
-	if req.Name == "login" {
+	// Block deployment of "auth-login" function with META_TYPE=process
+	if req.Name == "auth-login" {
 		if s.isLongRunningProcess(req.EnvVars) {
-			return errors.New("login function cannot be deployed as a long-running process (META_TYPE=process)")
+			return errors.New("auth-login function cannot be deployed as a long-running process (META_TYPE=process)")
 		}
 	}
 
-	// Block deployment of "sign-up" function with META_TYPE=process
-	if req.Name == "sign-up" {
+	// Block deployment of "auth-sign-up" function with META_TYPE=process
+	if req.Name == "auth-sign-up" {
 		if s.isLongRunningProcess(req.EnvVars) {
-			return errors.New("sign-up function cannot be deployed as a long-running process (META_TYPE=process)")
+			return errors.New("auth-sign-up function cannot be deployed as a long-running process (META_TYPE=process)")
 		}
 	}
 

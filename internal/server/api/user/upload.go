@@ -34,6 +34,7 @@ func Upload(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 		shared.LimitRequestSize(r, shared.MaxRequestSize)
 
 		// Validate JWT authentication (user JWT, not API key)
+		var userID string // Will be populated from JWT claims
 		if !cfg.Auth.DisableAuth {
 			if jwtMgr == nil {
 				log.Printf("Upload endpoint called but JWT manager is not configured")
@@ -67,10 +68,18 @@ func Upload(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 			}
 
 			// Validate JWT token
-			_, err := jwtMgr.ValidateToken(token)
+			claims, err := jwtMgr.ValidateToken(token)
 			if err != nil {
 				log.Printf("Upload endpoint called with invalid JWT token: %v", err)
 				utils.RespondError(w, http.StatusUnauthorized, "unauthorized")
+				return
+			}
+
+			// Extract user ID from JWT claims
+			userID = claims.UserID
+			if userID == "" {
+				log.Printf("Upload endpoint called with JWT containing empty user ID")
+				utils.RespondError(w, http.StatusUnauthorized, "invalid user ID in token")
 				return
 			}
 		}
@@ -180,7 +189,7 @@ func Upload(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 		if runMethod == "async" {
 			// Execute in background goroutine
 			go func() {
-				_, err := functionRunner.RunWithFilePath(context.Background(), handlerName, filePath)
+				_, err := functionRunner.RunWithFilePath(context.Background(), handlerName, filePath, userID)
 				// Update bounce manager after execution (regardless of success or failure)
 				shared.UpdateBounce(funcData.EnvVars)
 				if err != nil {
@@ -194,13 +203,13 @@ func Upload(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 		}
 
 		// Sync mode: wait for handler execution
-		result, err := functionRunner.RunWithFilePath(ctx, handlerName, filePath)
+		result, err := functionRunner.RunWithFilePath(ctx, handlerName, filePath, userID)
 		
 		// Update bounce manager after execution (regardless of success or failure)
 		shared.UpdateBounce(funcData.EnvVars)
 		
 		if err != nil {
-			shared.HandleExecutionErrorSimple(w, err, handlerName)
+			shared.HandleExecutionError(w, err, handlerName)
 			return
 		}
 

@@ -21,6 +21,7 @@ These are automatically injected at execution time (not stored in database):
 | ---------------- | ------------------------------------------- | ------------------- | --------------------------------------------------------------------- |
 | SRV_JSON_OUT     | Path where function must write JSON output  | Yes (for functions) | Write response JSON to this file path                                 |
 | SRV_INTERNAL_KEY | 64-char hex key for calling other functions | No                  | Use in INTERNAL_KEY header: `INTERNAL_KEY=$SRV_INTERNAL_KEY`          |
+| SRV_USER_ID      | User ID (tenant ID) from JWT authentication | No                  | Available when function called with JWT authentication                |
 | SRV_PROTOCOL     | Server protocol (http/https)                | No                  | Build URLs: `${SRV_PROTOCOL}://localhost:${SRV_PORT}/`api/funk/{name} |
 | SRV_PORT         | Server port (default 8080)                  | No                  | Build URLs: `${SRV_PROTOCOL}://localhost:${SRV_PORT}/`api/funk/{name} |
 
