@@ -24,7 +24,8 @@ type LoginRequest struct {
 
 // LoginResponse represents the successful login response
 type LoginResponse struct {
-	Token string `json:"token"`
+	Token  string `json:"token"`
+	UserID string `json:"user_id"`
 }
 
 // LoginErrorResponse represents the login error response
@@ -201,7 +202,8 @@ func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Internal
 
 		// Return token
 		response := LoginResponse{
-			Token: token,
+			Token:  token,
+			UserID: loginResp.UserID,
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)

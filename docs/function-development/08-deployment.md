@@ -9,12 +9,21 @@
 **Required fields:**
 
 - `name`: Function name (1-255 chars)
-- `file`: Compiled binary
+- `file`: Deployable artifact (native binary or bundled JavaScript, depending on runtime mode)
 
 **Optional fields:**
 
 - `description`: Function description
 - `env`: JSON object with environment variables
+
+## Runtime Selection (`META_RUNTIME`)
+
+Set runtime behavior with environment variable `META_RUNTIME`:
+
+- `native` (default): executes artifact directly (`<artifact> <inputArg?>`)
+- `node`: executes artifact with Node.js (`node <artifact> <inputArg?>`)
+
+If `META_RUNTIME` is missing, trezo-funk defaults to `native` for backward compatibility with existing deployments.
 
 **Example Request:**
 
@@ -33,6 +42,21 @@ curl -X POST http://localhost:8080/api/deploy \
     "DB_NAME": "data"
   }'
 ```
+
+**Node runtime example (TypeScript bundle):**
+
+```bash
+curl -X POST http://localhost:8080/api/deploy \
+  -H "Authorization: Bearer <api-key>" \
+  -F "name=my-ts-function" \
+  -F "file=@./dist/my-function.bundle.js" \
+  -F 'env={
+    "META_TYPE": "default",
+    "META_RUNTIME": "node"
+  }'
+```
+
+For `META_RUNTIME=node`, deploy a single-file JavaScript bundle generated from TypeScript (or JavaScript source). Runtime transpilation is intentionally out of scope for now.
 
 **Deploying same name** updates existing function (replaces binary and env vars).
 

@@ -21,8 +21,11 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -o /app
 # Runtime stage
 FROM alpine:latest
 
-# Install ca-certificates for HTTPS and binary validation tools
+# Install runtime dependencies:
+# - nodejs for META_RUNTIME=node functions/processes
+# - ca-certificates/file/binutils for HTTPS and binary validation tooling
 RUN apk --no-cache add \
+    nodejs \
     ca-certificates \
     file \
     binutils

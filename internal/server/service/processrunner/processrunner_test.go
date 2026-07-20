@@ -275,7 +275,7 @@ func TestUnitStartProcess_EnvironmentVariables(t *testing.T) {
 	runner := New(mockDB, ikm, createTestConfig())
 
 	envVars := map[string]string{
-		"CUSTOM_VAR": "custom_value",
+		"CUSTOM_VAR":  "custom_value",
 		"ANOTHER_VAR": "another_value",
 	}
 
@@ -291,6 +291,61 @@ func TestUnitStartProcess_EnvironmentVariables(t *testing.T) {
 
 	// Clean up any spawned processes
 	time.Sleep(100 * time.Millisecond)
+}
+
+func TestUnitStartProcess_NodeRuntimeSuccess(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node runtime not available in PATH")
+	}
+
+	nodeScript := createTestNodeProcessScript(t)
+	binaryData, err := os.ReadFile(nodeScript)
+	if err != nil {
+		t.Fatalf("Failed to read node process script: %v", err)
+	}
+
+	var storedPID *int
+	mockDB := &mockProcessManager{
+		updateProcessPIDFunc: func(ctx context.Context, functionID int, pid *int) error {
+			storedPID = pid
+			return nil
+		},
+	}
+
+	runner := New(mockDB, internalkeymanager.New(), createTestConfig())
+	envVars := map[string]string{
+		"META_RUNTIME": "node",
+	}
+
+	if err := runner.StartProcess(context.Background(), 1, "node-process", binaryData, envVars); err != nil {
+		t.Fatalf("Expected node runtime process to start, got %v", err)
+	}
+
+	if storedPID == nil {
+		t.Fatal("Expected PID to be stored for node runtime process")
+	}
+
+	process, err := os.FindProcess(*storedPID)
+	if err != nil {
+		t.Fatalf("Failed to find started node process: %v", err)
+	}
+	_ = process.Kill()
+}
+
+func TestUnitStartProcess_InvalidRuntime(t *testing.T) {
+	testBinary := createTestSleepScript(t)
+	binaryData, err := os.ReadFile(testBinary)
+	if err != nil {
+		t.Fatalf("Failed to read test binary: %v", err)
+	}
+
+	runner := New(&mockProcessManager{}, internalkeymanager.New(), createTestConfig())
+	err = runner.StartProcess(context.Background(), 1, "bad-runtime", binaryData, map[string]string{
+		"META_RUNTIME": "bun",
+	})
+	if err == nil {
+		t.Fatal("Expected error for invalid META_RUNTIME")
+	}
 }
 
 func TestUnitStopProcess_Success(t *testing.T) {
@@ -516,6 +571,16 @@ func createTestIgnoreTermScript(t *testing.T) string {
 	return scriptPath
 }
 
+func createTestNodeProcessScript(t *testing.T) string {
+	tmpDir := t.TempDir()
+	scriptPath := filepath.Join(tmpDir, "node-process.js")
+	scriptContent := "setInterval(() => {}, 1000)\n"
+	if err := os.WriteFile(scriptPath, []byte(scriptContent), 0755); err != nil {
+		t.Fatalf("Failed to create node process script: %v", err)
+	}
+	return scriptPath
+}
+
 // createTestConfig creates a test configuration with default values.
 func createTestConfig() *config.Config {
 	return &config.Config{
@@ -524,4 +589,3 @@ func createTestConfig() *config.Config {
 		},
 	}
 }
-

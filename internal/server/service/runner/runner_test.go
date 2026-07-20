@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -20,8 +21,8 @@ import (
 // mockFunctionRepository is a mock implementation of FunctionRepository for testing.
 type mockFunctionRepository struct {
 	getMetadataFunc func(ctx context.Context, name string) (*database.FunctionMetadata, error)
-	getBinaryFunc    func(ctx context.Context, id int) ([]byte, error)
-	getEnvVarsFunc   func(ctx context.Context, id int) (map[string]string, error)
+	getBinaryFunc   func(ctx context.Context, id int) ([]byte, error)
+	getEnvVarsFunc  func(ctx context.Context, id int) (map[string]string, error)
 }
 
 func (m *mockFunctionRepository) GetFunctionMetadata(ctx context.Context, name string) (*database.FunctionMetadata, error) {
@@ -95,6 +96,62 @@ echo '{"result":"success","input":"$1"}' > "$SRV_JSON_OUT"
 	var outputJSON map[string]interface{}
 	if err := json.Unmarshal([]byte(result.Output), &outputJSON); err != nil {
 		t.Errorf("Expected valid JSON output, got error: %v", err)
+	}
+}
+
+func TestUnitRun_NodeRuntimeSuccess(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node runtime not available in PATH")
+	}
+
+	testBundle := createTestBinary(t, `const fs = require("fs");
+const inputPath = process.argv[2];
+const input = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+const payload = { result: "node-success", input };
+fs.writeFileSync(process.env.SRV_JSON_OUT, JSON.stringify(payload));
+`)
+	defer os.Remove(testBundle)
+
+	metadata := &database.FunctionMetadata{
+		ID:        42,
+		UpdatedAt: time.Now(),
+	}
+
+	mockDB := &mockFunctionRepository{
+		getMetadataFunc: func(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+			return metadata, nil
+		},
+		getBinaryFunc: func(ctx context.Context, id int) ([]byte, error) {
+			if id != 42 {
+				t.Fatalf("Expected ID 42, got %d", id)
+			}
+			return os.ReadFile(testBundle)
+		},
+		getEnvVarsFunc: func(ctx context.Context, id int) (map[string]string, error) {
+			return map[string]string{
+				"META_RUNTIME": "node",
+			}, nil
+		},
+	}
+
+	runner := NewFunctionRunner(mockDB, createTestConfig(), nil)
+	requestData := map[string]interface{}{
+		"data": map[string]interface{}{
+			"msg": "hello from node",
+		},
+	}
+
+	result, err := runner.Run(context.Background(), "test-function", requestData, "")
+	if err != nil {
+		t.Fatalf("Expected no error for node runtime, got %v", err)
+	}
+
+	var output map[string]interface{}
+	if err := json.Unmarshal([]byte(result.Output), &output); err != nil {
+		t.Fatalf("Expected valid JSON output, got %v", err)
+	}
+	if output["result"] != "node-success" {
+		t.Fatalf("Expected result=node-success, got %v", output["result"])
 	}
 }
 
@@ -200,7 +257,7 @@ func createTestConfig() *config.Config {
 	return &config.Config{
 		Server: config.ServerConfig{
 			FunctionExecutionTimeout: 30 * time.Second,
-			Port:                    8080,
+			Port:                     8080,
 		},
 	}
 }
@@ -213,4 +270,3 @@ func createTestBinary(t *testing.T, content string) string {
 	}
 	return tmpFile
 }
-

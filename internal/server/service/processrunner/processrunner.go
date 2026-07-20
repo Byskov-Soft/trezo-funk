@@ -15,16 +15,17 @@ import (
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/internalkeymanager"
+	"trezo-funk/internal/server/service/runtimeexec"
 )
 
 const processCacheDir = "/tmp/trezo-funk-processes"
 
 // ProcessRunner handles spawning and managing long-running processes.
 type ProcessRunner struct {
-	db                database.ProcessManager
+	db                 database.ProcessManager
 	internalKeyManager *internalkeymanager.InternalKeyManager
-	serverPort        int
-	serverProtocol    string
+	serverPort         int
+	serverProtocol     string
 }
 
 // New creates a new ProcessRunner instance.
@@ -34,10 +35,10 @@ func New(db database.ProcessManager, ikm *internalkeymanager.InternalKeyManager,
 		port = 8080 // Default fallback
 	}
 	return &ProcessRunner{
-		db:                db,
+		db:                 db,
 		internalKeyManager: ikm,
-		serverPort:        port,
-		serverProtocol:    "http", // Default to "http" for now, will support "https" when SSL is added
+		serverPort:         port,
+		serverProtocol:     "http", // Default to "http" for now, will support "https" when SSL is added
 	}
 }
 
@@ -46,7 +47,16 @@ func New(db database.ProcessManager, ikm *internalkeymanager.InternalKeyManager,
 // and stores the PID in the database.
 func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, functionName string, binaryData []byte, envVars map[string]string) error {
 	log.Printf("StartProcess called for function '%s' (ID: %d), binary size: %d bytes, env vars: %v", functionName, functionID, len(binaryData), envVars)
-	
+
+	if envVars == nil {
+		envVars = make(map[string]string)
+	}
+
+	runtimeMode, err := runtimeexec.ResolveRuntimeMode(envVars)
+	if err != nil {
+		return fmt.Errorf("invalid runtime configuration: %w", err)
+	}
+
 	// Ensure cache directory exists
 	if err := os.MkdirAll(processCacheDir, 0755); err != nil {
 		return fmt.Errorf("failed to create process cache directory: %w", err)
@@ -73,20 +83,24 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 	log.Printf("Binary written successfully to %s", binaryPath)
 
 	// Perform full binary validation using CheckBinary
-	checkResult, err := binary.CheckBinary(binaryPath)
-	if err != nil {
-		log.Printf("WARNING: Binary check failed: %v", err)
-	} else if checkResult != nil {
-		// Check for errors that would prevent execution
-		if len(checkResult.Errors) > 0 {
-			// Remove the binary file we just created
-			os.Remove(binaryPath)
-			return fmt.Errorf("binary validation failed: %v", checkResult.Errors)
+	if runtimeexec.RequiresNativeBinaryValidation(runtimeMode) {
+		checkResult, err := binary.CheckBinary(binaryPath)
+		if err != nil {
+			log.Printf("WARNING: Binary check failed: %v", err)
+		} else if checkResult != nil {
+			// Check for errors that would prevent execution
+			if len(checkResult.Errors) > 0 {
+				// Remove the binary file we just created
+				os.Remove(binaryPath)
+				return fmt.Errorf("binary validation failed: %v", checkResult.Errors)
+			}
+			// Log warnings but continue
+			for _, warning := range checkResult.Warnings {
+				log.Printf("Binary check warning for function %s: %s", functionName, warning)
+			}
 		}
-		// Log warnings but continue
-		for _, warning := range checkResult.Warnings {
-			log.Printf("Binary check warning for function %s: %s", functionName, warning)
-		}
+	} else {
+		log.Printf("Skipping native binary validation for runtime=%s", runtimeMode)
 	}
 
 	// Ensure file is executable
@@ -122,13 +136,19 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 	}
 	log.Printf("Prepared %d environment variables for process (plus system env vars)", envVarCount)
 
+	commandPath, commandArgs, err := runtimeexec.BuildCommand(runtimeMode, binaryPath, "")
+	if err != nil {
+		os.Remove(binaryPath)
+		return fmt.Errorf("failed to build runtime command: %w", err)
+	}
+
 	// Spawn process detached (don't wait for it)
-	cmd := exec.Command(binaryPath)
+	cmd := exec.Command(commandPath, commandArgs...)
 	cmd.Env = env
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
-	log.Printf("Starting process: %s", binaryPath)
+	log.Printf("Starting process with runtime=%s: %s %v", runtimeMode, commandPath, commandArgs)
 	// Start the process
 	if err := cmd.Start(); err != nil {
 		os.Remove(binaryPath)
@@ -148,12 +168,12 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 		} else {
 			log.Printf("Process %d (function '%s', ID: %d) exited normally", pid, functionName, functionID)
 		}
-		
+
 		// Release internal key if it was allocated
 		if internalKey != "" && pr.internalKeyManager != nil {
 			pr.internalKeyManager.ReleaseKey(internalKey)
 		}
-		
+
 		// Clear PID from database when process exits
 		// Use background context since the original context may be cancelled
 		if err := pr.db.ClearProcessPID(context.Background(), functionID); err != nil {
@@ -239,4 +259,3 @@ func (pr *ProcessRunner) StopProcess(ctx context.Context, functionID int, pid in
 
 	return nil
 }
-
