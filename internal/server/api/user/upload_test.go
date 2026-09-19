@@ -8,6 +8,7 @@ package user
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
+	"trezo-funk/internal/server/service/filestore"
 	"trezo-funk/internal/server/service/internalkeymanager"
 	"trezo-funk/internal/server/service/jwtmanager"
 
@@ -35,7 +37,22 @@ func createMockDB(t *testing.T) (pgxmock.PgxPoolIface, *database.DB) {
 	return mock, db
 }
 
-// createMockJWTManager creates a mock JWT manager for testing
+type stubPersister struct {
+	file *filestore.StoredFile
+	err  error
+}
+
+func (s *stubPersister) Persist(
+	ctx context.Context,
+	tenantID, description, shortName string,
+	data []byte,
+) (*filestore.StoredFile, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.file, nil
+}
+
 func createMockJWTManager() *jwtmanager.JWTManager {
 	// Use a test secret
 	return jwtmanager.NewJWTManager("test-secret-key-for-testing-purposes-only", 24*time.Hour)
@@ -45,13 +62,15 @@ func createMockJWTManager() *jwtmanager.JWTManager {
 func createTestUploadRequest(handlerName, runMethod, filename string, fileContent []byte, token string) *http.Request {
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	
+
 	if handlerName != "" {
 		_ = writer.WriteField("handler", handlerName)
 	}
 	if runMethod != "" {
 		_ = writer.WriteField("RUN_METHOD", runMethod)
 	}
+	_ = writer.WriteField("description", "test description")
+	_ = writer.WriteField("short_name", "testfile")
 	if fileContent != nil {
 		fileWriter, _ := writer.CreateFormFile("file", filename)
 		_, _ = fileWriter.Write(fileContent)
@@ -77,7 +96,7 @@ func TestUnitUpload_RequiresJWT(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, nil)
+	handler := Upload(db, cfg, ikm, nil, nil)
 	req := createTestUploadRequest("test-handler", "sync", "test.txt", []byte("test content"), "")
 	w := httptest.NewRecorder()
 
@@ -100,7 +119,7 @@ func TestUnitUpload_RejectsInvalidJWT(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, jwtMgr)
+	handler := Upload(db, cfg, ikm, jwtMgr, nil)
 	req := createTestUploadRequest("test-handler", "sync", "test.txt", []byte("test content"), "invalid-token")
 	w := httptest.NewRecorder()
 
@@ -124,7 +143,7 @@ func TestUnitUpload_RejectsMissingHandler(t *testing.T) {
 	}
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, jwtMgr)
+	handler := Upload(db, cfg, ikm, jwtMgr, nil)
 	req := createTestUploadRequest("", "sync", "test.txt", []byte("test content"), token)
 	w := httptest.NewRecorder()
 
@@ -162,7 +181,7 @@ func TestUnitUpload_RejectsMissingFile(t *testing.T) {
 			AddRow("META_RUN_METHOD", "sync"))
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, jwtMgr)
+	handler := Upload(db, cfg, ikm, jwtMgr, nil)
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 	_ = writer.WriteField("handler", "test-handler")
@@ -202,7 +221,7 @@ func TestUnitUpload_RejectsNonExistentHandler(t *testing.T) {
 		WillReturnError(pgx.ErrNoRows)
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, jwtMgr)
+	handler := Upload(db, cfg, ikm, jwtMgr, nil)
 	req := createTestUploadRequest("non-existent-handler", "sync", "test.txt", []byte("test content"), token)
 	w := httptest.NewRecorder()
 
@@ -244,7 +263,7 @@ func TestUnitUpload_DefaultsToSyncMode(t *testing.T) {
 	t.Skip("Test requires refactoring to use configurable uploads directory")
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, jwtMgr)
+	handler := Upload(db, cfg, ikm, jwtMgr, nil)
 	req := createTestUploadRequest("test-handler", "", "test.txt", []byte("test content"), token)
 	w := httptest.NewRecorder()
 
@@ -288,7 +307,7 @@ func TestUnitUpload_RejectsInvalidRunMethod(t *testing.T) {
 			AddRow("META_RUN_METHOD", "invalid"))
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, jwtMgr)
+	handler := Upload(db, cfg, ikm, jwtMgr, nil)
 	req := createTestUploadRequest("test-handler", "sync", "test.txt", []byte("test content"), token)
 	w := httptest.NewRecorder()
 
@@ -325,12 +344,7 @@ func TestUnitUpload_AsyncModeReturnsSuccessImmediately(t *testing.T) {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	// Override uploadsDir for this test
-	originalUploadsDir := uploadsDir
-	uploadsDir = tmpDir
-	defer func() {
-		uploadsDir = originalUploadsDir
-	}()
+	cfg.Server.FilesDir = tmpDir
 
 	// Set up mock to return function metadata
 	updatedAt := time.Now()
@@ -347,7 +361,14 @@ func TestUnitUpload_AsyncModeReturnsSuccessImmediately(t *testing.T) {
 			AddRow("META_RUN_METHOD", "async"))
 
 	ikm := internalkeymanager.New()
-	handler := Upload(db, cfg, ikm, jwtMgr)
+	persister := &stubPersister{
+		file: &filestore.StoredFile{
+			ID:       9,
+			Filename: "user123_9_testfile",
+			FilePath: tmpDir + "/user123_9_testfile",
+		},
+	}
+	handler := Upload(db, cfg, ikm, jwtMgr, persister)
 	req := createTestUploadRequest("test-handler", "async", "test.txt", []byte("test content"), token)
 	w := httptest.NewRecorder()
 
@@ -361,13 +382,18 @@ func TestUnitUpload_AsyncModeReturnsSuccessImmediately(t *testing.T) {
 		t.Errorf("Expected status code 200, got %d", w.Code)
 	}
 
-	var response map[string]string
+	var response persistResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 		t.Fatalf("Failed to parse response: %v", err)
 	}
 
-	if response["status"] != "success" {
-		t.Errorf("Expected status 'success', got '%s'", response["status"])
+	if response.Status != "success" {
+		t.Errorf("Expected status 'success', got '%s'", response.Status)
+	}
+	if response.ID != 9 {
+		t.Errorf("Expected id 9, got %d", response.ID)
+	}
+	if response.Filename != "user123_9_testfile" {
+		t.Errorf("Expected filename, got %q", response.Filename)
 	}
 }
-

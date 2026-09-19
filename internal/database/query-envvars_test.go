@@ -108,4 +108,3 @@ func TestIntGetFunctionEnvVars_EmptyResult_Integration(t *testing.T) {
 		t.Errorf("Expected empty map, got %d variables", len(envVarsResult))
 	}
 }
-

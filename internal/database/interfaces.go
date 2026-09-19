@@ -55,5 +55,5 @@ type ProcessManager interface {
 	GetProcessEnabled(ctx context.Context, functionID int) (*bool, error)
 	GetAllFunctions(ctx context.Context) ([]FunctionOverview, error)
 	GetFunctionMetadata(ctx context.Context, name string) (*FunctionMetadata, error)
+	ListUserFilePaths(ctx context.Context) ([]string, error)
 }
-

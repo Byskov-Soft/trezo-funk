@@ -81,7 +81,7 @@ Environment variables are configured per function type. See specific pages for d
 
 - [Function :: Default](02-function-default.md) - Default function env vars
 - [Function :: Internal](03-function-internal.md) - Internal function env vars
-- [Function :: Upload Handler](04-function-upload-handler.md) - Upload handler env vars
+- [Function :: Upload and Download](04-function-upload-download.md) - Upload, persist, list, and download
 - [Process](06-process.md) - Process env vars
 
 ![Deployment Flow](diagrams/deployment.svg)

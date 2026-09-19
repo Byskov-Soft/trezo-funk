@@ -125,6 +125,7 @@ func (s *Server) JWTManager() *jwtmanager.JWTManager {
 // Start begins listening for HTTP requests
 func (s *Server) Start() error {
 	log.Printf("Starting HTTP server on %s", s.server.Addr)
+	logRoutes(s.router)
 	if err := s.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		return fmt.Errorf("server failed to start: %w", err)
 	}

@@ -61,14 +61,14 @@ func TestUnitFunk_Returns404NotFoundForNonExistentFunction(t *testing.T) {
 		WillReturnError(pgx.ErrNoRows)
 
 	handler := Funk(db, cfg, nil, nil)
-	
+
 	// Create router to handle URL params
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/non-existent", []byte(`{"data":{}}`))
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -94,15 +94,15 @@ func TestUnitFunk_Returns400BadRequestWhenFunctionNameEmpty(t *testing.T) {
 	}
 
 	handler := Funk(db, cfg, nil, nil)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/", []byte(`{"data":{}}`))
 	// Set up chi context with empty function name
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add("function-name", "")
 	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
-	
+
 	w := httptest.NewRecorder()
-	
+
 	handler(w, req)
 
 	if w.Code != http.StatusBadRequest {
@@ -137,13 +137,13 @@ func TestUnitFunk_Returns400BadRequestForInvalidJSON(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
 	handler := Funk(db, cfg, nil, nil)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`invalid json`))
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -186,14 +186,14 @@ func TestUnitFunk_SetsContentTypeHeader(t *testing.T) {
 			AddRow(1, time.Now()))
 
 	handler := Funk(db, cfg, nil, nil)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req = req.WithContext(context.Background())
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	// Note: This test may fail if runner execution fails, but that's okay
@@ -237,14 +237,14 @@ func TestUnitFunk_FunctionToFunction_ValidInternalKey(t *testing.T) {
 			AddRow(1, time.Now()))
 
 	handler := Funk(db, cfg, ikm, nil)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req.Header.Set("INTERNAL_KEY", validKey)
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -286,14 +286,14 @@ func TestUnitFunk_FunctionToFunction_InvalidInternalKey(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
 	handler := Funk(db, cfg, ikm, nil)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req.Header.Set("INTERNAL_KEY", "invalid-key-that-does-not-exist")
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -325,14 +325,14 @@ func TestUnitFunk_FunctionToFunction_MissingInternalKeyManager(t *testing.T) {
 			AddRow(1, time.Now()))
 
 	handler := Funk(db, cfg, nil, nil) // No IKM
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req.Header.Set("INTERNAL_KEY", "some-key")
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -369,14 +369,14 @@ func TestUnitFunk_InternalFunction_RequiresInternalKey(t *testing.T) {
 			AddRow("INTERNAL", "true"))
 
 	handler := Funk(db, cfg, nil, nil)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/internal-function", []byte(`{"data":{}}`))
 	// No INTERNAL_KEY header
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -422,14 +422,14 @@ func TestUnitFunk_UserToFunction_ValidJWT(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
 	handler := Funk(db, cfg, nil, jwtMgr)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -468,14 +468,14 @@ func TestUnitFunk_UserToFunction_InvalidJWT(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
 	handler := Funk(db, cfg, nil, jwtMgr)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req.Header.Set("Authorization", "Bearer invalid.jwt.token")
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -513,14 +513,14 @@ func TestUnitFunk_UserToFunction_MissingJWT(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
 	handler := Funk(db, cfg, nil, jwtMgr)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	// No Authorization header
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -556,14 +556,14 @@ func TestUnitFunk_UserToFunction_JWTManagerNotConfigured(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
 	handler := Funk(db, cfg, nil, nil) // No JWT manager
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req.Header.Set("Authorization", "Bearer some.jwt.token")
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -601,14 +601,14 @@ func TestUnitFunk_UserToFunction_InvalidAuthorizationFormat(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows([]string{"key", "value"}))
 
 	handler := Funk(db, cfg, nil, jwtMgr)
-	
+
 	r := chi.NewRouter()
 	r.Post("/api/funk/{function-name}", handler)
-	
+
 	req := createTestFunkRequest("POST", "/api/funk/test-function", []byte(`{"data":{}}`))
 	req.Header.Set("Authorization", "InvalidFormat token")
 	w := httptest.NewRecorder()
-	
+
 	r.ServeHTTP(w, req)
 
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -619,4 +619,3 @@ func TestUnitFunk_UserToFunction_InvalidAuthorizationFormat(t *testing.T) {
 		t.Errorf("Expected status code 401 for invalid Authorization format, got %d", w.Code)
 	}
 }
-

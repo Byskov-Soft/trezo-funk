@@ -20,3 +20,12 @@ type FunctionMetadata struct {
 	UpdatedAt time.Time // Last update timestamp
 }
 
+// UserFile is a persisted tenant file tracked for download and quota.
+type UserFile struct {
+	ID          int
+	CreatedAt   time.Time
+	TenantID    string
+	Description string
+	FilePath    string
+	SizeBytes   int64
+}

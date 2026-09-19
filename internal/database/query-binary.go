@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-
 	"github.com/jackc/pgx/v5"
 )
 
@@ -23,4 +22,3 @@ func (db *DB) GetFunctionBinary(ctx context.Context, id int) ([]byte, error) {
 	}
 	return binaryData, nil
 }
-

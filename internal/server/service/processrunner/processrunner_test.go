@@ -83,6 +83,10 @@ func (m *mockProcessManager) GetFunctionMetadata(ctx context.Context, name strin
 	return nil, nil
 }
 
+func (m *mockProcessManager) ListUserFilePaths(ctx context.Context) ([]string, error) {
+	return nil, nil
+}
+
 func TestUnitStartProcess_Success(t *testing.T) {
 	// Create a simple test binary (shell script that sleeps)
 	testBinary := createTestSleepScript(t)

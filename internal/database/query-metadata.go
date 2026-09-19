@@ -22,4 +22,3 @@ func (db *DB) GetFunctionMetadata(ctx context.Context, name string) (*FunctionMe
 	}
 	return &metadata, nil
 }
-

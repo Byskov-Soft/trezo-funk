@@ -171,4 +171,3 @@ func TestIntDeleteFunction_MultipleFunctions_Integration(t *testing.T) {
 		}
 	}
 }
-

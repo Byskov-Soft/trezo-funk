@@ -64,13 +64,16 @@ services:
       SERVER_PORT: ${SERVER_PORT}
       GO_ENV: ${GO_ENV}
       FUNCTION_EXECUTION_TIMEOUT: ${FUNCTION_EXECUTION_TIMEOUT}
+      FILES_DIR: ${FILES_DIR:-/files}
+      USER_UPLOAD_MB: ${USER_UPLOAD_MB:-10}
+      UPLOAD_GRACE_MB: ${UPLOAD_GRACE_MB:-2}
     ports:
       - "${SERVER_PORT_EXTERNAL}:${SERVER_PORT}"
       - "2345:2345" # Delve debugger port
     volumes:
       - .:/app
       - go_modules:/go/pkg/mod
-      - uploads:/uploads
+      - files:/files
     healthcheck:
       test:
         [
@@ -92,7 +95,7 @@ volumes:
   trezo-funk-db:
   trezo-data-db:
   go_modules:
-  uploads:
+  files:
 
 networks:
   trezo-network:

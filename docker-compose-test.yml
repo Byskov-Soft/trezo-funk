@@ -54,11 +54,14 @@ services:
       DISABLE_AUTH: ${DISABLE_AUTH:-false}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
       GO_ENV: ${GO_ENV:-test}
+      FILES_DIR: ${FILES_DIR:-/files}
+      USER_UPLOAD_MB: ${USER_UPLOAD_MB:-10}
+      UPLOAD_GRACE_MB: ${UPLOAD_GRACE_MB:-2}
     ports:
       - "8081:8080"
     volumes:
       - test_binary:/app:ro # Mount the built binary
-      - test_uploads:/uploads
+      - test_files:/files
     command: ["/app/server"]
     # Healthcheck is optional for test environment
     # Tests can verify server health directly via HTTP requests
@@ -69,7 +72,7 @@ volumes:
   postgres_test_data:
   go_modules_test:
   test_binary:
-  test_uploads:
+  test_files:
 
 networks:
   test-network:

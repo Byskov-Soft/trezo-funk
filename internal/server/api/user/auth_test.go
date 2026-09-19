@@ -264,7 +264,7 @@ func TestUnitHandleExecutionError_NotFound(t *testing.T) {
 		Message: "function not found",
 	}
 
-		shared.HandleExecutionError(w, err, "test")
+	shared.HandleExecutionError(w, err, "test")
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status %d, got %d", http.StatusNotFound, w.Code)
@@ -287,7 +287,7 @@ func TestUnitHandleExecutionError_Validation(t *testing.T) {
 		Message: "invalid input",
 	}
 
-		shared.HandleExecutionError(w, err, "test")
+	shared.HandleExecutionError(w, err, "test")
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status %d, got %d", http.StatusBadRequest, w.Code)
@@ -310,7 +310,7 @@ func TestUnitHandleExecutionError_Timeout(t *testing.T) {
 		Message: "execution timeout",
 	}
 
-		shared.HandleExecutionError(w, err, "test")
+	shared.HandleExecutionError(w, err, "test")
 
 	if w.Code != http.StatusRequestTimeout {
 		t.Errorf("Expected status %d, got %d", http.StatusRequestTimeout, w.Code)
@@ -333,7 +333,7 @@ func TestUnitHandleExecutionError_Default(t *testing.T) {
 		Message: "unknown error",
 	}
 
-		shared.HandleExecutionError(w, err, "test")
+	shared.HandleExecutionError(w, err, "test")
 
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("Expected status %d, got %d", http.StatusInternalServerError, w.Code)
@@ -344,7 +344,7 @@ func TestUnitHandleExecutionError_NonExecutionError(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := errors.New("unexpected error")
 
-		shared.HandleExecutionError(w, err, "test")
+	shared.HandleExecutionError(w, err, "test")
 
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("Expected status %d, got %d", http.StatusInternalServerError, w.Code)
@@ -408,4 +408,3 @@ func TestUnitSignUp_EmptyBody(t *testing.T) {
 		t.Errorf("Expected status %d, got %d", http.StatusBadRequest, w.Code)
 	}
 }
-

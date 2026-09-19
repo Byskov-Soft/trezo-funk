@@ -72,4 +72,3 @@ func TestIntGetFunctionBinary_NonExistentFunction_Integration(t *testing.T) {
 		t.Errorf("Expected error '%s', got '%s'", expectedError, err.Error())
 	}
 }
-

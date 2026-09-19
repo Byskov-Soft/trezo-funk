@@ -2,105 +2,65 @@ package user
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
-	"os"
-	"path/filepath"
+	"strconv"
 	"strings"
 
 	"trezo-funk/internal/config"
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/api/common"
 	"trezo-funk/internal/server/api/user/shared"
+	"trezo-funk/internal/server/service/filestore"
 	"trezo-funk/internal/server/service/internalkeymanager"
 	"trezo-funk/internal/server/service/jwtmanager"
 	"trezo-funk/internal/server/service/runner"
 	"trezo-funk/internal/utils"
 )
 
-var (
-	uploadsDir = "/uploads"
-)
+type persistResponse struct {
+	ID       int    `json:"id"`
+	Filename string `json:"filename"`
+	Status   string `json:"status,omitempty"`
+	Result   any    `json:"result,omitempty"`
+}
 
-// Upload handles file uploads and executes handler functions
+// Upload handles file uploads, persists them, and executes handler functions.
 // POST /api/upload
-func Upload(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalKeyManager, jwtMgr *jwtmanager.JWTManager) http.HandlerFunc {
+func Upload(
+	db *database.DB,
+	cfg *config.Config,
+	ikm *internalkeymanager.InternalKeyManager,
+	jwtMgr *jwtmanager.JWTManager,
+	persister filestore.Persister,
+) http.HandlerFunc {
 	functionRunner := runner.NewFunctionRunner(db, cfg, ikm)
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Limit request size
 		shared.LimitRequestSize(r, shared.MaxRequestSize)
 
-		// Validate JWT authentication (user JWT, not API key)
-		var userID string // Will be populated from JWT claims
-		if !cfg.Auth.DisableAuth {
-			if jwtMgr == nil {
-				log.Printf("Upload endpoint called but JWT manager is not configured")
-				utils.RespondError(w, http.StatusServiceUnavailable, "JWT authentication is not configured")
-				return
-			}
-
-			// Get Authorization header
-			authHeader := r.Header.Get("Authorization")
-			if authHeader == "" {
-				log.Printf("Upload endpoint called without Authorization header")
-				utils.RespondError(w, http.StatusUnauthorized, "unauthorized")
-				return
-			}
-
-			// Check Bearer prefix (case-sensitive)
-			if !strings.HasPrefix(authHeader, "Bearer ") {
-				log.Printf("Upload endpoint called with invalid Authorization header format")
-				utils.RespondError(w, http.StatusUnauthorized, "unauthorized")
-				return
-			}
-
-			// Extract token
-			token := strings.TrimPrefix(authHeader, "Bearer ")
-
-			// Check if token is JWT format (three dot-separated parts)
-			if !isJWTFormat(token) {
-				log.Printf("Upload endpoint called with non-JWT token (JWT required)")
-				utils.RespondError(w, http.StatusUnauthorized, "unauthorized")
-				return
-			}
-
-			// Validate JWT token
-			claims, err := jwtMgr.ValidateToken(token)
-			if err != nil {
-				log.Printf("Upload endpoint called with invalid JWT token: %v", err)
-				utils.RespondError(w, http.StatusUnauthorized, "unauthorized")
-				return
-			}
-
-			// Extract user ID from JWT claims
-			userID = claims.UserID
-			if userID == "" {
-				log.Printf("Upload endpoint called with JWT containing empty user ID")
-				utils.RespondError(w, http.StatusUnauthorized, "invalid user ID in token")
-				return
-			}
+		userID, ok := requireUserJWT(w, r, cfg, jwtMgr, "Upload")
+		if !ok {
+			return
 		}
 
-		// Parse multipart form
 		if err := r.ParseMultipartForm(shared.MaxRequestSize); err != nil {
 			log.Printf("Failed to parse multipart form: %v", err)
 			utils.RespondError(w, http.StatusBadRequest, "failed to parse multipart form")
 			return
 		}
 
-		// Extract handler function name
 		handlerName := r.FormValue("handler")
 		if handlerName == "" {
 			utils.RespondError(w, http.StatusBadRequest, "handler field is required")
 			return
 		}
 
-		// Validate handler function exists and has META_TYPE=upload-handler
 		ctx := r.Context()
-		// Special case: upload handler not found should return 400, not 404
 		metadata, err := db.GetFunctionMetadata(ctx, handlerName)
 		if err != nil {
 			if err.Error() == "function not found: "+handlerName {
@@ -124,14 +84,12 @@ func Upload(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 			EnvVars:  envVars,
 		}
 
-		// Validate handler function has META_TYPE=upload-handler
 		metaType, exists := funcData.EnvVars["META_TYPE"]
 		if !exists || metaType != "upload-handler" {
 			utils.RespondError(w, http.StatusBadRequest, fmt.Sprintf("handler function '%s' must have META_TYPE=upload-handler", handlerName))
 			return
 		}
 
-		// Read META_RUN_METHOD from function metadata (default to "sync" if not provided)
 		runMethod := funcData.EnvVars["META_RUN_METHOD"]
 		if runMethod == "" {
 			runMethod = "sync"
@@ -141,84 +99,115 @@ func Upload(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 			return
 		}
 
-		// Check bounce before handler execution
 		if shared.CheckBounce(w, funcData.EnvVars) {
 			return
 		}
 
-		// Get file from form
-		file, fileHeader, err := r.FormFile("file")
-		if err != nil {
-			log.Printf("Failed to get file from form: %v", err)
-			utils.RespondError(w, http.StatusBadRequest, "file field is required")
-			return
-		}
-		defer file.Close()
-
-		// Ensure uploads directory exists
-		if err := os.MkdirAll(uploadsDir, 0755); err != nil {
-			log.Printf("Failed to create uploads directory: %v", err)
-			utils.RespondError(w, http.StatusInternalServerError, "failed to create uploads directory")
+		stored, ok := persistUploadedFile(w, r, persister, userID)
+		if !ok {
 			return
 		}
 
-		// Save file to uploads directory with original filename
-		filename := fileHeader.Filename
-		filePath := filepath.Join(uploadsDir, filename)
-		
-		// Create destination file
-		dst, err := os.Create(filePath)
-		if err != nil {
-			log.Printf("Failed to create destination file: %v", err)
-			utils.RespondError(w, http.StatusInternalServerError, "failed to save file")
-			return
-		}
-		defer dst.Close()
-
-		// Copy file content
-		if _, err := io.Copy(dst, file); err != nil {
-			log.Printf("Failed to copy file content: %v", err)
-			// Clean up partial file
-			os.Remove(filePath)
-			utils.RespondError(w, http.StatusInternalServerError, "failed to save file")
-			return
+		extraEnv := map[string]string{
+			"SRV_FILE_ID":   strconv.Itoa(stored.ID),
+			"SRV_FILE_NAME": stored.Filename,
 		}
 
-		// Execute handler function based on RUN_METHOD
-		// Pass uploaded file path directly as command-line argument (not wrapped in JSON)
 		if runMethod == "async" {
-			// Execute in background goroutine
 			go func() {
-				_, err := functionRunner.RunWithFilePath(context.Background(), handlerName, filePath, userID)
-				// Update bounce manager after execution (regardless of success or failure)
+				_, err := functionRunner.RunWithFilePath(
+					context.Background(),
+					handlerName,
+					stored.FilePath,
+					userID,
+					extraEnv,
+				)
 				shared.UpdateBounce(funcData.EnvVars)
 				if err != nil {
 					log.Printf("Async handler execution failed for '%s': %v", handlerName, err)
 				}
 			}()
 
-			// Return success response immediately
-			common.RespondJSON(w, http.StatusOK, map[string]string{"status": "success"})
+			common.RespondJSON(w, http.StatusOK, persistResponse{
+				ID:       stored.ID,
+				Filename: stored.Filename,
+				Status:   "success",
+			})
 			return
 		}
 
-		// Sync mode: wait for handler execution
-		result, err := functionRunner.RunWithFilePath(ctx, handlerName, filePath, userID)
-		
-		// Update bounce manager after execution (regardless of success or failure)
+		result, err := functionRunner.RunWithFilePath(ctx, handlerName, stored.FilePath, userID, extraEnv)
 		shared.UpdateBounce(funcData.EnvVars)
-		
 		if err != nil {
 			shared.HandleExecutionError(w, err, handlerName)
 			return
 		}
 
-		// Return handler function output (same format as funk endpoint)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		if _, err := w.Write([]byte(result.Output)); err != nil {
-			log.Printf("Failed to write response: %v", err)
+		var handlerJSON any
+		if err := json.Unmarshal([]byte(result.Output), &handlerJSON); err != nil {
+			log.Printf("Handler output is not JSON: %v", err)
+			utils.RespondError(w, http.StatusInternalServerError, "handler output is not valid JSON")
+			return
 		}
+
+		common.RespondJSON(w, http.StatusOK, persistResponse{
+			ID:       stored.ID,
+			Filename: stored.Filename,
+			Result:   handlerJSON,
+		})
 	}
 }
 
+func persistUploadedFile(
+	w http.ResponseWriter,
+	r *http.Request,
+	persister filestore.Persister,
+	tenantID string,
+) (*filestore.StoredFile, bool) {
+	description := strings.TrimSpace(r.FormValue("description"))
+	shortName := r.FormValue("short_name")
+
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		log.Printf("Failed to get file from form: %v", err)
+		utils.RespondError(w, http.StatusBadRequest, "file field is required")
+		return nil, false
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(file)
+	if err != nil {
+		log.Printf("Failed to read uploaded file: %v", err)
+		utils.RespondError(w, http.StatusInternalServerError, "failed to save file")
+		return nil, false
+	}
+
+	if persister == nil {
+		log.Printf("File persister is not configured")
+		utils.RespondError(w, http.StatusInternalServerError, "internal server error")
+		return nil, false
+	}
+
+	stored, err := persister.Persist(r.Context(), tenantID, description, shortName, data)
+	if err != nil {
+		writePersistError(w, err)
+		return nil, false
+	}
+	return stored, true
+}
+
+func writePersistError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, filestore.ErrQuotaExceeded):
+		utils.RespondError(w, http.StatusRequestEntityTooLarge, "file exceeds storage quota")
+	case errors.Is(err, filestore.ErrInvalidShortName):
+		utils.RespondError(w, http.StatusBadRequest, "short_name is required and may only contain letters, digits, '_' and '-'")
+	case errors.Is(err, filestore.ErrDescriptionRequired):
+		utils.RespondError(w, http.StatusBadRequest, "description is required")
+	case errors.Is(err, filestore.ErrTenantRequired):
+		utils.RespondError(w, http.StatusBadRequest, "tenant_id is required")
+	default:
+		log.Printf("Failed to persist file: %v", err)
+		utils.RespondError(w, http.StatusInternalServerError, "failed to save file")
+	}
+}

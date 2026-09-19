@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"fmt"
-
 )
 
 // GetFunctionEnvVars retrieves all environment variables for a function by its ID.
@@ -32,4 +31,3 @@ func (db *DB) GetFunctionEnvVars(ctx context.Context, id int) (map[string]string
 
 	return envVars, nil
 }
-

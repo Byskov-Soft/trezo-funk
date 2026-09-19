@@ -106,4 +106,3 @@ func (db *DB) UpsertFunction(ctx context.Context, name, description string, bina
 		IsUpdate:    isUpdate,
 	}, nil
 }
-

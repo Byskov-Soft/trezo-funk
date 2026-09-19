@@ -30,6 +30,7 @@ Server automatically injects `SRV_*` prefixed variables at execution time (not s
 - `SRV_USER_ID`: User ID (tenant ID) from JWT authentication - available when function is called with JWT token
 - `SRV_PROTOCOL`: Server protocol (http/https) - use with `SRV_PORT` to build server URLs
 - `SRV_PORT`: Server port (default 8080) - use with `SRV_PROTOCOL` to build server URLs
+- `SRV_FILES_DIR`: Shared files directory (default `/files`) - persist lasting files with `POST /api/files` (see [Upload and Download](04-function-upload-download.md))
 
 ### Constructing Server URLs
 

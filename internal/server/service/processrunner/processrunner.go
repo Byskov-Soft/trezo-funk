@@ -26,6 +26,7 @@ type ProcessRunner struct {
 	internalKeyManager *internalkeymanager.InternalKeyManager
 	serverPort         int
 	serverProtocol     string
+	filesDir           string
 }
 
 // New creates a new ProcessRunner instance.
@@ -39,6 +40,7 @@ func New(db database.ProcessManager, ikm *internalkeymanager.InternalKeyManager,
 		internalKeyManager: ikm,
 		serverPort:         port,
 		serverProtocol:     "http", // Default to "http" for now, will support "https" when SSL is added
+		filesDir:           cfg.ResolveFilesDir(),
 	}
 }
 
@@ -125,6 +127,7 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 	// Add server-provided environment variables
 	envVars["SRV_PROTOCOL"] = pr.serverProtocol
 	envVars["SRV_PORT"] = strconv.Itoa(pr.serverPort)
+	envVars["SRV_FILES_DIR"] = pr.filesDir
 
 	// Build environment variables slice for exec.Cmd
 	env := os.Environ() // Start with current environment

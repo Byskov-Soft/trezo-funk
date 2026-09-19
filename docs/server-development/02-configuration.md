@@ -7,6 +7,9 @@ The server is configured via environment variables. This document highlights key
 |----------|-------------|---------|----------|
 | `SERVER_HOST` | Binding address | `0.0.0.0` | No |
 | `SERVER_PORT` | Listening port | `8080` | No |
+| `FILES_DIR` | Shared directory for uploads and generated downloads | `/files` | No |
+| `USER_UPLOAD_MB` | Per-tenant stored file keep-limit (MiB) | `10` | No |
+| `UPLOAD_GRACE_MB` | Extra quota before oldest files are evicted (MiB) | `2` | No |
 | `GO_ENV` | Environment (development, production) | `development` | No |
 
 ## Database Connection
@@ -35,7 +38,9 @@ The server is configured via environment variables. This document highlights key
 **Security Note**:
 - `API_KEY` protects deployment and management endpoints.
 
-- `JWT_SECRET` is used for `POST /api/funk/{name}` execution endpoints.
+- `JWT_SECRET` is used for `POST /api/funk/{name}` execution endpoints and for download/list/upload user endpoints.
+
+Stored files (quota, list, download by id) are documented in [Upload and Download](../function-development/04-function-upload-download.md). Unregistered files in `FILES_DIR` are still deleted after 5 minutes.
 
 - **Obtaining JWTs**: To generate tokens, you must deploy functions named `login` and `sign-up`. These are exposed at `/api/auth/login` and `/api/auth/sign-up`. See [User Authentication](../function-development/05-function-user-auth.md).
 

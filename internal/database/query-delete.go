@@ -35,4 +35,3 @@ func (db *DB) DeleteFunction(ctx context.Context, name string) (int, error) {
 
 	return functionID, nil
 }
-

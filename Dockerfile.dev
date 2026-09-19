@@ -3,9 +3,10 @@ FROM golang:1.25-alpine
 
 # Install system tools and development dependencies.
 # - nodejs is required for META_RUNTIME=node execution in local/dev compose setup.
+# Pin air/dlv: air@latest (v1.67.2+) requires go >= 1.26, which golang:1.25-alpine does not provide.
 RUN apk add --no-cache binutils file nodejs && \
-    go install github.com/air-verse/air@latest && \
-    go install github.com/go-delve/delve/cmd/dlv@latest
+    go install github.com/air-verse/air@v1.67.1 && \
+    go install github.com/go-delve/delve/cmd/dlv@v1.27.0
 
 # Set working directory
 WORKDIR /app

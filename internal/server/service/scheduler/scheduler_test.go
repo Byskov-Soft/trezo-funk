@@ -8,6 +8,8 @@ package scheduler
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"testing"
@@ -20,9 +22,10 @@ import (
 // mockProcessManager is a mock implementation of ProcessManager for testing.
 type mockProcessManager struct {
 	getAllProcessFunctionsFunc func(ctx context.Context) ([]database.ProcessFunction, error)
-	incrementRestartCountFunc   func(ctx context.Context, functionID int) error
-	setProcessEnabledFunc       func(ctx context.Context, functionID int, enabled bool) error
-	clearProcessPIDFunc         func(ctx context.Context, functionID int) error
+	incrementRestartCountFunc  func(ctx context.Context, functionID int) error
+	setProcessEnabledFunc      func(ctx context.Context, functionID int, enabled bool) error
+	clearProcessPIDFunc        func(ctx context.Context, functionID int) error
+	listUserFilePathsFunc      func(ctx context.Context) ([]string, error)
 }
 
 func (m *mockProcessManager) GetAllProcessFunctions(ctx context.Context) ([]database.ProcessFunction, error) {
@@ -83,6 +86,13 @@ func (m *mockProcessManager) GetAllFunctions(ctx context.Context) ([]database.Fu
 }
 
 func (m *mockProcessManager) GetFunctionMetadata(ctx context.Context, name string) (*database.FunctionMetadata, error) {
+	return nil, nil
+}
+
+func (m *mockProcessManager) ListUserFilePaths(ctx context.Context) ([]string, error) {
+	if m.listUserFilePathsFunc != nil {
+		return m.listUserFilePathsFunc(ctx)
+	}
 	return nil, nil
 }
 
@@ -314,8 +324,8 @@ func TestUnitCheckProcesses_RunningProcess(t *testing.T) {
 			return []database.ProcessFunction{
 				{
 					ID:           1,
-					Name:        "test-function",
-					PID:         intPtr(currentPID), // Running
+					Name:         "test-function",
+					PID:          intPtr(currentPID), // Running
 					RestartCount: 0,
 					Binary:       []byte("binary data"),
 					EnvVars:      map[string]string{"KEY": "value"},
@@ -354,7 +364,7 @@ func TestUnitCheckProcesses_DeadProcess(t *testing.T) {
 				{
 					ID:           1,
 					Name:         "test-function",
-					PID:         intPtr(nonExistentPID), // Dead process
+					PID:          intPtr(nonExistentPID), // Dead process
 					RestartCount: 0,
 					Binary:       []byte("binary data"),
 					EnvVars:      map[string]string{"KEY": "value"},
@@ -559,14 +569,49 @@ func intPtr(i int) *int {
 }
 
 func TestUnitCleanupOldFiles_RemovesFilesOlderThanMaxAge(t *testing.T) {
-	// We need to test the cleanup function, but it uses a constant
-	// For testing, we'll create files in the temp directory and test the logic
-	// Note: This test would require refactoring to make uploadsDir configurable
-	t.Skip("Test requires refactoring to make uploadsDir configurable")
+	dir := t.TempDir()
+	oldPath := filepath.Join(dir, "old.txt")
+	if err := os.WriteFile(oldPath, []byte("old"), 0644); err != nil {
+		t.Fatalf("failed to write old file: %v", err)
+	}
+	oldTime := time.Now().Add(-6 * time.Minute)
+	if err := os.Chtimes(oldPath, oldTime, oldTime); err != nil {
+		t.Fatalf("failed to set old mtime: %v", err)
+	}
+
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			MaxProcessTry: 10,
+			FilesDir:      dir,
+		},
+	}
+	scheduler := New(&mockProcessManager{}, &mockProcessRunner{}, cfg)
+	scheduler.cleanupOldFiles(context.Background())
+
+	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+		t.Error("expected file older than 5 minutes to be deleted")
+	}
 }
 
 func TestUnitCleanupOldFiles_IgnoresFilesNewerThanMaxAge(t *testing.T) {
-	t.Skip("Test requires refactoring to make uploadsDir configurable")
+	dir := t.TempDir()
+	newPath := filepath.Join(dir, "new.txt")
+	if err := os.WriteFile(newPath, []byte("new"), 0644); err != nil {
+		t.Fatalf("failed to write new file: %v", err)
+	}
+
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			MaxProcessTry: 10,
+			FilesDir:      dir,
+		},
+	}
+	scheduler := New(&mockProcessManager{}, &mockProcessRunner{}, cfg)
+	scheduler.cleanupOldFiles(context.Background())
+
+	if _, err := os.Stat(newPath); err != nil {
+		t.Errorf("expected recent file to be retained: %v", err)
+	}
 }
 
 func TestUnitCleanupOldFiles_HandlesNonExistentDirectory(t *testing.T) {
@@ -575,20 +620,56 @@ func TestUnitCleanupOldFiles_HandlesNonExistentDirectory(t *testing.T) {
 	cfg := &config.Config{
 		Server: config.ServerConfig{
 			MaxProcessTry: 10,
+			FilesDir:      filepath.Join(t.TempDir(), "missing"),
 		},
 	}
 
 	scheduler := New(mockPM, mockPR, cfg)
-	
-	// Test that cleanup handles non-existent directory gracefully
 	ctx := context.Background()
 	scheduler.cleanupOldFiles(ctx)
-	
-	// Should not panic or error
 }
 
 func TestUnitCleanupOldFiles_HandlesDirectoryReadError(t *testing.T) {
-	t.Skip("Test requires refactoring to make uploadsDir configurable")
+	notDir := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(notDir, []byte("x"), 0644); err != nil {
+		t.Fatalf("failed to write file: %v", err)
+	}
+
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			MaxProcessTry: 10,
+			FilesDir:      notDir,
+		},
+	}
+	scheduler := New(&mockProcessManager{}, &mockProcessRunner{}, cfg)
+	scheduler.cleanupOldFiles(context.Background())
 }
 
+func TestUnitCleanupOldFiles_SkipsRegisteredUserFiles(t *testing.T) {
+	dir := t.TempDir()
+	oldPath := filepath.Join(dir, "kept.txt")
+	if err := os.WriteFile(oldPath, []byte("keep"), 0644); err != nil {
+		t.Fatalf("failed to write old file: %v", err)
+	}
+	oldTime := time.Now().Add(-6 * time.Minute)
+	if err := os.Chtimes(oldPath, oldTime, oldTime); err != nil {
+		t.Fatalf("failed to set old mtime: %v", err)
+	}
 
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			MaxProcessTry: 10,
+			FilesDir:      dir,
+		},
+	}
+	scheduler := New(&mockProcessManager{
+		listUserFilePathsFunc: func(ctx context.Context) ([]string, error) {
+			return []string{oldPath}, nil
+		},
+	}, &mockProcessRunner{}, cfg)
+	scheduler.cleanupOldFiles(context.Background())
+
+	if _, err := os.Stat(oldPath); err != nil {
+		t.Errorf("expected registered file to be retained: %v", err)
+	}
+}

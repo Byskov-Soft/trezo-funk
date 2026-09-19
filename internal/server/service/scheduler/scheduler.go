@@ -15,9 +15,8 @@ import (
 )
 
 const (
-	uploadsDir          = "/uploads"
 	fileCleanupInterval = 90 * time.Second
-	fileMaxAge          = 1 * time.Minute
+	fileMaxAge          = 5 * time.Minute
 )
 
 // ProcessRunner interface for starting processes
@@ -194,54 +193,60 @@ func (ps *ProcessScheduler) isProcessRunning(pid int) bool {
 	return false
 }
 
-// cleanupOldFiles removes files from the uploads directory that are older than 1 minute.
+// cleanupOldFiles removes files from the files directory that are older than fileMaxAge.
 // It uses filesystem modification time (mtime) for accurate age determination.
 func (ps *ProcessScheduler) cleanupOldFiles(ctx context.Context) {
-	// Check if uploads directory exists
-	info, err := os.Stat(uploadsDir)
+	filesDir := ps.config.ResolveFilesDir()
+
+	info, err := os.Stat(filesDir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			// Directory doesn't exist, nothing to clean up
 			return
 		}
-		log.Printf("Failed to stat uploads directory: %v", err)
+		log.Printf("Failed to stat files directory: %v", err)
 		return
 	}
 
 	if !info.IsDir() {
-		log.Printf("Uploads path exists but is not a directory: %s", uploadsDir)
+		log.Printf("Files path exists but is not a directory: %s", filesDir)
 		return
 	}
 
-	// Read directory contents
-	entries, err := os.ReadDir(uploadsDir)
+	entries, err := os.ReadDir(filesDir)
 	if err != nil {
-		log.Printf("Failed to read uploads directory: %v", err)
+		log.Printf("Failed to read files directory: %v", err)
 		return
 	}
 
 	now := time.Now()
 	deletedCount := 0
+	registered := map[string]struct{}{}
+	if paths, err := ps.db.ListUserFilePaths(ctx); err != nil {
+		log.Printf("Failed to list registered user files: %v", err)
+	} else {
+		for _, p := range paths {
+			registered[p] = struct{}{}
+		}
+	}
 
 	for _, entry := range entries {
-		// Skip directories
 		if entry.IsDir() {
 			continue
 		}
 
-		filePath := filepath.Join(uploadsDir, entry.Name())
+		filePath := filepath.Join(filesDir, entry.Name())
+		if _, ok := registered[filePath]; ok {
+			continue
+		}
 
-		// Get file info to access modification time
 		fileInfo, err := entry.Info()
 		if err != nil {
 			log.Printf("Failed to get file info for %s: %v", filePath, err)
 			continue
 		}
 
-		// Check file age using modification time
 		fileAge := now.Sub(fileInfo.ModTime())
 		if fileAge > fileMaxAge {
-			// Delete file
 			if err := os.Remove(filePath); err != nil {
 				log.Printf("Failed to delete old file %s: %v", filePath, err)
 			} else {
@@ -251,7 +256,6 @@ func (ps *ProcessScheduler) cleanupOldFiles(ctx context.Context) {
 	}
 
 	if deletedCount > 0 {
-		log.Printf("Cleaned up %d old file(s) from uploads directory", deletedCount)
+		log.Printf("Cleaned up %d old file(s) from files directory", deletedCount)
 	}
 }
-

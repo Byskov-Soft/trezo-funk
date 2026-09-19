@@ -67,7 +67,6 @@ func parseAuthRequest(r *http.Request) (map[string]interface{}, error) {
 	return authReq.Data, nil
 }
 
-
 // Login handles user authentication by executing the "auth-login" function and issuing JWT tokens
 // POST /api/auth/login
 func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalKeyManager, jwtMgr *jwtmanager.JWTManager) http.HandlerFunc {
@@ -126,7 +125,7 @@ func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Internal
 
 		// Execute auth-login function
 		result, err := functionRunner.Run(ctx, "auth-login", requestData, "")
-		
+
 		// Update bounce manager after execution (regardless of success or failure)
 		shared.UpdateBounce(funcData.EnvVars)
 		if err != nil {
@@ -245,7 +244,7 @@ func SignUp(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 
 		// Execute auth-sign-up function
 		result, err := functionRunner.Run(ctx, "auth-sign-up", requestData, "")
-		
+
 		// Update bounce manager after execution (regardless of success or failure)
 		shared.UpdateBounce(funcData.EnvVars)
 		if err != nil {
@@ -266,4 +265,3 @@ func SignUp(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 		common.RespondJSON(w, http.StatusOK, jsonOutput)
 	}
 }
-

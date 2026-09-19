@@ -258,6 +258,13 @@ main() {
         echo -e "${RED}✗ Failed to build sign-up function binary${NC}"
         exit 1
     fi
+
+    if CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o e2e-tests/testdata/upload-handler e2e-tests/testdata/upload-handler.go; then
+        echo -e "${GREEN}✓ Upload handler binary built${NC}"
+    else
+        echo -e "${RED}✗ Failed to build upload handler binary${NC}"
+        exit 1
+    fi
     
     # Step 6: Run e2e tests
     echo ""

@@ -25,6 +25,9 @@ func TestUnitLoad_AllEnvironmentVariablesSet(t *testing.T) {
 	_ = os.Setenv("FUNK_DB_MIN_CONNS", "5")
 	_ = os.Setenv("FUNK_DB_MAX_IDLE_TIME", "15m")
 	_ = os.Setenv("DISABLE_AUTH", "true")
+	_ = os.Setenv("FILES_DIR", "/var/files")
+	_ = os.Setenv("USER_UPLOAD_MB", "20")
+	_ = os.Setenv("UPLOAD_GRACE_MB", "3")
 
 	defer func() {
 		_ = os.Unsetenv("SERVER_HOST")
@@ -40,6 +43,9 @@ func TestUnitLoad_AllEnvironmentVariablesSet(t *testing.T) {
 		_ = os.Unsetenv("FUNK_DB_MAX_CONNS")
 		_ = os.Unsetenv("FUNK_DB_MIN_CONNS")
 		_ = os.Unsetenv("FUNK_DB_MAX_IDLE_TIME")
+		_ = os.Unsetenv("FILES_DIR")
+		_ = os.Unsetenv("USER_UPLOAD_MB")
+		_ = os.Unsetenv("UPLOAD_GRACE_MB")
 	}()
 
 	cfg, err := Load()
@@ -80,6 +86,18 @@ func TestUnitLoad_AllEnvironmentVariablesSet(t *testing.T) {
 	if cfg.Database.MaxIdleTime != 15*time.Minute {
 		t.Errorf("Expected Database.MaxIdleTime to be 15m, got %v", cfg.Database.MaxIdleTime)
 	}
+	if cfg.Server.FilesDir != "/var/files" {
+		t.Errorf("Expected Server.FilesDir to be '/var/files', got '%s'", cfg.Server.FilesDir)
+	}
+	if cfg.Server.UserUploadMB != 20 {
+		t.Errorf("Expected Server.UserUploadMB to be 20, got %d", cfg.Server.UserUploadMB)
+	}
+	if cfg.Server.UploadGraceMB != 3 {
+		t.Errorf("Expected Server.UploadGraceMB to be 3, got %d", cfg.Server.UploadGraceMB)
+	}
+	if cfg.UserFileHardCapBytes() != 23*1024*1024 {
+		t.Errorf("Expected hard cap 23MiB, got %d", cfg.UserFileHardCapBytes())
+	}
 }
 
 func TestUnitLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
@@ -114,6 +132,15 @@ func TestUnitLoad_MissingEnvironmentVariablesUsesDefaults(t *testing.T) {
 	}
 	if cfg.Server.IdleTimeout != 60*time.Second {
 		t.Errorf("Expected Server.IdleTimeout default to be 60s, got %v", cfg.Server.IdleTimeout)
+	}
+	if cfg.Server.FilesDir != "/files" {
+		t.Errorf("Expected Server.FilesDir default to be '/files', got '%s'", cfg.Server.FilesDir)
+	}
+	if cfg.Server.UserUploadMB != 10 {
+		t.Errorf("Expected Server.UserUploadMB default to be 10, got %d", cfg.Server.UserUploadMB)
+	}
+	if cfg.Server.UploadGraceMB != 2 {
+		t.Errorf("Expected Server.UploadGraceMB default to be 2, got %d", cfg.Server.UploadGraceMB)
 	}
 	if cfg.Database.Host != "localhost" {
 		t.Errorf("Expected Database.Host default to be 'localhost', got '%s'", cfg.Database.Host)
@@ -508,9 +535,9 @@ func TestUnitValidate_ValidAPIKey(t *testing.T) {
 
 func TestUnitLoad_DisableAuthExactMatch(t *testing.T) {
 	tests := []struct {
-		name        string
-		envValue    string
-		expected    bool
+		name     string
+		envValue string
+		expected bool
 	}{
 		{
 			name:     "exact true",
@@ -666,4 +693,3 @@ func TestUnitLoad_JWTConfigurationInvalidDuration(t *testing.T) {
 		t.Errorf("Expected JWT.Expiration to default to 24h for invalid value, got %v", cfg.Auth.JWT.Expiration)
 	}
 }
-

@@ -23,7 +23,7 @@ func TestUnitBuildCommandEnvironment(t *testing.T) {
 	}
 	jsonOutPath := "/tmp/output.json"
 
-	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080)
+	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080, "/files")
 
 	// Verify environment includes original environment
 	foundTestVar := false
@@ -90,12 +90,16 @@ func TestUnitBuildCommandEnvironment(t *testing.T) {
 	if !foundPort {
 		t.Error("Expected to find SRV_PORT in environment")
 	}
+
+	if !envContains(env, "SRV_FILES_DIR=/files") {
+		t.Error("Expected to find SRV_FILES_DIR in environment")
+	}
 }
 
 func TestUnitBuildCommandEnvironment_EmptyEnvVars(t *testing.T) {
 	jsonOutPath := "/tmp/output.json"
 
-	env := BuildCommandEnvironment(map[string]string{}, jsonOutPath, "http", 8080)
+	env := BuildCommandEnvironment(map[string]string{}, jsonOutPath, "http", 8080, "/custom/files")
 
 	// Should still include system environment and SRV_* variables
 	if len(env) == 0 {
@@ -137,6 +141,17 @@ func TestUnitBuildCommandEnvironment_EmptyEnvVars(t *testing.T) {
 	if !foundPort {
 		t.Error("Expected to find SRV_PORT in environment")
 	}
+
+	if !envContains(env, "SRV_FILES_DIR=/custom/files") {
+		t.Error("Expected to find SRV_FILES_DIR=/custom/files in environment")
+	}
+}
+
+func TestUnitBuildCommandEnvironment_DefaultFilesDir(t *testing.T) {
+	env := BuildCommandEnvironment(map[string]string{}, "/tmp/output.json", "http", 8080, "")
+	if !envContains(env, "SRV_FILES_DIR=/files") {
+		t.Error("Expected empty filesDir to default to /files")
+	}
 }
 
 func TestUnitBuildCommandEnvironment_OverridesSystemEnv(t *testing.T) {
@@ -149,7 +164,7 @@ func TestUnitBuildCommandEnvironment_OverridesSystemEnv(t *testing.T) {
 	}
 	jsonOutPath := "/tmp/output.json"
 
-	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080)
+	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080, "/files")
 
 	// Verify custom value is used (should appear later in the slice, overriding system value)
 	foundCustom := false
@@ -162,5 +177,14 @@ func TestUnitBuildCommandEnvironment_OverridesSystemEnv(t *testing.T) {
 	if !foundCustom {
 		t.Error("Expected to find custom TEST_OVERRIDE value in environment")
 	}
+}
+
+func envContains(env []string, want string) bool {
+	for _, e := range env {
+		if e == want {
+			return true
+		}
+	}
+	return false
 }
 

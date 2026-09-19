@@ -101,6 +101,10 @@ func (m *mockProcessManager) GetAllProcessFunctions(ctx context.Context) ([]data
 	return nil, errors.New("not implemented in mock")
 }
 
+func (m *mockProcessManager) ListUserFilePaths(ctx context.Context) ([]string, error) {
+	return nil, nil
+}
+
 // mockProcessRunner is a mock implementation of ProcessRunner for testing.
 type mockProcessRunner struct {
 	startProcessFunc func(ctx context.Context, functionID int, functionName string, binaryData []byte, envVars map[string]string) error

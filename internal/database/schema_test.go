@@ -55,6 +55,53 @@ func TestIntInitializeSchema_CreatesTablesInRealDatabase(t *testing.T) {
 	if !environmentTableExists {
 		t.Error("Environment table was not created")
 	}
+
+	var userFileTableExists bool
+	err = db.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT FROM information_schema.tables
+			WHERE table_schema = 'public'
+			AND table_name = 'user_file'
+		)
+	`).Scan(&userFileTableExists)
+	if err != nil {
+		t.Fatalf("Failed to check user_file table existence: %v", err)
+	}
+	if !userFileTableExists {
+		t.Error("user_file table was not created")
+	}
+
+	var createdAtExists bool
+	err = db.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT FROM information_schema.columns
+			WHERE table_schema = 'public'
+			AND table_name = 'user_file'
+			AND column_name = 'created_at'
+		)
+	`).Scan(&createdAtExists)
+	if err != nil {
+		t.Fatalf("Failed to check user_file.created_at: %v", err)
+	}
+	if !createdAtExists {
+		t.Error("user_file.created_at column was not created")
+	}
+
+	var sizeBytesExists bool
+	err = db.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT FROM information_schema.columns
+			WHERE table_schema = 'public'
+			AND table_name = 'user_file'
+			AND column_name = 'size_bytes'
+		)
+	`).Scan(&sizeBytesExists)
+	if err != nil {
+		t.Fatalf("Failed to check user_file.size_bytes: %v", err)
+	}
+	if !sizeBytesExists {
+		t.Error("user_file.size_bytes column was not created")
+	}
 }
 
 func TestIntInitializeSchema_IsIdempotent_RealDatabase(t *testing.T) {
@@ -163,10 +210,9 @@ func TestIntInitializeSchema_CreatesIndexes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to check indexes: %v", err)
 	}
-	// Expected indexes: idx_environment_function_id, idx_environment_key, 
+	// Expected indexes: idx_environment_function_id, idx_environment_key,
 	// idx_environment_function_key, idx_function_name
 	if indexCount < 4 {
 		t.Errorf("Expected at least 4 indexes, got %d", indexCount)
 	}
 }
-

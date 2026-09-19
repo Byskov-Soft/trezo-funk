@@ -154,8 +154,8 @@ func (db *DB) GetProcessEnabled(ctx context.Context, functionID int) (*bool, err
 
 // FunctionOverview represents a function with its process status for the overview endpoint.
 type FunctionOverview struct {
-	Name         string
-	IsProcess    bool
+	Name          string
+	IsProcess     bool
 	ProcessStatus *ProcessStatus
 }
 
@@ -225,4 +225,3 @@ func (db *DB) GetAllFunctions(ctx context.Context) ([]FunctionOverview, error) {
 
 	return functions, nil
 }
-

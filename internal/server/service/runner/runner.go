@@ -27,6 +27,7 @@ type FunctionRunner struct {
 	internalKeyManager *internalkeymanager.InternalKeyManager
 	serverPort         int
 	serverProtocol     string
+	filesDir           string
 }
 
 // NewFunctionRunner creates a new FunctionRunner instance.
@@ -45,6 +46,7 @@ func NewFunctionRunner(db database.FunctionRepository, cfg *config.Config, ikm *
 		internalKeyManager: ikm,
 		serverPort:         port,
 		serverProtocol:     "http", // Default to "http" for now, will support "https" when SSL is added
+		filesDir:           cfg.ResolveFilesDir(),
 	}
 }
 
@@ -145,7 +147,13 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 // This is used for file upload handlers where the uploaded file (any type: PNG, CSV, JSON, etc.)
 // is passed directly to the handler function, not wrapped in JSON.
 // If userID is provided (non-empty), it will be injected as SRV_USER_ID environment variable.
-func (fr *FunctionRunner) RunWithFilePath(ctx context.Context, functionName string, filePath string, userID string) (*ExecutionResult, error) {
+func (fr *FunctionRunner) RunWithFilePath(
+	ctx context.Context,
+	functionName string,
+	filePath string,
+	userID string,
+	extraEnv map[string]string,
+) (*ExecutionResult, error) {
 	// Query database for function metadata
 	metadata, err := fr.db.GetFunctionMetadata(ctx, functionName)
 	if err != nil {
@@ -195,7 +203,16 @@ func (fr *FunctionRunner) RunWithFilePath(ctx context.Context, functionName stri
 	log.Printf("Executing function '%s' (ID: %d) with file path: %s", functionName, metadata.ID, filePath)
 
 	// Execute function with file path as argument
-	output, err := fr.executeFunctionWithFilePath(ctx, metadata.ID, binaryPath, filePath, jsonOutPath, functionName, userID)
+	output, err := fr.executeFunctionWithFilePath(
+		ctx,
+		metadata.ID,
+		binaryPath,
+		filePath,
+		jsonOutPath,
+		functionName,
+		userID,
+		extraEnv,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -331,7 +348,12 @@ func (fr *FunctionRunner) executeFunction(ctx context.Context, functionID int, b
 
 // executeFunctionWithFilePath runs the binary with a file path as argument (not JSON).
 // The function must write its JSON output to the file specified in SRV_JSON_OUT environment variable.
-func (fr *FunctionRunner) executeFunctionWithFilePath(ctx context.Context, functionID int, binaryPath, filePath, jsonOutPath, functionName, userID string) (string, error) {
+func (fr *FunctionRunner) executeFunctionWithFilePath(
+	ctx context.Context,
+	functionID int,
+	binaryPath, filePath, jsonOutPath, functionName, userID string,
+	extraEnv map[string]string,
+) (string, error) {
 	// Ensure binary exists and is ready for execution
 	if err := fr.ensureBinaryReadyForExecution(functionID, binaryPath); err != nil {
 		return "", err
@@ -365,6 +387,9 @@ func (fr *FunctionRunner) executeFunctionWithFilePath(ctx context.Context, funct
 	// Inject user ID as SRV_USER_ID environment variable if provided
 	if userID != "" {
 		envVars["SRV_USER_ID"] = userID
+	}
+	for k, v := range extraEnv {
+		envVars[k] = v
 	}
 
 	// Log environment variable keys (debug level)
@@ -545,7 +570,7 @@ func (fr *FunctionRunner) runBinary(ctx context.Context, binaryPath, jsonPath, j
 	}
 
 	// Build environment variables slice for exec.Cmd
-	env := utils.BuildCommandEnvironment(envVars, jsonOutPath, fr.serverProtocol, fr.serverPort)
+	env := utils.BuildCommandEnvironment(envVars, jsonOutPath, fr.serverProtocol, fr.serverPort, fr.filesDir)
 
 	// Execute binary with environment variables set and timeout context
 	cmd := exec.CommandContext(execCtx, commandPath, commandArgs...)

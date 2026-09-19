@@ -179,10 +179,10 @@ func Funk(db *database.DB, cfg *config.Config, ikm *internalkeymanager.InternalK
 
 		// Execute function using the runner
 		result, err := functionRunner.Run(r.Context(), functionName, requestData, userID)
-		
+
 		// Update bounce manager after execution (regardless of success or failure)
 		shared.UpdateBounce(funcData.EnvVars)
-		
+
 		if err != nil {
 			shared.HandleExecutionError(w, err, functionName)
 			return
