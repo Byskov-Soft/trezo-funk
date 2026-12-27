@@ -92,7 +92,7 @@ func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Internal
 		// Special case: auth-login function not found should return 503, not 404
 		metadata, err := db.GetFunctionMetadata(ctx, "auth-login")
 		if err != nil {
-			if err.Error() == "Function not found: auth-login" {
+			if err.Error() == "function not found: auth-login" {
 				utils.RespondError(w, http.StatusServiceUnavailable, "auth-login function not deployed")
 				return
 			}
@@ -137,7 +137,6 @@ func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Internal
 		var rawResponse map[string]interface{}
 		if err := json.Unmarshal([]byte(result.Output), &rawResponse); err != nil {
 			log.Printf("Failed to parse auth-login function response as JSON: %v", err)
-			log.Printf("Login function output: %s", result.Output)
 			utils.RespondError(w, http.StatusInternalServerError, "auth-login function returned invalid JSON response")
 			return
 		}
@@ -146,7 +145,6 @@ func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Internal
 		loginValue, hasLoginField := rawResponse["login"]
 		if !hasLoginField {
 			log.Printf("Login function returned invalid response: missing 'login' field")
-			log.Printf("Login function output: %s", result.Output)
 			utils.RespondError(w, http.StatusInternalServerError, "auth-login function returned invalid response: missing required 'login' field")
 			return
 		}
@@ -156,7 +154,6 @@ func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Internal
 		if err := json.Unmarshal([]byte(result.Output), &loginResp); err != nil {
 			// This shouldn't happen since we already validated JSON, but handle it anyway
 			log.Printf("Failed to parse login function response into struct: %v", err)
-			log.Printf("Login function output: %s", result.Output)
 			utils.RespondError(w, http.StatusInternalServerError, "auth-login function returned invalid response format")
 			return
 		}
@@ -179,7 +176,6 @@ func Login(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Internal
 			}
 			// Invalid login value (not "success" or "failure")
 			log.Printf("Login function returned invalid 'login' value: %q (expected 'success' or 'failure')", loginValue)
-			log.Printf("Login function output: %s", result.Output)
 			utils.RespondError(w, http.StatusInternalServerError, fmt.Sprintf("auth-login function returned invalid 'login' value: %q (expected 'success' or 'failure')", loginValue))
 			return
 		}
@@ -256,7 +252,6 @@ func SignUp(db *database.DB, cfg *config.Config, ikm *internalkeymanager.Interna
 		var jsonOutput interface{}
 		if err := json.Unmarshal([]byte(result.Output), &jsonOutput); err != nil {
 			log.Printf("Failed to parse auth-sign-up function response as JSON: %v", err)
-			log.Printf("auth-sign-up function output: %s", result.Output)
 			utils.RespondError(w, http.StatusInternalServerError, "auth-sign-up function returned invalid JSON output")
 			return
 		}

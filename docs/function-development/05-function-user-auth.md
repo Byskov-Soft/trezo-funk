@@ -26,12 +26,14 @@
 
 ### Implementing the Function
 
-Deploy function with reserved name `login`. Server is agnostic about implementation.
+Deploy function with reserved name `auth-login`. Server is agnostic about implementation.
 
 **Function must return:**
 
 - `{"login": "success", "user_id": "...", "claims": {...}}` - Server issues JWT token on success
 - `{"login": "failure"}` - Server returns 401 (no token issued)
+
+The function must exit with code `0` in both cases. Exit codes 100-199 answer with the matching [4XX status](01-cheat-sheet.md#exit-codes) and the function's own output; other exit codes are server errors.
 
 ### Execution Flow
 
@@ -53,7 +55,7 @@ Deploy function with reserved name `login`. Server is agnostic about implementat
 
 ### Implementing the Function
 
-Deploy function with reserved name `sign-up`. Receives registration data, returns any JSON structure.
+Deploy function with reserved name `auth-sign-up`. Receives registration data, returns any JSON structure.
 
 **Function can return:**
 

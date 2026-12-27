@@ -9,8 +9,8 @@ Quick reference for implementing functions and processes in **trezo-funk**.
 | Default Function  | `META_TYPE=default`        | `POST /api/funk/{name}`          | JWT token                | JSON file (first arg)      | SRV_JSON_OUT file                   | External clients, functions, processes | Persist files via `POST /api/files`; clients list/download by id (see [upload/download](04-function-upload-download.md)) |
 | Internal Function | `META_TYPE=internal`       | `POST /api/funk/{name}`          | INTERNAL_KEY header only | JSON file (first arg)      | SRV_JSON_OUT file                   | Functions, processes only              | Blocks JWT auth; pass `tenant_id` when calling `POST /api/files` |
 | Upload Handler    | `META_TYPE=upload-handler` | `POST /api/upload` (fixed)       | JWT token                | File path (first arg)      | SRV_JSON_OUT (sync) or none (async) | External clients                       | Persists file first (`description` + `short_name`); `META_RUN_METHOD=sync\|async` |
-| Login Function    | `META_TYPE=default`        | `POST /api/auth/login` (fixed)   | None (public)            | JSON file (first arg)      | SRV_JSON_OUT file                   | External clients                       | Reserved name 'login', returns `{"login": "success\|failure", "user_id": "...", "claims": {...}}` |
-| Sign-Up Function  | `META_TYPE=default`        | `POST /api/auth/sign-up` (fixed) | None (public)            | JSON file (first arg)      | SRV_JSON_OUT file                   | External clients                       | Reserved name 'sign-up', returns any JSON                                                         |
+| Login Function    | `META_TYPE=default`        | `POST /api/auth/login` (fixed)   | None (public)            | JSON file (first arg)      | SRV_JSON_OUT file                   | External clients                       | Reserved name 'auth-login', returns `{"login": "success\|failure", "user_id": "...", "claims": {...}}` |
+| Sign-Up Function  | `META_TYPE=default`        | `POST /api/auth/sign-up` (fixed) | None (public)            | JSON file (first arg)      | SRV_JSON_OUT file                   | External clients                       | Reserved name 'auth-sign-up', returns any JSON                                                    |
 | Process           | `META_TYPE=process`        | ` N/A` (not callable)            | N/A                      | Environment variables only | N/A                                 | Auto-starts on deploy                  | Long-running, auto-restarts, scheduler managed                                                    |
 | File persist      | n/a (built-in)             | `POST /api/files`                | INTERNAL_KEY             | Multipart file             | `{id, filename}`                    | Functions, processes                   | Requires `tenant_id`, `description`, `short_name`                                                 |
 | File list         | n/a (built-in)             | `GET /api/download/list`         | JWT token                | —                          | `{max_kb, used_kb, files:[{id, created_at, description, filename, size_kb}]}` | External clients                       | Tenant-filtered                                                                                   |
@@ -57,6 +57,18 @@ These are automatically injected at execution time (not stored in database):
 
 **Environment:** All variables (deployment + server) available as environment variables
 
+### Exit Codes
+
+The exit code decides the HTTP status of functions and synchronous upload handlers.
+
+| Exit code | HTTP status | Response body                                        |
+| --------- | ----------- | ---------------------------------------------------- |
+| 0         | 200         | The output file                                      |
+| 100-199   | 400-499     | The output file, or the status text if there is none |
+| Any other | 500         | The output file, or a generic error if there is none |
+
+The status is the exit code plus 300: exit with 101 for `401`, 109 for `409`, 122 for `422`. An exit status has only 8 bits, so `exit(401)` does not work. A timeout answers `408`.
+
 ## Function-to-Function Calls
 
 **Endpoint:** `POST /api/funk/{function-name}`
@@ -84,15 +96,15 @@ These are automatically injected at execution time (not stored in database):
 
 **Lifecycle endpoints:**
 
-- `POST /api/admin/process/stop` - Stop (scheduler will restart on next tick)
-- `POST /api/admin/process/start` - Start manually (cannot start disabled process)
-- `POST /api/admin/process/enable` - Enable (allows scheduler management)
-- `POST /api/admin/process/disable` - Disable (prevents scheduler management)
+- `POST /api/process/{name}/stop` - Stop (scheduler will restart on next tick)
+- `POST /api/process/{name}/start` - Start manually (cannot start disabled process)
+- `POST /api/process/{name}/enable` - Enable (allows scheduler management)
+- `POST /api/process/{name}/disable` - Disable (prevents scheduler management)
 
 ## Special Functions
 
-**Login:** Deploy with name `login`, returns `{"login": "success|failure", "user_id": "...", "claims": {...}}`
+**Login:** Deploy with name `auth-login`, returns `{"login": "success|failure", "user_id": "...", "claims": {...}}`
 
-**Sign-Up:** Deploy with name `sign-up`, returns any JSON structure
+**Sign-Up:** Deploy with name `auth-sign-up`, returns any JSON structure
 
 **Upload Handler:** Set `META_RUN_METHOD=sync|async` (default: sync)

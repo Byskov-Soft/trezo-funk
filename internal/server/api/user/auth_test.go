@@ -257,6 +257,19 @@ func TestUnitParseAuthRequest_EmptyBody(t *testing.T) {
 	}
 }
 
+func TestUnitHandleExecutionError_ClientStatus(t *testing.T) {
+	for name, tc := range map[string]struct{ output, wantBody string }{
+		"with output":    {`{"reason":"taken"}`, `"reason":"taken"`},
+		"without output": {"", `Conflict`},
+	} {
+		w := httptest.NewRecorder()
+		shared.HandleExecutionError(w, &runner.ExecutionError{Type: "Execution", Status: http.StatusConflict, Output: tc.output}, "fn")
+		if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), tc.wantBody) {
+			t.Errorf("%s: got %d %s", name, w.Code, w.Body.String())
+		}
+	}
+}
+
 func TestUnitHandleExecutionError_NotFound(t *testing.T) {
 	w := httptest.NewRecorder()
 	err := &runner.ExecutionError{

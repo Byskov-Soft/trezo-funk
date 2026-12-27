@@ -250,10 +250,10 @@ func TestLoginFailure_API(t *testing.T) {
 	}
 }
 
-// TestBlockedFunkLoginRoute_API tests that /api/funk/login returns 404
+// TestBlockedFunkLoginRoute_API tests that /api/funk/auth-login returns 404
 func TestBlockedFunkLoginRoute_API(t *testing.T) {
 	serverURL := getServerURL()
-	blockedURL := fmt.Sprintf("%s/api/funk/login", serverURL)
+	blockedURL := fmt.Sprintf("%s/api/funk/auth-login", serverURL)
 
 	// Wait for server to be ready
 	waitForServerReady(t, serverURL, 30*time.Second)

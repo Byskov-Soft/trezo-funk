@@ -14,8 +14,8 @@ Trezo Funk serves as the function execution backbone for **TrezoFlow** (treasure
 
 Trezo Funk implements a "poor man's" function runner designed for simplicity:
 
-- **Deployment**: Developers upload pre-compiled binaries (**Linux AMD64**) along with necessary environment variables. Binaries must be self-contained (statically linked) with no dynamic library dependencies. Interpreted code is not supported; use languages such as **Go**, **Bun**, **Dart**, **Rust**, **Zig**, etc.
-- **Execution**: When a function is triggered, the payload is written to a temporary file. The binary is then executed with the file path as its argument.
+- **Deployment**: Developers upload an artifact along with necessary environment variables. It is either a self-contained (statically linked) **Linux AMD64** binary, built with a language such as **Go**, **Rust** or **Zig**, or a single-file **JavaScript bundle** that runs with Node.js. Other interpreted code is not supported. See [Binary Compatibility](docs/function-development/09-binary-compatibility.md).
+- **Execution**: When a function is triggered, the payload is written to a temporary file. The artifact is then executed with the file path as its argument.
 
 ### Security Implications
 
@@ -83,7 +83,7 @@ For function and process creators, see the **[Function Development Documentation
 
 **Getting Started**
 
-We provide a [function bootstrapping template project](https://github.com/Byskov-Soft/trezo-funktions-starter) that includes example functions and tooling (build, deploy, etc.) written in Go. While it targets Go, the template also contains general instructions to help you get started creating function binaries in any language using any tool. As mentioned above, interpreted code is not supported—this includes Java and other languages that depend on a VM.
+We provide a [function bootstrapping template project](https://github.com/Byskov-Soft/trezo-funk-starter) that includes example functions and tooling (build, deploy, etc.) written in Go. While it targets Go, the template also contains general instructions to help you get started creating function binaries in any language using any tool. As mentioned above, JavaScript bundles are the only interpreted code supported; Java and other languages that depend on a VM are not.
 
 ## Project Structure
 
@@ -115,7 +115,7 @@ trezo-funk/
 
 ## API Endpoints and Authentication
 
-The server exposes public endpoints (`/health`, `/api/funk/sign-up` and `/api/funk/login`) for health checks and authentication, and protected endpoints for function management and execution.
+The server exposes public endpoints (`/health`, `/api/auth/sign-up` and `/api/auth/login`) for health checks and authentication, and protected endpoints for function management and execution.
 
 Trezo Funk uses API key (administration) or JWT token (function calls) authentication to protect API endpoints. Requests must include an `Authorization` header with a Bearer token.
 

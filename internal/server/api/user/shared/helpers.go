@@ -69,6 +69,7 @@ func UpdateBounce(envVars map[string]string) {
 }
 
 // HandleExecutionError maps runner.ExecutionError types to HTTP status codes and writes the response.
+// A 4XX status requested by the function takes precedence.
 // If the error includes function output, it will be included in the response.
 func HandleExecutionError(w http.ResponseWriter, err error, functionName string) {
 	if execErr, ok := err.(*runner.ExecutionError); ok {
@@ -87,15 +88,22 @@ func HandleExecutionError(w http.ResponseWriter, err error, functionName string)
 				case "Timeout":
 					statusCode = http.StatusRequestTimeout
 				}
+				if execErr.Status != 0 {
+					statusCode = execErr.Status
+				}
 				// Return the function output as the response body
 				common.RespondJSON(w, statusCode, jsonOutput)
 				return
 			}
 			// Output exists but is not valid JSON, log it but don't include in response
-			log.Printf("%s function returned non-JSON output on error: %s", functionName, execErr.Output)
+			log.Printf("%s function returned non-JSON output on error (%d bytes)", functionName, len(execErr.Output))
 		}
 
 		// No output or invalid output, return standard error response
+		if execErr.Status != 0 {
+			utils.RespondError(w, execErr.Status, http.StatusText(execErr.Status))
+			return
+		}
 		switch execErr.Type {
 		case "NotFound":
 			log.Printf("%s function not found: %v", functionName, execErr)

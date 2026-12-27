@@ -44,6 +44,13 @@ Integration/API test lifecycle:
 
 See `docs/server-development/04-testing.md` for detailed testing documentation, including mocking strategies and best practices.
 
+## Platform Contract
+
+`docs/function-development/` is the only documentation of the contract with deployed functions and processes. Other repositories refer to it instead of copying it.
+
+- When you change the contract (endpoints, `META_*` or `SRV_*` variables, input and output, exit codes, process lifecycle), update these pages in the same change.
+- Increase the contract version and add a row to its table, as described in `docs/function-development/README.md`.
+
 ## Code Quality Guidelines
 
 - When adding new files, assess if using interfaces will make code more testable.

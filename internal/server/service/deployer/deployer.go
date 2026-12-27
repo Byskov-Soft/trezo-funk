@@ -322,11 +322,10 @@ func (s *DeploymentService) extractEnvironmentVariables(r *http.Request) (map[st
 	envVars := make(map[string]string)
 
 	if envVarsJSON != "" {
-		log.Printf("Parsing environment variables from request: %s", envVarsJSON)
 		if err := json.Unmarshal([]byte(envVarsJSON), &envVars); err != nil {
 			return nil, fmt.Errorf("invalid JSON in env field: %v", err)
 		}
-		log.Printf("Parsed %d environment variables: %v", len(envVars), envVars)
+		log.Printf("Parsed %d environment variables", len(envVars))
 	} else {
 		log.Printf("No environment variables provided in request")
 	}

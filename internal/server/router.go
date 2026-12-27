@@ -33,8 +33,8 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 		user.SignUp(s.db, s.cfg, s.internalKeyManager)(w, r)
 	})
 
-	// Block direct access to login function via /api/funk/login
-	router.Post("/api/funk/login", func(w http.ResponseWriter, r *http.Request) {
+	// Block direct access to login function via /api/funk/auth-login
+	router.Post("/api/funk/auth-login", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		if _, err := w.Write([]byte(`{"error": "not found"}`)); err != nil {
@@ -42,8 +42,8 @@ func RegisterRoutes(router *chi.Mux, s *Server) {
 		}
 	})
 
-	// Block direct access to sign-up function via /api/funk/sign-up
-	router.Post("/api/funk/sign-up", func(w http.ResponseWriter, r *http.Request) {
+	// Block direct access to sign-up function via /api/funk/auth-sign-up
+	router.Post("/api/funk/auth-sign-up", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		if _, err := w.Write([]byte(`{"error": "not found"}`)); err != nil {

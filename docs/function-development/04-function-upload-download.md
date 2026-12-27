@@ -7,6 +7,8 @@ User files are stored per tenant with a size quota. Two write paths feed the sam
 
 Clients list with `GET /api/download/list` and fetch bytes with `GET /api/download/{id}`. The UI shows `description`; on-disk names include tenant id and are not shown to users.
 
+Downloads are built into the server and are not a function type: do not write a function to serve files.
+
 Unregistered files left in `SRV_FILES_DIR` (temp artifacts) are still deleted after a few minutes. Rows in `user_file` are kept until quota eviction.
 
 ## Quota

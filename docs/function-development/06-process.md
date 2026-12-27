@@ -35,6 +35,7 @@ Server automatically injects `SRV_*` prefixed variables at execution time (not s
 - `SRV_USER_ID`: User ID (tenant ID) - **not available** for processes (they don't run in user context)
 - `SRV_PROTOCOL`: Server protocol (http/https) - use with `SRV_PORT` to build server URLs
 - `SRV_PORT`: Server port (default 8080) - use with `SRV_PROTOCOL` to build server URLs
+- `SRV_FILES_DIR`: Shared files directory (default `/files`) - persist lasting files with `POST /api/files` and `tenant_id` (see [Upload and Download](04-function-upload-download.md))
 
 ### Constructing Server URLs
 
@@ -50,16 +51,16 @@ They run continuously and receive configuration through environment variables.
 
 **Lifecycle management:**
 
-- `POST /api/admin/process/stop`: Stop a running process
+- `POST /api/process/{name}/stop`: Stop a running process
   - **Important:** The scheduler will restart the process on the next tick
   - **Response:** `{"name": "...", "running": false, "enabled": true, "restart_count": 0}`
-- `POST /api/admin/process/start`: Manually start a process
+- `POST /api/process/{name}/start`: Manually start a process
   - **Important:** You cannot start a stopped process that is also disabled
   - **Response:** `{"name": "...", "running": true, "enabled": true, "restart_count": 0}`
-- `POST /api/admin/process/enable`: Enable process (allows scheduler to manage it)
+- `POST /api/process/{name}/enable`: Enable process (allows scheduler to manage it)
   - **Important:** Enabling a process will not start it
   - **Response:** `{"name": "...", "running": false, "enabled": true, "restart_count": 0}`
-- `POST /api/admin/process/disable`: Disable process (prevents scheduler from managing it)
+- `POST /api/process/{name}/disable`: Disable process (prevents scheduler from managing it)
   - **Important:** Disabling a process will not stop it
   - **Response:** `{"name": "...", "running": true, "enabled": false, "restart_count": 0}`
 

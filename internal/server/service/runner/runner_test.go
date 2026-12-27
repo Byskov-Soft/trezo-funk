@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -152,6 +153,16 @@ fs.writeFileSync(process.env.SRV_JSON_OUT, JSON.stringify(payload));
 	}
 	if output["result"] != "node-success" {
 		t.Fatalf("Expected result=node-success, got %v", output["result"])
+	}
+}
+
+func TestUnitClientErrorStatus(t *testing.T) {
+	// Real processes, because exec.ExitError cannot be constructed with a chosen exit code
+	for code, want := range map[int]int{1: 0, 99: 0, 100: 400, 101: 401, 199: 499, 200: 0} {
+		err := exec.Command("sh", "-c", fmt.Sprintf("exit %d", code)).Run()
+		if got := clientErrorStatus(err); got != want {
+			t.Errorf("exit %d: status %d, want %d", code, got, want)
+		}
 	}
 }
 

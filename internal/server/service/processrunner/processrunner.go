@@ -49,7 +49,7 @@ func New(db database.ProcessManager, ikm *internalkeymanager.InternalKeyManager,
 // It performs full binary validation, writes the binary to disk, spawns the process,
 // and stores the PID in the database.
 func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, functionName string, binaryData []byte, envVars map[string]string) error {
-	log.Printf("StartProcess called for function '%s' (ID: %d), binary size: %d bytes, env vars: %v", functionName, functionID, len(binaryData), envVars)
+	log.Printf("StartProcess called for function '%s' (ID: %d), binary size: %d bytes, env vars: %d", functionName, functionID, len(binaryData), len(envVars))
 
 	if envVars == nil {
 		envVars = make(map[string]string)

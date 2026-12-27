@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -62,6 +63,25 @@ type ExecutionError struct {
 	Message string
 	Err     error
 	Output  string // Optional: function output even when execution fails
+	Status  int    // 4XX requested by the function through its exit code, 0 otherwise
+}
+
+// Exit codes 100-199 ask for HTTP status 400-499. An exit status has only 8 bits,
+// so a function cannot exit with the HTTP status itself.
+const (
+	clientErrorExitMin = 100
+	clientErrorExitMax = 199
+	clientErrorOffset  = 300
+)
+
+func clientErrorStatus(waitErr error) int {
+	var exitErr *exec.ExitError
+	if errors.As(waitErr, &exitErr) {
+		if code := exitErr.ExitCode(); code >= clientErrorExitMin && code <= clientErrorExitMax {
+			return code + clientErrorOffset
+		}
+	}
+	return 0
 }
 
 func (e *ExecutionError) Error() string {
@@ -116,15 +136,8 @@ func (fr *FunctionRunner) Run(ctx context.Context, functionName string, requestD
 		return nil, err
 	}
 
-	// Log payload (truncated to 100 characters)
-	dataField := requestData["data"]
-	dataJSON, _ := json.Marshal(dataField)
-	payloadStr := string(dataJSON)
-	payloadPreview := payloadStr
-	if len(payloadPreview) > 100 {
-		payloadPreview = payloadPreview[:100] + "..."
-	}
-	log.Printf("Executing function '%s' (ID: %d) with payload: %s", functionName, metadata.ID, payloadPreview)
+	// The payload is not logged, as it may hold secrets such as passwords
+	log.Printf("Executing function '%s' (ID: %d)", functionName, metadata.ID)
 
 	// Execute function and validate output with timeout
 	output, err := fr.executeFunction(ctx, metadata.ID, binaryPath, jsonPath, jsonOutPath, functionName, userID)
@@ -265,7 +278,7 @@ func readAndValidateOutput(jsonOutPath, functionName string, functionID int) (st
 		if outputStr == "" {
 			log.Printf("Function '%s' (ID: %d) returned invalid JSON output: [EMPTY OUTPUT]", functionName, functionID)
 		} else {
-			log.Printf("Function '%s' (ID: %d) returned invalid JSON output (length: %d bytes):\n---BEGIN OUTPUT---\n%s\n---END OUTPUT---", functionName, functionID, len(outputStr), outputStr)
+			log.Printf("Function '%s' (ID: %d) returned invalid JSON output (length: %d bytes)", functionName, functionID, len(outputStr))
 		}
 		return "", &ExecutionError{
 			Type:    "Validation",
@@ -536,6 +549,7 @@ func (fr *FunctionRunner) checkExecutionResult(execCtx context.Context, waitErr 
 			Type:    "Execution",
 			Message: "function execution failed",
 			Err:     waitErr,
+			Status:  clientErrorStatus(waitErr),
 		}
 	}
 

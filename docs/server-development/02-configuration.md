@@ -42,7 +42,7 @@ The server is configured via environment variables. This document highlights key
 
 Stored files (quota, list, download by id) are documented in [Upload and Download](../function-development/04-function-upload-download.md). Unregistered files in `FILES_DIR` are still deleted after 5 minutes.
 
-- **Obtaining JWTs**: To generate tokens, you must deploy functions named `login` and `sign-up`. These are exposed at `/api/auth/login` and `/api/auth/sign-up`. See [User Authentication](../function-development/05-function-user-auth.md).
+- **Obtaining JWTs**: To generate tokens, you must deploy functions named `auth-login` and `auth-sign-up`. These are exposed at `/api/auth/login` and `/api/auth/sign-up`. See [User Authentication](../function-development/05-function-user-auth.md).
 
 - Never use `DISABLE_AUTH=true` in production.
 
