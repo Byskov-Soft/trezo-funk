@@ -16,10 +16,11 @@ COPY . .
 
 # Build the application
 # CGO_ENABLED=0 creates statically linked binaries that work across all Linux distributions
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -o /app/server ./cmd/server
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o /app/server ./cmd/server
 
 # Runtime stage
-FROM alpine:latest
+# Alpine 3.23 ships Node 24.
+FROM alpine:3.23
 
 # Install runtime dependencies:
 # - nodejs for META_RUNTIME=node functions/processes

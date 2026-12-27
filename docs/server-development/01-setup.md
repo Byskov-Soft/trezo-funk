@@ -6,37 +6,38 @@ This guide covers setting up the trezo-funk server for development.
 
 - Go 1.25 or later
 - PostgreSQL (any version compatible with pgx v5)
-- Docker and Docker Compose (optional, but recommended for database)
+- Docker and Docker Compose (for the tests, and optionally the database)
 - [Task](https://taskfile.dev) (optional, for convenient commands)
 
-## Quick Start (Docker)
+## Development with Docker Compose (recommended)
 
-The easiest way to get started is using Docker Compose, which sets up both the database and the application with hot reload.
+For development, run the server with [`docker-compose.yml` of `trezo-functions`](../../../trezo-functions/docker-compose.yml). It also starts the server's database and the database of the functions, so you can try your changes with real functions.
+
+With `trezo-functions` checked out next to this repository and its `.env` in place (copy `.env-example`):
 
 ```bash
-# 1. Clone repository
-git clone <repository-url>
-cd trezo-funk
-
-# 2. Configure environment
-cp .env-example .env
-
-# 3. Start services (Database + App with Air hot-reload)
-task up
-# Or: docker-compose up -d
+cd ../trezo-functions
+docker compose up -d --wait
+docker compose logs -f trezo-funk
 ```
 
-The server will be available at `http://localhost:8080`.
-Delve debugger is available on port `2345`.
+The server is at `http://localhost:8080`, or the `FUNK_PORT` set in that `.env`. To deploy the functions, see [the development guide of `trezo-functions`](../../../trezo-functions/docs/project/development.md).
 
-## Manual Setup (No Docker)
+**Image and hot reload.** The compose file builds [`Dockerfile.dev`](../../Dockerfile.dev) of this repository and mounts the repository into the container, where [Air](https://github.com/air-verse/air) (`.air.toml`) rebuilds and restarts the server when a Go file changes. The paths are relative to the compose file (`../trezo-funk`); if your checkout is elsewhere, set `TREZO_FUNK_SOURCE`.
 
-If you prefer running the application directly on your host:
+- A failed build is reported only in the log. A server that still answers may be running the previous build.
+- After changing `go.mod` or `Dockerfile.dev`, run `docker compose up -d --build`.
+- The Delve debugger is in the image, but nothing starts it.
+- Settings come from the compose file. A variable that it does not set can also come from `.env` of this repository.
 
-1.  **Database**: Ensure PostgreSQL is running. You can use Docker for just the DB:
+The `Dockerfile` of this repository builds the production image, which the `trezo` repository uses. It has no hot reload.
+
+## Running the Server on the Host
+
+1.  **Database**: Ensure PostgreSQL is running. You can use Docker for it:
     ```bash
-    task pg:up
-    # Or: docker-compose up -d trezo-funk-postgres
+    docker run -d --name trezo-funk-db -p 127.0.0.1:5432:5432 \
+      -e POSTGRES_DB=trezo_funk -e POSTGRES_PASSWORD=postgres postgres:18
     ```
 
 2.  **Configuration**: Update `.env` with your database credentials.

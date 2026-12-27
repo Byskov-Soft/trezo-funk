@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -295,6 +296,44 @@ func TestUnitStartProcess_EnvironmentVariables(t *testing.T) {
 
 	// Clean up any spawned processes
 	time.Sleep(100 * time.Millisecond)
+}
+
+func TestUnitStartProcess_WithholdsServerSecrets(t *testing.T) {
+	for _, name := range []string{"API_KEY", "JWT_SECRET", "FUNK_DB_PASSWORD"} {
+		t.Setenv(name, "server-secret")
+	}
+	out := filepath.Join(t.TempDir(), "env")
+	exited := make(chan struct{})
+	mockDB := &mockProcessManager{
+		clearProcessPIDFunc: func(ctx context.Context, functionID int) error {
+			close(exited)
+			return nil
+		},
+	}
+	runner := New(mockDB, internalkeymanager.New(), createTestConfig())
+
+	script := []byte("#!/bin/sh\nenv > \"$ENV_OUT\"\n")
+	if err := runner.StartProcess(context.Background(), 1, "env-dump", script, map[string]string{"ENV_OUT": out}); err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Process did not exit")
+	}
+
+	env, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("Failed to read the process environment: %v", err)
+	}
+	if strings.Contains(string(env), "server-secret") {
+		t.Errorf("Process received a server secret:\n%s", env)
+	}
+	for _, want := range []string{"PATH=", "ENV_OUT=", "SRV_INTERNAL_KEY=", "SRV_PORT="} {
+		if !strings.Contains(string(env), want) {
+			t.Errorf("Expected %s in the process environment", want)
+		}
+	}
 }
 
 func TestUnitStartProcess_NodeRuntimeSuccess(t *testing.T) {

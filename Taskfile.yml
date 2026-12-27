@@ -46,26 +46,6 @@ tasks:
     cmds:
       - ./bin/test-validate.sh
 
-  up:
-    desc: Start full docker-compose stack
-    cmds:
-      - docker-compose up -d
-
-  down:
-    desc: Stop docker-compose stack
-    cmds:
-      - docker-compose down
-
-  pg:up:
-    desc: Start only PostgreSQL service
-    cmds:
-      - docker-compose up -d trezo-funk-postgres
-
-  pg:down:
-    desc: Stop PostgreSQL service
-    cmds:
-      - docker-compose stop trezo-funk-postgres
-
   validate:
     desc: Validate a binary for trezo-funk compatibility - "task validate -- <path-to-binary>"
     cmds:

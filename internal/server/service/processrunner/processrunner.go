@@ -16,6 +16,7 @@ import (
 	"trezo-funk/internal/database"
 	"trezo-funk/internal/server/service/internalkeymanager"
 	"trezo-funk/internal/server/service/runtimeexec"
+	"trezo-funk/internal/utils"
 )
 
 const processCacheDir = "/tmp/trezo-funk-processes"
@@ -129,15 +130,10 @@ func (pr *ProcessRunner) StartProcess(ctx context.Context, functionID int, funct
 	envVars["SRV_PORT"] = strconv.Itoa(pr.serverPort)
 	envVars["SRV_FILES_DIR"] = pr.filesDir
 
-	// Build environment variables slice for exec.Cmd
-	env := os.Environ() // Start with current environment
-	envVarCount := 0
-	for key, value := range envVars {
-		// Pass all environment variables including metadata variables (META_TYPE, META_LOG_LEVEL, etc.)
-		env = append(env, fmt.Sprintf("%s=%s", key, value))
-		envVarCount++
-	}
-	log.Printf("Prepared %d environment variables for process (plus system env vars)", envVarCount)
+	// Pass all deployed variables, including metadata (META_TYPE, META_LOG_LEVEL, etc.),
+	// and only the allowed part of the server environment.
+	env := utils.BuildDeployedEnvironment(envVars)
+	log.Printf("Prepared %d environment variables for process", len(env))
 
 	commandPath, commandArgs, err := runtimeexec.BuildCommand(runtimeMode, binaryPath, "")
 	if err != nil {

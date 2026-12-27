@@ -77,7 +77,19 @@ The `is_update` field indicates whether the deployment created a new function (`
 
 ## Environment Variables
 
-Environment variables are configured per function type. See specific pages for details:
+A function or process receives only:
+
+1. From the server's environment, if set: `PATH`, `HOME`, `TZ`, `TMPDIR`, `LANG`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `http_proxy`, `https_proxy`, `no_proxy`.
+2. The variables deployed with it (`env`). They override the server's.
+3. The `SRV_*` variables that the server sets.
+
+Server settings, including `API_KEY`, `JWT_SECRET` and `FUNK_DB_*`, are not passed on. Anything else your code reads must be deployed with it.
+
+> **IMPORTANT**
+>
+> This is not a sandbox. It stops accidental leaks, not hostile code. Functions run as the same user as the server (`root` in the image), so they can still read `/proc/<server pid>/environ`. Deploy only code that you trust with the server's secrets.
+
+Variables are configured per function type. See specific pages for details:
 
 - [Function :: Default](02-function-default.md) - Default function env vars
 - [Function :: Internal](03-function-internal.md) - Internal function env vars

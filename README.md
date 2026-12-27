@@ -29,17 +29,15 @@ Trezo Funk implements a "poor man's" function runner designed for simplicity:
 - **HTTP Server**: Chi v5 router with middleware (logging, recovery, request ID, real IP)
 - **Database**: PostgreSQL connectivity via pgx v5 with connection pooling
 - **Configuration**: Environment-based configuration with .env support
-- **Docker**: Full Docker Compose setup for local development
-- **Hot Reload**: Air integration for automatic rebuilds during development
+- **Docker**: Production image, and a development image with hot reload (Air)
 - **Health Check**: `/health` endpoint for monitoring server and database status
 - **Long-Running Processes**: Support for deploying background processes with automatic restart on failure
 
 ## Prerequisites
 
-Choose one of the following development setups:
-
-- **Docker setup**: Docker and Docker Compose
-- **Local setup**: Go 1.25 and PostgreSQL
+- Go 1.25
+- PostgreSQL
+- Docker and Docker Compose for the tests
 
 [Task](https://taskfile.dev) is optional but recommended for convenient development commands.
 
@@ -56,12 +54,14 @@ Choose one of the following development setups:
    ```
 1. Modify `.env` for your needs. **Note:** several values can be used as is. Be aware that some values may be specific to the internal Docker network.
 
-1. Start the database and trezo-funk server (containerized)
+For development, it is best to run the server with the compose file in `../trezo-functions`, which has hot reload: see [Development with Docker Compose](docs/server-development/01-setup.md#development-with-docker-compose-recommended). To run the server on the host instead:
+
+1. Start the server. It needs a running PostgreSQL:
    ```bash
-    task up
+   task run
    ```
 
-See the **[Server Development Setup Guide](docs/server-development/01-setup.md)** for detailed instructions on setting up with or without Docker.
+See the **[Server Development Setup Guide](docs/server-development/01-setup.md)** for detailed instructions.
 
 ## Server Development
 
@@ -105,7 +105,7 @@ trezo-funk/
 │   └── README.md                # Documentation index
 ├── .air.toml                    # Air hot reload configuration
 ├── .env-example                 # Environment variables template
-├── docker-compose.yml           # Docker Compose configuration
+├── docker-compose-test.yml      # Database and server for the tests
 ├── Dockerfile                   # Production Docker image
 ├── Dockerfile.dev               # Development Docker image with hot reload
 ├── go.mod                       # Go module definition

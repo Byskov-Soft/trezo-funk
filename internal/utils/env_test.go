@@ -2,21 +2,12 @@ package utils
 
 import (
 	"os"
+	"slices"
+	"strings"
 	"testing"
 )
 
 func TestUnitBuildCommandEnvironment(t *testing.T) {
-	// Set a test environment variable
-	originalValue := os.Getenv("TEST_VAR")
-	defer func() {
-		if originalValue != "" {
-			os.Setenv("TEST_VAR", originalValue)
-		} else {
-			os.Unsetenv("TEST_VAR")
-		}
-	}()
-	os.Setenv("TEST_VAR", "original_value")
-
 	envVars := map[string]string{
 		"CUSTOM_VAR1": "value1",
 		"CUSTOM_VAR2": "value2",
@@ -24,18 +15,6 @@ func TestUnitBuildCommandEnvironment(t *testing.T) {
 	jsonOutPath := "/tmp/output.json"
 
 	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080, "/files")
-
-	// Verify environment includes original environment
-	foundTestVar := false
-	for _, e := range env {
-		if e == "TEST_VAR=original_value" {
-			foundTestVar = true
-			break
-		}
-	}
-	if !foundTestVar {
-		t.Error("Expected to find TEST_VAR in environment")
-	}
 
 	// Verify custom environment variables are included
 	foundCustomVar1 := false
@@ -101,11 +80,6 @@ func TestUnitBuildCommandEnvironment_EmptyEnvVars(t *testing.T) {
 
 	env := BuildCommandEnvironment(map[string]string{}, jsonOutPath, "http", 8080, "/custom/files")
 
-	// Should still include system environment and SRV_* variables
-	if len(env) == 0 {
-		t.Error("Expected environment to include at least system environment variables")
-	}
-
 	// Verify SRV_JSON_OUT is included
 	foundJSONOut := false
 	for _, e := range env {
@@ -154,28 +128,53 @@ func TestUnitBuildCommandEnvironment_DefaultFilesDir(t *testing.T) {
 	}
 }
 
-func TestUnitBuildCommandEnvironment_OverridesSystemEnv(t *testing.T) {
-	// Set a system environment variable
-	os.Setenv("TEST_OVERRIDE", "system_value")
-	defer os.Unsetenv("TEST_OVERRIDE")
-
-	envVars := map[string]string{
-		"TEST_OVERRIDE": "custom_value",
+func TestUnitBuildCommandEnvironment_InheritsOnlyAllowedVariables(t *testing.T) {
+	allowed := []string{
+		"PATH", "HOME", "TZ", "TMPDIR", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR",
+		"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
 	}
-	jsonOutPath := "/tmp/output.json"
+	for _, name := range allowed {
+		t.Setenv(name, "server-"+name)
+	}
+	secrets := []string{"API_KEY", "JWT_SECRET", "FUNK_DB_PASSWORD", "FUNK_DB_USER", "UNLISTED"}
+	for _, name := range secrets {
+		t.Setenv(name, "secret")
+	}
 
-	env := BuildCommandEnvironment(envVars, jsonOutPath, "http", 8080, "/files")
+	env := BuildCommandEnvironment(map[string]string{}, "/tmp/output.json", "http", 8080, "/files")
 
-	// Verify custom value is used (should appear later in the slice, overriding system value)
-	foundCustom := false
-	for _, e := range env {
-		if e == "TEST_OVERRIDE=custom_value" {
-			foundCustom = true
+	for _, name := range allowed {
+		if !envContains(env, name+"=server-"+name) {
+			t.Errorf("Expected %s to be inherited", name)
 		}
-		// System value might also be present, but custom should override
 	}
-	if !foundCustom {
-		t.Error("Expected to find custom TEST_OVERRIDE value in environment")
+	for _, entry := range env {
+		name, _, _ := strings.Cut(entry, "=")
+		if slices.Contains(secrets, name) {
+			t.Errorf("Expected %s to be withheld", name)
+		}
+	}
+}
+
+func TestUnitBuildCommandEnvironment_DeployedVariablesOverrideInherited(t *testing.T) {
+	t.Setenv("TZ", "server")
+
+	env := BuildCommandEnvironment(map[string]string{"TZ": "deployed"}, "/tmp/output.json", "http", 8080, "/files")
+
+	// exec.Cmd uses the last value of a duplicated key.
+	if last := slices.Index(env, "TZ=deployed"); last < 0 || last < slices.Index(env, "TZ=server") {
+		t.Errorf("Expected the deployed TZ to come after the server's, got %v", env)
+	}
+}
+
+func TestUnitBuildDeployedEnvironment_NeverNil(t *testing.T) {
+	for _, name := range inheritedEnvVars {
+		t.Setenv(name, "")
+		os.Unsetenv(name)
+	}
+
+	if env := BuildDeployedEnvironment(nil); env == nil {
+		t.Error("A nil environment would make exec.Cmd inherit the server's")
 	}
 }
 
