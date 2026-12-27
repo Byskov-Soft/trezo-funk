@@ -1,8 +1,8 @@
-// E2E tests for process-to-function calls
+// API tests for process-to-function calls
 // These tests verify that long-running processes can call functions using INTERNAL_KEY
 // and that the INTERNAL_KEY remains valid throughout the process lifetime
 
-package e2e
+package apitests
 
 import (
 	"context"
@@ -15,8 +15,8 @@ import (
 	"time"
 )
 
-// TestProcessExecution_ProcessToFunction_E2E tests basic process-to-function call
-func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
+// TestProcessExecution_ProcessToFunction_API tests basic process-to-function call
+func TestProcessExecution_ProcessToFunction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -28,9 +28,9 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - create two functions: callee and caller process
-	calleeName := fmt.Sprintf("test-e2e-callee-process-%d", time.Now().UnixNano())
-	callerName := fmt.Sprintf("test-e2e-caller-process-%d", time.Now().UnixNano())
-	description := "E2E test for process-to-function calls"
+	calleeName := fmt.Sprintf("test-api-callee-process-%d", time.Now().UnixNano())
+	callerName := fmt.Sprintf("test-api-caller-process-%d", time.Now().UnixNano())
+	description := "API test for process-to-function calls"
 	calleeEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Configure process to wait 2 seconds, then make call
@@ -39,13 +39,13 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 	callDataJSON := `{"message":"hello from process caller","value":456}`
 	// Build environment variables as a map and marshal to JSON to properly escape values
 	callerEnvVars := map[string]string{
-		"META_TYPE":          "process",
+		"META_TYPE":            "process",
 		"PROCESS_CALL_TIMEOUT": "2",
-		"TARGET_FUNCTION":    calleeName,
-		"CALL_DATA":          callDataJSON,
-		"PROCESS_OUTPUT_PATH": outputPath,
-		"API_KEY":            getAPIKey(t),
-		"SERVER_URL":         "http://localhost:8080",
+		"TARGET_FUNCTION":      calleeName,
+		"CALL_DATA":            callDataJSON,
+		"PROCESS_OUTPUT_PATH":  outputPath,
+		"API_KEY":              getAPIKey(t),
+		"SERVER_URL":           "http://localhost:8080",
 	}
 	callerEnvJSONBytes, err := json.Marshal(callerEnvVars)
 	if err != nil {
@@ -200,10 +200,10 @@ func TestProcessExecution_ProcessToFunction_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessExecution_ProcessKeyPersistence_E2E tests that INTERNAL_KEY remains valid across process restarts
+// TestProcessExecution_ProcessKeyPersistence_API tests that INTERNAL_KEY remains valid across process restarts
 // Note: This test verifies that when a process is restarted, it gets a new INTERNAL_KEY
 // and that the new key works for function calls
-func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
+func TestProcessExecution_ProcessKeyPersistence_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -215,9 +215,9 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - create two functions: callee and caller process
-	calleeName := fmt.Sprintf("test-e2e-callee-persist-%d", time.Now().UnixNano())
-	callerName := fmt.Sprintf("test-e2e-caller-persist-%d", time.Now().UnixNano())
-	description := "E2E test for process key persistence"
+	calleeName := fmt.Sprintf("test-api-callee-persist-%d", time.Now().UnixNano())
+	callerName := fmt.Sprintf("test-api-caller-persist-%d", time.Now().UnixNano())
+	description := "API test for process key persistence"
 	calleeEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Configure process to wait 2 seconds, then make call
@@ -225,13 +225,13 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	callDataJSON1 := `{"message":"first call","value":1}`
 	// Build environment variables as a map and marshal to JSON to properly escape values
 	callerEnvVars1 := map[string]string{
-		"META_TYPE":          "process",
+		"META_TYPE":            "process",
 		"PROCESS_CALL_TIMEOUT": "2",
-		"TARGET_FUNCTION":     calleeName,
-		"CALL_DATA":           callDataJSON1,
+		"TARGET_FUNCTION":      calleeName,
+		"CALL_DATA":            callDataJSON1,
 		"PROCESS_OUTPUT_PATH":  outputPath1,
-		"API_KEY":             getAPIKey(t),
-		"SERVER_URL":          "http://localhost:8080",
+		"API_KEY":              getAPIKey(t),
+		"SERVER_URL":           "http://localhost:8080",
 	}
 	callerEnvJSON1Bytes, err := json.Marshal(callerEnvVars1)
 	if err != nil {
@@ -354,13 +354,13 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 	callDataJSON2 := `{"message":"second call","value":2}`
 	// Build environment variables as a map and marshal to JSON to properly escape values
 	callerEnvVars2 := map[string]string{
-		"META_TYPE":          "process",
+		"META_TYPE":            "process",
 		"PROCESS_CALL_TIMEOUT": "2",
-		"TARGET_FUNCTION":     calleeName,
-		"CALL_DATA":          callDataJSON2,
-		"PROCESS_OUTPUT_PATH": outputPath2,
-		"API_KEY":            getAPIKey(t),
-		"SERVER_URL":         "http://localhost:8080",
+		"TARGET_FUNCTION":      calleeName,
+		"CALL_DATA":            callDataJSON2,
+		"PROCESS_OUTPUT_PATH":  outputPath2,
+		"API_KEY":              getAPIKey(t),
+		"SERVER_URL":           "http://localhost:8080",
 	}
 	callerEnvJSON2Bytes, err := json.Marshal(callerEnvVars2)
 	if err != nil {
@@ -430,12 +430,12 @@ func TestProcessExecution_ProcessKeyPersistence_E2E(t *testing.T) {
 
 // CallResponse represents the response from the process /call endpoint
 type CallResponse struct {
-	Status        string                 `json:"status"`
-	Message       string                 `json:"message,omitempty"`
-	CallResult    map[string]interface{} `json:"call_result,omitempty"`
-	CallError     string                 `json:"call_error,omitempty"`
-	InternalKey   string                 `json:"internal_key,omitempty"`
-	TargetFunction string                `json:"target_function,omitempty"`
+	Status         string                 `json:"status"`
+	Message        string                 `json:"message,omitempty"`
+	CallResult     map[string]interface{} `json:"call_result,omitempty"`
+	CallError      string                 `json:"call_error,omitempty"`
+	InternalKey    string                 `json:"internal_key,omitempty"`
+	TargetFunction string                 `json:"target_function,omitempty"`
 }
 
 // getProcessCallerFunctionBinary reads the process caller function binary from the testdata directory
@@ -444,9 +444,9 @@ func getProcessCallerFunctionBinary(t *testing.T) []byte {
 
 	// Try multiple possible paths
 	possiblePaths := []string{
-		"e2e-tests/testdata/process-caller-function",
+		"api-tests/testdata/process-caller-function",
 		"testdata/process-caller-function",
-		"../e2e-tests/testdata/process-caller-function",
+		"../api-tests/testdata/process-caller-function",
 	}
 
 	for _, path := range possiblePaths {
@@ -459,4 +459,3 @@ func getProcessCallerFunctionBinary(t *testing.T) []byte {
 	t.Fatalf("Failed to find process caller function binary. Tried paths: %v", possiblePaths)
 	return nil
 }
-

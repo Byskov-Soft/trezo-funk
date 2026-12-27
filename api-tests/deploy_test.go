@@ -1,8 +1,8 @@
-// E2E tests for deploy endpoint
+// API tests for deploy endpoint
 // These tests make real HTTP requests to a running server instance
 // and verify the complete flow from HTTP request through database storage to HTTP response
 
-package e2e
+package apitests
 
 import (
 	"bytes"
@@ -21,7 +21,7 @@ import (
 	"trezo-funk/internal/database"
 )
 
-// getServerURL returns the server URL for e2e tests
+// getServerURL returns the server URL for API tests
 func getServerURL() string {
 	if url := os.Getenv("SERVER_URL"); url != "" {
 		return url
@@ -29,13 +29,13 @@ func getServerURL() string {
 	return "http://localhost:8081"
 }
 
-// getAPIKey returns the API key for e2e tests
+// getAPIKey returns the API key for API tests
 // The API key should be set in the environment by the test script
 func getAPIKey(t *testing.T) string {
 	t.Helper()
 	apiKey := os.Getenv("API_KEY")
 	if apiKey == "" {
-		t.Fatal("API_KEY environment variable is required for e2e tests")
+		t.Fatal("API_KEY environment variable is required for API tests")
 	}
 	return apiKey
 }
@@ -57,11 +57,11 @@ func execInContainer(t *testing.T, command ...string) (string, string, error) {
 	containerName := "trezo-funk-test-server"
 	args := append([]string{"exec", containerName}, command...)
 	cmd := exec.Command("docker", args...)
-	
+
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	
+
 	err := cmd.Run()
 	return stdout.String(), stderr.String(), err
 }
@@ -70,18 +70,18 @@ func execInContainer(t *testing.T, command ...string) (string, string, error) {
 // It ensures the login function is deployed and caches the token for the test duration
 func getJWTToken(t *testing.T) string {
 	t.Helper()
-	
+
 	// Check cache first (token is valid for test duration)
-	if cachedToken := os.Getenv("E2E_JWT_TOKEN"); cachedToken != "" {
+	if cachedToken := os.Getenv("TEST_JWT_TOKEN"); cachedToken != "" {
 		return cachedToken
 	}
-	
+
 	serverURL := getServerURL()
 	client := &http.Client{Timeout: 30 * time.Second}
-	
+
 	// Ensure login function is deployed
 	ensureLoginFunctionDeployed(t, serverURL, client)
-	
+
 	// Call login endpoint
 	loginURL := fmt.Sprintf("%s/api/auth/login", serverURL)
 	loginBody := map[string]interface{}{
@@ -94,66 +94,66 @@ func getJWTToken(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("Failed to marshal login request: %v", err)
 	}
-	
+
 	loginReq, err := http.NewRequest("POST", loginURL, bytes.NewReader(loginJSON))
 	if err != nil {
 		t.Fatalf("Failed to create login request: %v", err)
 	}
 	loginReq.Header.Set("Content-Type", "application/json")
-	
+
 	loginResp, err := client.Do(loginReq)
 	if err != nil {
 		t.Fatalf("Failed to call login endpoint: %v", err)
 	}
 	defer loginResp.Body.Close()
-	
+
 	if loginResp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(loginResp.Body)
 		t.Fatalf("Login failed with status %d: %s", loginResp.StatusCode, string(body))
 	}
-	
+
 	var loginResponse struct {
 		Token string `json:"token"`
 	}
 	if err := json.NewDecoder(loginResp.Body).Decode(&loginResponse); err != nil {
 		t.Fatalf("Failed to parse login response: %v", err)
 	}
-	
+
 	if loginResponse.Token == "" {
 		t.Fatal("Login returned empty token")
 	}
-	
+
 	// Cache token in environment for this test run
-	os.Setenv("E2E_JWT_TOKEN", loginResponse.Token)
-	
+	os.Setenv("TEST_JWT_TOKEN", loginResponse.Token)
+
 	return loginResponse.Token
 }
 
 // ensureLoginFunctionDeployed ensures the login function is deployed
 func ensureLoginFunctionDeployed(t *testing.T, serverURL string, client *http.Client) {
 	t.Helper()
-	
+
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
-	
+
 	// Try to get login function binary
 	loginBinary := getLoginFunctionBinary(t)
-	
+
 	// Deploy auth-login function
 	envJSON := addMetaTypeToEnvJSON(t, "{}", "default")
-	req := createMultipartFormRequest(t, deployURL, "auth-login", "Auth-login function for E2E tests", envJSON, loginBinary)
+	req := createMultipartFormRequest(t, deployURL, "auth-login", "Auth-login function for API tests", envJSON, loginBinary)
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to deploy login function: %v", err)
 	}
 	resp.Body.Close()
-	
+
 	// Accept both 201 (new) and 200 (update) status codes
 	// If it's 404 or other error, that's okay - function might already exist
 	// We'll try to use it anyway
 	_ = resp.StatusCode
 }
 
-// getTestConfig returns database configuration for e2e tests
+// getTestConfig returns database configuration for API tests
 func getTestConfig(t *testing.T) config.DatabaseConfig {
 	t.Helper()
 
@@ -169,13 +169,13 @@ func getTestConfig(t *testing.T) config.DatabaseConfig {
 	}
 
 	if cfg.User == "" {
-		t.Fatal("FUNK_DB_USER is required for e2e tests")
+		t.Fatal("FUNK_DB_USER is required for API tests")
 	}
 	if cfg.Password == "" {
-		t.Fatal("FUNK_DB_PASSWORD is required for e2e tests")
+		t.Fatal("FUNK_DB_PASSWORD is required for API tests")
 	}
 	if cfg.Database == "" {
-		t.Fatal("FUNK_DB_NAME is required for e2e tests")
+		t.Fatal("FUNK_DB_NAME is required for API tests")
 	}
 
 	return cfg
@@ -301,7 +301,7 @@ func createMultipartFormRequest(t *testing.T, url, name, description, envJSON st
 		t.Fatalf("Failed to create request: %v", err)
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	
+
 	// Add authentication header
 	addAuthHeader(req, getAPIKey(t))
 
@@ -370,9 +370,9 @@ func getTestFunctionBinary(t *testing.T) []byte {
 
 	// Try multiple possible paths
 	possiblePaths := []string{
-		"e2e-tests/testdata/test-function",
+		"api-tests/testdata/test-function",
 		"testdata/test-function",
-		"../e2e-tests/testdata/test-function",
+		"../api-tests/testdata/test-function",
 	}
 
 	for _, path := range possiblePaths {
@@ -386,7 +386,7 @@ func getTestFunctionBinary(t *testing.T) []byte {
 	return nil
 }
 
-// setupTestDB creates a database connection for e2e test verification
+// setupTestDB creates a database connection for API test verification
 func setupTestDB(t *testing.T) *database.DB {
 	t.Helper()
 	ctx := context.Background()
@@ -400,8 +400,8 @@ func setupTestDB(t *testing.T) *database.DB {
 	return db
 }
 
-// TestDeploy_NewFunction_E2E tests deploying a new function end-to-end
-func TestDeploy_NewFunction_E2E(t *testing.T) {
+// TestDeploy_NewFunction_API tests deploying a new function API
+func TestDeploy_NewFunction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -413,9 +413,9 @@ func TestDeploy_NewFunction_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-function-%d", time.Now().UnixNano())
-	description := "E2E test function description"
-	binary := []byte("test binary data for e2e")
+	name := fmt.Sprintf("test-api-function-%d", time.Now().UnixNano())
+	description := "API test function description"
+	binary := []byte("test binary data for API")
 	envJSON := addMetaTypeToEnvJSON(t, `{"KEY1":"value1","KEY2":"value2"}`, "default")
 
 	// Clean up after test
@@ -504,8 +504,8 @@ func TestDeploy_NewFunction_E2E(t *testing.T) {
 	}
 }
 
-// TestDeploy_UpdateFunction_E2E tests updating an existing function end-to-end
-func TestDeploy_UpdateFunction_E2E(t *testing.T) {
+// TestDeploy_UpdateFunction_API tests updating an existing function API
+func TestDeploy_UpdateFunction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -517,7 +517,7 @@ func TestDeploy_UpdateFunction_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-update-%d", time.Now().UnixNano())
+	name := fmt.Sprintf("test-api-update-%d", time.Now().UnixNano())
 	description1 := "First description"
 	description2 := "Updated description"
 	binary1 := []byte("first binary data")
@@ -598,8 +598,8 @@ func TestDeploy_UpdateFunction_E2E(t *testing.T) {
 	// Verify environment variables are replaced (old vars removed, new vars added)
 	envVars := queryDatabaseForEnvVars(t, db, deployResp2.ID)
 	expectedEnvVars := map[string]string{
-		"KEY2":     "value2",
-		"KEY3":     "value3",
+		"KEY2":      "value2",
+		"KEY3":      "value3",
 		"META_TYPE": "default",
 	}
 	if len(envVars) != len(expectedEnvVars) {
@@ -618,4 +618,3 @@ func TestDeploy_UpdateFunction_E2E(t *testing.T) {
 		t.Error("Expected old environment variable KEY1 to be removed")
 	}
 }
-

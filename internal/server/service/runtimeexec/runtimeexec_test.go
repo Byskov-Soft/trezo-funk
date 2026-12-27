@@ -2,7 +2,7 @@ package runtimeexec
 
 import "testing"
 
-func TestResolveRuntimeMode(t *testing.T) {
+func TestUnitResolveRuntimeMode(t *testing.T) {
 	tests := []struct {
 		name    string
 		envVars map[string]string
@@ -47,7 +47,7 @@ func TestResolveRuntimeMode(t *testing.T) {
 	}
 }
 
-func TestBuildCommand(t *testing.T) {
+func TestUnitBuildCommand(t *testing.T) {
 	tests := []struct {
 		name        string
 		runtimeMode string
@@ -119,7 +119,7 @@ func TestBuildCommand(t *testing.T) {
 	}
 }
 
-func TestRequiresNativeBinaryValidation(t *testing.T) {
+func TestUnitRequiresNativeBinaryValidation(t *testing.T) {
 	if !RequiresNativeBinaryValidation(RuntimeNative) {
 		t.Fatal("expected native runtime to require binary validation")
 	}

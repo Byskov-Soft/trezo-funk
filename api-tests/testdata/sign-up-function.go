@@ -1,5 +1,5 @@
-// Simple login function for E2E tests
-// Returns {"login":"success"} as required
+// Simple sign-up function for API tests
+// Returns flexible JSON response (no format restrictions)
 package main
 
 import (
@@ -8,10 +8,11 @@ import (
 	"os"
 )
 
-// LoginResponse represents the login response structure
-type LoginResponse struct {
-	Login  string `json:"login"`
-	UserID string `json:"user_id"`
+// SignUpResponse represents the sign-up response structure
+type SignUpResponse struct {
+	Success bool   `json:"success"`
+	UserID  string `json:"user_id,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 
 func main() {
@@ -30,11 +31,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Parse input JSON to get credentials
+	// Parse input JSON to get registration data
 	var inputData struct {
 		Data struct {
 			Username string `json:"username"`
-			Password string `json:"password"`
+			Email    string `json:"email"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(jsonData, &inputData); err != nil {
@@ -42,22 +43,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Check if we should force a failure (for testing)
-	forceFailure := os.Getenv("LOGIN_FORCE_FAILURE") == "true"
-	
-	var response LoginResponse
-	if forceFailure {
-		// Force failure for testing
-		response = LoginResponse{
-			Login:  "failure",
-			UserID: "",
-		}
-	} else {
-		// Always return success (for E2E tests)
-		response = LoginResponse{
-			Login:  "success",
-			UserID: "testuser",
-		}
+	// Always return success (for API tests)
+	response := SignUpResponse{
+		Success: true,
+		UserID:  "newuser123",
+		Message: "User registered successfully",
 	}
 
 	// Marshal to JSON

@@ -1,8 +1,8 @@
-// E2E tests for process stop endpoint
+// API tests for process stop endpoint
 // These tests make real HTTP requests to a running server instance
 // and verify the complete flow for stopping long-running processes
 
-package e2e
+package apitests
 
 import (
 	"context"
@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-// TestProcessStop_Success_E2E tests successful process stop
-func TestProcessStop_Success_E2E(t *testing.T) {
+// TestProcessStop_Success_API tests successful process stop
+func TestProcessStop_Success_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -27,8 +27,8 @@ func TestProcessStop_Success_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as a long-running process
-	name := fmt.Sprintf("test-e2e-process-stop-%d", time.Now().UnixNano())
-	description := "E2E test process for stop"
+	name := fmt.Sprintf("test-api-process-stop-%d", time.Now().UnixNano())
+	description := "API test process for stop"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STOP":"value1"}`, "process")
 
 	// Read test function binary
@@ -83,7 +83,7 @@ func TestProcessStop_Success_E2E(t *testing.T) {
 	if stopResp.Header.Get("Content-Type") != "application/json" {
 		t.Errorf("Expected Content-Type application/json, got %s", stopResp.Header.Get("Content-Type"))
 	}
-	
+
 	// If process was running and stopped successfully, verify response structure
 	if stopResp.StatusCode == http.StatusOK {
 		var responseData map[string]interface{}
@@ -107,8 +107,8 @@ func TestProcessStop_Success_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessStop_NotRunning_E2E tests stopping a process that is not running (idempotent)
-func TestProcessStop_NotRunning_E2E(t *testing.T) {
+// TestProcessStop_NotRunning_API tests stopping a process that is not running (idempotent)
+func TestProcessStop_NotRunning_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -120,8 +120,8 @@ func TestProcessStop_NotRunning_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as a long-running process
-	name := fmt.Sprintf("test-e2e-process-stop-notrunning-%d", time.Now().UnixNano())
-	description := "E2E test process for stop not running"
+	name := fmt.Sprintf("test-api-process-stop-notrunning-%d", time.Now().UnixNano())
+	description := "API test process for stop not running"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STOP_NOTRUNNING":"value1"}`, "process")
 
 	// Read test function binary
@@ -188,7 +188,7 @@ func TestProcessStop_NotRunning_E2E(t *testing.T) {
 		body, _ := io.ReadAll(stopResp2.Body)
 		t.Fatalf("Expected status code 200 or 400, got %d. Response: %s", stopResp2.StatusCode, string(body))
 	}
-	
+
 	// If we got 200, verify response structure
 	if stopResp2.StatusCode == http.StatusOK {
 		var responseData map[string]interface{}
@@ -200,8 +200,8 @@ func TestProcessStop_NotRunning_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessStop_NotFound_E2E tests stopping a non-existent function
-func TestProcessStop_NotFound_E2E(t *testing.T) {
+// TestProcessStop_NotFound_API tests stopping a non-existent function
+func TestProcessStop_NotFound_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -247,8 +247,8 @@ func TestProcessStop_NotFound_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessStop_Unauthorized_E2E tests authentication requirement
-func TestProcessStop_Unauthorized_E2E(t *testing.T) {
+// TestProcessStop_Unauthorized_API tests authentication requirement
+func TestProcessStop_Unauthorized_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -293,4 +293,3 @@ func TestProcessStop_Unauthorized_E2E(t *testing.T) {
 		t.Errorf("Expected error field in response, got: %v", errorResp)
 	}
 }
-

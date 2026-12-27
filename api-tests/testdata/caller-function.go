@@ -15,12 +15,12 @@ import (
 
 // Output represents the JSON structure output by the caller function
 type Output struct {
-	Status        string                 `json:"status"`
-	Message       string                 `json:"message,omitempty"`
-	CallResult    map[string]interface{} `json:"call_result,omitempty"`
-	CallError    string                 `json:"call_error,omitempty"`
-	InternalKey   string                 `json:"internal_key,omitempty"`
-	TargetFunction string                `json:"target_function,omitempty"`
+	Status         string                 `json:"status"`
+	Message        string                 `json:"message,omitempty"`
+	CallResult     map[string]interface{} `json:"call_result,omitempty"`
+	CallError      string                 `json:"call_error,omitempty"`
+	InternalKey    string                 `json:"internal_key,omitempty"`
+	TargetFunction string                 `json:"target_function,omitempty"`
 }
 
 func main() {
@@ -146,9 +146,9 @@ func main() {
 
 	// Create output
 	output := Output{
-		Status:        "success",
-		CallResult:    callResult,
-		InternalKey:   internalKey,
+		Status:         "success",
+		CallResult:     callResult,
+		InternalKey:    internalKey,
 		TargetFunction: targetFunction,
 	}
 
@@ -178,4 +178,3 @@ func writeOutput(output Output) {
 		os.Exit(1)
 	}
 }
-

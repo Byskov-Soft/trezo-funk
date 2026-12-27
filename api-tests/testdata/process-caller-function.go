@@ -19,13 +19,13 @@ import (
 
 // CallResponse represents the response written to the output file
 type CallResponse struct {
-	Status        string                 `json:"status"`
-	Message       string                 `json:"message,omitempty"`
-	CallResult    map[string]interface{} `json:"call_result,omitempty"`
-	CallError     string                 `json:"call_error,omitempty"`
-	InternalKey   string                 `json:"internal_key,omitempty"`
-	TargetFunction string                `json:"target_function,omitempty"`
-	Timestamp     string                 `json:"timestamp,omitempty"`
+	Status         string                 `json:"status"`
+	Message        string                 `json:"message,omitempty"`
+	CallResult     map[string]interface{} `json:"call_result,omitempty"`
+	CallError      string                 `json:"call_error,omitempty"`
+	InternalKey    string                 `json:"internal_key,omitempty"`
+	TargetFunction string                 `json:"target_function,omitempty"`
+	Timestamp      string                 `json:"timestamp,omitempty"`
 }
 
 func main() {
@@ -119,9 +119,9 @@ func makeFunctionCall(targetFunction string, callData map[string]interface{}, in
 	requestJSON, err := json.Marshal(requestPayload)
 	if err != nil {
 		return CallResponse{
-			Status:     "error",
-			CallError:  fmt.Sprintf("Failed to marshal request: %v", err),
-			InternalKey: internalKey,
+			Status:         "error",
+			CallError:      fmt.Sprintf("Failed to marshal request: %v", err),
+			InternalKey:    internalKey,
 			TargetFunction: targetFunction,
 		}
 	}
@@ -131,9 +131,9 @@ func makeFunctionCall(targetFunction string, callData map[string]interface{}, in
 	req, err := http.NewRequest("POST", callURL, bytes.NewReader(requestJSON))
 	if err != nil {
 		return CallResponse{
-			Status:     "error",
-			CallError:  fmt.Sprintf("Failed to create request: %v", err),
-			InternalKey: internalKey,
+			Status:         "error",
+			CallError:      fmt.Sprintf("Failed to create request: %v", err),
+			InternalKey:    internalKey,
 			TargetFunction: targetFunction,
 		}
 	}
@@ -149,9 +149,9 @@ func makeFunctionCall(targetFunction string, callData map[string]interface{}, in
 	resp, err := client.Do(req)
 	if err != nil {
 		return CallResponse{
-			Status:     "error",
-			CallError:  fmt.Sprintf("HTTP request failed: %v", err),
-			InternalKey: internalKey,
+			Status:         "error",
+			CallError:      fmt.Sprintf("HTTP request failed: %v", err),
+			InternalKey:    internalKey,
 			TargetFunction: targetFunction,
 		}
 	}
@@ -161,9 +161,9 @@ func makeFunctionCall(targetFunction string, callData map[string]interface{}, in
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return CallResponse{
-			Status:     "error",
-			CallError:  fmt.Sprintf("Failed to read response: %v", err),
-			InternalKey: internalKey,
+			Status:         "error",
+			CallError:      fmt.Sprintf("Failed to read response: %v", err),
+			InternalKey:    internalKey,
 			TargetFunction: targetFunction,
 		}
 	}
@@ -172,18 +172,18 @@ func makeFunctionCall(targetFunction string, callData map[string]interface{}, in
 	var callResult map[string]interface{}
 	if err := json.Unmarshal(respBody, &callResult); err != nil {
 		return CallResponse{
-			Status:     "error",
-			CallError:  fmt.Sprintf("Failed to parse response JSON: %v", err),
-			InternalKey: internalKey,
+			Status:         "error",
+			CallError:      fmt.Sprintf("Failed to parse response JSON: %v", err),
+			InternalKey:    internalKey,
 			TargetFunction: targetFunction,
 		}
 	}
 
 	// Create response
 	callResp := CallResponse{
-		Status:        "success",
-		CallResult:    callResult,
-		InternalKey:   internalKey,
+		Status:         "success",
+		CallResult:     callResult,
+		InternalKey:    internalKey,
 		TargetFunction: targetFunction,
 	}
 
@@ -215,4 +215,3 @@ func writeOutput(outputPath string, callResp CallResponse) error {
 
 	return nil
 }
-

@@ -542,45 +542,45 @@ The application SHALL organize database query tests in the query package with cl
 - **AND** tests use `setupTestDB()` helper from database package or define locally
 - **AND** tests maintain same mocking strategy documentation as before refactoring
 
-### Requirement: End-to-End Test Infrastructure
+### Requirement: API Test Infrastructure
 
-The system SHALL provide end-to-end testing infrastructure that validates the complete system (database + server) by making real HTTP requests to a running server instance.
+The system SHALL provide API testing infrastructure that validates the complete system (database + server) by making real HTTP requests to a running server instance.
 
-#### Scenario: E2E test orchestration script
+#### Scenario: API test orchestration script
 
-- **WHEN** e2e tests are executed
-- **THEN** script `bin/test-e2e.sh` starts all services from `docker-compose-test.yml` (database, builder, server)
+- **WHEN** API tests are executed
+- **THEN** script `bin/test-api.sh` starts all services from `docker-compose-test.yml` (database, builder, server)
 - **AND** script waits for database healthcheck to pass
 - **AND** script waits for server to be ready (checks `/health` endpoint)
 - **AND** script sets environment variables for tests (FUNK_DB_HOST, FUNK_DB_PORT, FUNK_DB_USER, FUNK_DB_PASSWORD, FUNK_DB_NAME)
-- **AND** script runs e2e tests with `go test` command
+- **AND** script runs API tests with `go test` command
 - **AND** script cleans up containers and volumes on exit (handles EXIT, INT, TERM signals)
 
-#### Scenario: E2E test environment setup
+#### Scenario: API test environment setup
 
-- **WHEN** e2e test script starts
+- **WHEN** API test script starts
 - **THEN** test database service (`trezo-funk-postgres-test`) is started
 - **AND** test builder service (`trezo-funk-test-builder`) builds server binary
 - **AND** test server service (`trezo-funk-test-server`) runs on port 8081
 - **AND** all services are connected via test network
 - **AND** server connects to test database using environment variables
 
-#### Scenario: E2E test file organization
+#### Scenario: API test file organization
 
-- **WHEN** e2e test files are examined
-- **THEN** e2e tests are located in `e2e-tests/` directory at project root
+- **WHEN** API test files are examined
+- **THEN** API tests are located in `api-tests/` directory at project root
 - **AND** test files follow Go conventions (`*_test.go` suffix)
 - **AND** test functions use `TestXxx` naming pattern
 - **AND** tests make real HTTP requests to `http://localhost:8081`
 - **AND** tests use real database connections for verification
 
-### Requirement: Deploy Endpoint E2E Test
+### Requirement: Deploy Endpoint API Test
 
-The system SHALL provide an end-to-end test for the deploy endpoint that validates the complete request flow from HTTP request through database storage to HTTP response.
+The system SHALL provide an API test for the deploy endpoint that validates the complete request flow from HTTP request through database storage to HTTP response.
 
-#### Scenario: Deploy new function e2e test
+#### Scenario: Deploy new function API test
 
-- **WHEN** e2e test for deploy endpoint is executed
+- **WHEN** API test for deploy endpoint is executed
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/deploy`
 - **AND** test creates multipart form with function name, description, binary file, and environment variables
 - **AND** test verifies response status is 201 Created
@@ -590,29 +590,29 @@ The system SHALL provide an end-to-end test for the deploy endpoint that validat
 - **AND** test queries database to verify binary data is stored correctly
 - **AND** test queries database to verify environment variables are stored correctly
 
-#### Scenario: Deploy update function e2e test
+#### Scenario: Deploy update function API test
 
-- **WHEN** e2e test deploys function with same name twice
+- **WHEN** API test deploys function with same name twice
 - **THEN** first deployment returns 201 Created with is_update=false
 - **AND** second deployment returns 200 OK with is_update=true
 - **AND** test verifies updated_at timestamp changes on second deployment
 - **AND** test verifies function binary is replaced in database
 - **AND** test verifies environment variables are replaced (old vars removed, new vars added)
 
-#### Scenario: E2E test cleanup
+#### Scenario: API test cleanup
 
-- **WHEN** e2e test script completes (success or failure)
+- **WHEN** API test script completes (success or failure)
 - **THEN** script stops all containers with `docker-compose -f docker-compose-test.yml down`
 - **AND** script removes test volume `trezo-funk_postgres_test_data`
 - **AND** script ensures clean state for next test run
 
-### Requirement: Funk Execution Endpoint E2E Test
+### Requirement: Funk Execution Endpoint API Test
 
-The system SHALL provide an end-to-end test for the funk execution endpoint that validates the complete request flow from HTTP request through function execution to HTTP response, including verification that both environment variables and input payload are correctly passed to and read by the function.
+The system SHALL provide an API test for the funk execution endpoint that validates the complete request flow from HTTP request through function execution to HTTP response, including verification that both environment variables and input payload are correctly passed to and read by the function.
 
 #### Scenario: Successful function execution with env vars and payload
 
-- **WHEN** e2e test for funk execution endpoint is executed
+- **WHEN** API test for funk execution endpoint is executed
 - **THEN** test deploys a function with environment variables via `POST /api/deploy`
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/funk/<function-name>` with JSON body containing "data" field
 - **AND** test verifies response status is 200 OK
@@ -623,33 +623,33 @@ The system SHALL provide an end-to-end test for the funk execution endpoint that
 - **AND** test verifies function binary was executed with correct environment variables
 - **AND** test verifies function received input payload via JSON file argument
 
-#### Scenario: Function not found e2e test
+#### Scenario: Function not found API test
 
-- **WHEN** e2e test executes function that doesn't exist
+- **WHEN** API test executes function that doesn't exist
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/funk/<non-existent-function>`
 - **AND** test verifies response status is 404 Not Found
 - **AND** test verifies response Content-Type is application/json
 - **AND** test verifies response JSON contains error message indicating function not found
 
-#### Scenario: Missing data field e2e test
+#### Scenario: Missing data field API test
 
-- **WHEN** e2e test executes function with request body missing "data" field
+- **WHEN** API test executes function with request body missing "data" field
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/funk/<function-name>` with JSON body without "data" field
 - **AND** test verifies response status is 400 Bad Request
 - **AND** test verifies response Content-Type is application/json
 - **AND** test verifies response JSON contains error message indicating "data" field is required
 
-#### Scenario: Invalid JSON request body e2e test
+#### Scenario: Invalid JSON request body API test
 
-- **WHEN** e2e test executes function with invalid JSON request body
+- **WHEN** API test executes function with invalid JSON request body
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/funk/<function-name>` with invalid JSON
 - **AND** test verifies response status is 400 Bad Request
 - **AND** test verifies response Content-Type is application/json
 - **AND** test verifies response JSON contains error message indicating request body must be valid JSON
 
-#### Scenario: Binary caching e2e test
+#### Scenario: Binary caching API test
 
-- **WHEN** e2e test executes function twice
+- **WHEN** API test executes function twice
 - **THEN** test deploys function via `POST /api/deploy`
 - **AND** test makes first HTTP POST request to `http://localhost:8081/api/funk/<function-name>`
 - **AND** test verifies first execution succeeds
@@ -658,13 +658,13 @@ The system SHALL provide an end-to-end test for the funk execution endpoint that
 - **AND** test verifies binary file exists in `/tmp/trezo-funk/` directory
 - **AND** test verifies binary is reused (not re-fetched from database) on second execution
 
-### Requirement: Function Deletion Endpoint E2E Test
+### Requirement: Function Deletion Endpoint API Test
 
-The system SHALL provide an end-to-end test for the resource deletion endpoint that validates the complete deletion flow from HTTP request through database deletion and filesystem cleanup to HTTP response, including automatic process stopping for running processes.
+The system SHALL provide an API test for the resource deletion endpoint that validates the complete deletion flow from HTTP request through database deletion and filesystem cleanup to HTTP response, including automatic process stopping for running processes.
 
-#### Scenario: Successful function deletion e2e test
+#### Scenario: Successful function deletion API test
 
-- **WHEN** e2e test for deletion endpoint is executed
+- **WHEN** API test for deletion endpoint is executed
 - **THEN** test deploys a function with environment variables via `POST /api/deploy`
 - **AND** test creates cached binary files in `/tmp/trezo-funk/` directory (by executing function or manually creating files)
 - **AND** test creates cached JSON files in `/tmp/trezo-funk/` directory
@@ -676,17 +676,17 @@ The system SHALL provide an end-to-end test for the resource deletion endpoint t
 - **AND** test verifies cached binary files are deleted from filesystem
 - **AND** test verifies cached JSON files are deleted from filesystem
 
-#### Scenario: Idempotent deletion e2e test
+#### Scenario: Idempotent deletion API test
 
-- **WHEN** e2e test deletes non-existent function
+- **WHEN** API test deletes non-existent function
 - **THEN** test makes real HTTP DELETE request to `http://localhost:8081/api/resource/<non-existent-function>/delete`
 - **AND** test verifies response status is 200 OK
 - **AND** test verifies response body is empty
 - **AND** test verifies no error is returned
 
-#### Scenario: Deletion with multiple cached files e2e test
+#### Scenario: Deletion with multiple cached files API test
 
-- **WHEN** e2e test deletes function with multiple cached files
+- **WHEN** API test deletes function with multiple cached files
 - **THEN** test deploys function via `POST /api/deploy`
 - **AND** test creates multiple binary files matching pattern `/tmp/trezo-funk/<id>-*`
 - **AND** test creates multiple JSON files matching pattern `/tmp/trezo-funk/<id>-*.json`
@@ -695,9 +695,9 @@ The system SHALL provide an end-to-end test for the resource deletion endpoint t
 - **AND** test verifies all matching JSON files are deleted
 - **AND** test verifies files for other function IDs are not affected
 
-#### Scenario: Deletion of running process e2e test
+#### Scenario: Deletion of running process API test
 
-- **WHEN** e2e test deletes a running long-running process
+- **WHEN** API test deletes a running long-running process
 - **THEN** test deploys a function with `PROCESS=true` environment variable via `POST /api/deploy`
 - **AND** test verifies process is running (has non-null PID in database)
 - **AND** test makes real HTTP DELETE request to `http://localhost:8081/api/resource/<function-name>/delete`
@@ -707,13 +707,13 @@ The system SHALL provide an end-to-end test for the resource deletion endpoint t
 - **AND** test verifies all cached files are deleted from filesystem
 - **AND** test verifies response status is 200 OK
 
-### Requirement: Process Start Endpoint E2E Test
+### Requirement: Process Start Endpoint API Test
 
-The system SHALL provide an end-to-end test for the process start endpoint that validates manual process starting for long-running processes.
+The system SHALL provide an API test for the process start endpoint that validates manual process starting for long-running processes.
 
-#### Scenario: Successful process start e2e test
+#### Scenario: Successful process start API test
 
-- **WHEN** e2e test for process start endpoint is executed
+- **WHEN** API test for process start endpoint is executed
 - **THEN** test deploys a function with `PROCESS=true` environment variable via `POST /api/deploy` (without starting it)
 - **AND** test verifies process is not running (PID is NULL or process doesn't exist)
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/start`
@@ -724,44 +724,44 @@ The system SHALL provide an end-to-end test for the process start endpoint that 
 - **AND** test queries database directly to verify PID is set
 - **AND** test verifies process is actually running (process exists in system)
 
-#### Scenario: Process already running e2e test
+#### Scenario: Process already running API test
 
-- **WHEN** e2e test attempts to start an already running process
+- **WHEN** API test attempts to start an already running process
 - **THEN** test deploys a function with `PROCESS=true` via `POST /api/deploy` (process starts automatically)
 - **AND** test verifies process is running (has non-null PID)
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/start`
 - **AND** test verifies response status is 409 Conflict
 - **AND** test verifies response JSON contains error message indicating process is already running
 
-#### Scenario: Function not found e2e test
+#### Scenario: Function not found API test
 
-- **WHEN** e2e test attempts to start process for non-existent function
+- **WHEN** API test attempts to start process for non-existent function
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<non-existent-function>/start`
 - **AND** test verifies response status is 404 Not Found
 - **AND** test verifies response JSON contains error message
 
-#### Scenario: Non-process function e2e test
+#### Scenario: Non-process function API test
 
-- **WHEN** e2e test attempts to start process for regular function
+- **WHEN** API test attempts to start process for regular function
 - **THEN** test deploys a regular function (without `PROCESS=true`) via `POST /api/deploy`
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/start`
 - **AND** test verifies response status is 400 Bad Request
 - **AND** test verifies response JSON contains error message indicating function is not a process
 
-#### Scenario: Authentication required e2e test
+#### Scenario: Authentication required API test
 
-- **WHEN** e2e test makes request without authentication
+- **WHEN** API test makes request without authentication
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/start` without `Authorization` header
 - **AND** test verifies response status is 401 Unauthorized
 - **AND** test verifies response JSON contains `{"error": "unauthorized"}`
 
-### Requirement: Process Stop Endpoint E2E Test
+### Requirement: Process Stop Endpoint API Test
 
-The system SHALL provide an end-to-end test for the process stop endpoint that validates stopping running long-running processes.
+The system SHALL provide an API test for the process stop endpoint that validates stopping running long-running processes.
 
-#### Scenario: Successful process stop e2e test
+#### Scenario: Successful process stop API test
 
-- **WHEN** e2e test for process stop endpoint is executed
+- **WHEN** API test for process stop endpoint is executed
 - **THEN** test deploys a function with `PROCESS=true` environment variable via `POST /api/deploy` (process starts automatically)
 - **AND** test verifies process is running (has non-null PID)
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/stop`
@@ -773,36 +773,36 @@ The system SHALL provide an end-to-end test for the process stop endpoint that v
 - **AND** test verifies restart_count is reset to 0
 - **AND** test verifies process is actually stopped (process no longer exists in system)
 
-#### Scenario: Process not running e2e test
+#### Scenario: Process not running API test
 
-- **WHEN** e2e test attempts to stop a non-running process
+- **WHEN** API test attempts to stop a non-running process
 - **THEN** test deploys a function with `PROCESS=true` via `POST /api/deploy`
 - **AND** test stops the process manually or verifies it's not running
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/stop`
 - **AND** test verifies response status is 200 OK (idempotent)
 - **AND** test verifies PID is cleared from database
 
-#### Scenario: Function not found e2e test
+#### Scenario: Function not found API test
 
-- **WHEN** e2e test attempts to stop process for non-existent function
+- **WHEN** API test attempts to stop process for non-existent function
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<non-existent-function>/stop`
 - **AND** test verifies response status is 404 Not Found
 - **AND** test verifies response JSON contains error message
 
-#### Scenario: Authentication required e2e test
+#### Scenario: Authentication required API test
 
-- **WHEN** e2e test makes request without authentication
+- **WHEN** API test makes request without authentication
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/stop` without `Authorization` header
 - **AND** test verifies response status is 401 Unauthorized
 - **AND** test verifies response JSON contains `{"error": "unauthorized"}`
 
-### Requirement: Process Disable Endpoint E2E Test
+### Requirement: Process Disable Endpoint API Test
 
-The system SHALL provide an end-to-end test for the process disable endpoint that validates disabling long-running processes so the scheduler ignores them.
+The system SHALL provide an API test for the process disable endpoint that validates disabling long-running processes so the scheduler ignores them.
 
-#### Scenario: Successful process disable e2e test
+#### Scenario: Successful process disable API test
 
-- **WHEN** e2e test for process disable endpoint is executed
+- **WHEN** API test for process disable endpoint is executed
 - **THEN** test deploys a function with `PROCESS=true` environment variable via `POST /api/deploy`
 - **AND** test verifies function is a long-running process
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/disable`
@@ -813,35 +813,35 @@ The system SHALL provide an end-to-end test for the process disable endpoint tha
 - **AND** test queries database directly to verify `enabled` column is set to false
 - **AND** test verifies if process is running, it continues running but won't be restarted by scheduler if it crashes
 
-#### Scenario: Function not found e2e test
+#### Scenario: Function not found API test
 
-- **WHEN** e2e test attempts to disable process for non-existent function
+- **WHEN** API test attempts to disable process for non-existent function
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<non-existent-function>/disable`
 - **AND** test verifies response status is 404 Not Found
 - **AND** test verifies response JSON contains error message
 
-#### Scenario: Non-process function e2e test
+#### Scenario: Non-process function API test
 
-- **WHEN** e2e test attempts to disable process for regular function
+- **WHEN** API test attempts to disable process for regular function
 - **THEN** test deploys a regular function (without `PROCESS=true`) via `POST /api/deploy`
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/disable`
 - **AND** test verifies response status is 400 Bad Request
 - **AND** test verifies response JSON contains error message indicating function is not a process
 
-#### Scenario: Authentication required e2e test
+#### Scenario: Authentication required API test
 
-- **WHEN** e2e test makes request without authentication
+- **WHEN** API test makes request without authentication
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/disable` without `Authorization` header
 - **AND** test verifies response status is 401 Unauthorized
 - **AND** test verifies response JSON contains `{"error": "unauthorized"}`
 
-### Requirement: Process Enable Endpoint E2E Test
+### Requirement: Process Enable Endpoint API Test
 
-The system SHALL provide an end-to-end test for the process enable endpoint that validates enabling disabled long-running processes.
+The system SHALL provide an API test for the process enable endpoint that validates enabling disabled long-running processes.
 
-#### Scenario: Successful process enable e2e test
+#### Scenario: Successful process enable API test
 
-- **WHEN** e2e test for process enable endpoint is executed
+- **WHEN** API test for process enable endpoint is executed
 - **THEN** test deploys a function with `PROCESS=true` environment variable via `POST /api/deploy`
 - **AND** test disables the process via `POST /api/process/<function-name>/disable`
 - **AND** test verifies `enabled` column is false in database
@@ -853,44 +853,44 @@ The system SHALL provide an end-to-end test for the process enable endpoint that
 - **AND** test queries database directly to verify `enabled` column is set to true
 - **AND** test verifies scheduler will monitor and restart this process if it crashes
 
-#### Scenario: Function not found e2e test
+#### Scenario: Function not found API test
 
-- **WHEN** e2e test attempts to enable process for non-existent function
+- **WHEN** API test attempts to enable process for non-existent function
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<non-existent-function>/enable`
 - **AND** test verifies response status is 404 Not Found
 - **AND** test verifies response JSON contains error message
 
-#### Scenario: Non-process function e2e test
+#### Scenario: Non-process function API test
 
-- **WHEN** e2e test attempts to enable process for regular function
+- **WHEN** API test attempts to enable process for regular function
 - **THEN** test deploys a regular function (without `PROCESS=true`) via `POST /api/deploy`
 - **AND** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/enable`
 - **AND** test verifies response status is 400 Bad Request
 - **AND** test verifies response JSON contains error message indicating function is not a process
 
-#### Scenario: Authentication required e2e test
+#### Scenario: Authentication required API test
 
-- **WHEN** e2e test makes request without authentication
+- **WHEN** API test makes request without authentication
 - **THEN** test makes real HTTP POST request to `http://localhost:8081/api/process/<function-name>/enable` without `Authorization` header
 - **AND** test verifies response status is 401 Unauthorized
 - **AND** test verifies response JSON contains `{"error": "unauthorized"}`
 
-### Requirement: Status Overview Endpoint E2E Test
+### Requirement: Status Overview Endpoint API Test
 
-The system SHALL provide an end-to-end test for the status overview endpoint that validates retrieving an overview of all deployed functions and their process status.
+The system SHALL provide an API test for the status overview endpoint that validates retrieving an overview of all deployed functions and their process status.
 
-#### Scenario: Successful status retrieval with empty deployment e2e test
+#### Scenario: Successful status retrieval with empty deployment API test
 
-- **WHEN** e2e test for status endpoint is executed with no functions deployed
+- **WHEN** API test for status endpoint is executed with no functions deployed
 - **THEN** test makes real HTTP GET request to `http://localhost:8081/api/status`
 - **AND** test includes valid `Authorization: Bearer <key>` header
 - **AND** test verifies response status is 200 OK
 - **AND** test verifies response Content-Type is application/json
 - **AND** test verifies response JSON contains empty array: `{"functions": []}`
 
-#### Scenario: Status retrieval with regular functions e2e test
+#### Scenario: Status retrieval with regular functions API test
 
-- **WHEN** e2e test retrieves status with regular functions deployed
+- **WHEN** API test retrieves status with regular functions deployed
 - **THEN** test deploys one or more regular functions (without `PROCESS=true`) via `POST /api/deploy`
 - **AND** test makes real HTTP GET request to `http://localhost:8081/api/status`
 - **AND** test verifies response status is 200 OK
@@ -898,9 +898,9 @@ The system SHALL provide an end-to-end test for the status overview endpoint tha
 - **AND** test verifies each regular function has `is_process: false`
 - **AND** test verifies each regular function has `process_status: null`
 
-#### Scenario: Status retrieval with long-running processes e2e test
+#### Scenario: Status retrieval with long-running processes API test
 
-- **WHEN** e2e test retrieves status with long-running processes deployed
+- **WHEN** API test retrieves status with long-running processes deployed
 - **THEN** test deploys one or more functions with `PROCESS=true` environment variable via `POST /api/deploy`
 - **AND** test makes real HTTP GET request to `http://localhost:8081/api/status`
 - **AND** test verifies response status is 200 OK
@@ -911,9 +911,9 @@ The system SHALL provide an end-to-end test for the status overview endpoint tha
 - **AND** test verifies `process_status` includes `restart_count` field (integer)
 - **AND** test verifies `process_status` includes `running` field (boolean)
 
-#### Scenario: Mixed functions and processes e2e test
+#### Scenario: Mixed functions and processes API test
 
-- **WHEN** e2e test retrieves status with both regular functions and processes deployed
+- **WHEN** API test retrieves status with both regular functions and processes deployed
 - **THEN** test deploys both regular functions and long-running processes via `POST /api/deploy`
 - **AND** test makes real HTTP GET request to `http://localhost:8081/api/status`
 - **AND** test verifies response status is 200 OK
@@ -921,9 +921,9 @@ The system SHALL provide an end-to-end test for the status overview endpoint tha
 - **AND** test verifies regular functions have `is_process: false` and `process_status: null`
 - **AND** test verifies process functions have `is_process: true` and detailed `process_status` object
 
-#### Scenario: Authentication required e2e test
+#### Scenario: Authentication required API test
 
-- **WHEN** e2e test makes request without authentication
+- **WHEN** API test makes request without authentication
 - **THEN** test makes real HTTP GET request to `http://localhost:8081/api/status` without `Authorization` header
 - **AND** test verifies response status is 401 Unauthorized
 - **AND** test verifies response JSON contains `{"error": "unauthorized"}`

@@ -1,8 +1,8 @@
-// E2E tests for status endpoint
+// API tests for status endpoint
 // These tests make real HTTP requests to a running server instance
 // and verify the complete flow for retrieving function and process status
 
-package e2e
+package apitests
 
 import (
 	"context"
@@ -21,8 +21,8 @@ type StatusResponse struct {
 
 // FunctionStatus represents the status of a function
 type FunctionStatus struct {
-	Name         string            `json:"name"`
-	IsProcess    bool              `json:"is_process"`
+	Name          string             `json:"name"`
+	IsProcess     bool               `json:"is_process"`
 	ProcessStatus *ProcessStatusInfo `json:"process_status,omitempty"`
 }
 
@@ -33,8 +33,8 @@ type ProcessStatusInfo struct {
 	Running      bool `json:"running"`
 }
 
-// TestStatus_EmptyDeployment_E2E tests status retrieval with empty deployment
-func TestStatus_EmptyDeployment_E2E(t *testing.T) {
+// TestStatus_EmptyDeployment_API tests status retrieval with empty deployment
+func TestStatus_EmptyDeployment_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -79,8 +79,8 @@ func TestStatus_EmptyDeployment_E2E(t *testing.T) {
 	// Note: We don't check for empty array as there might be other functions from previous tests
 }
 
-// TestStatus_RegularFunction_E2E tests status retrieval with regular functions
-func TestStatus_RegularFunction_E2E(t *testing.T) {
+// TestStatus_RegularFunction_API tests status retrieval with regular functions
+func TestStatus_RegularFunction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -92,8 +92,8 @@ func TestStatus_RegularFunction_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as regular function (not a process)
-	name := fmt.Sprintf("test-e2e-status-regular-%d", time.Now().UnixNano())
-	description := "E2E test regular function for status"
+	name := fmt.Sprintf("test-api-status-regular-%d", time.Now().UnixNano())
+	description := "API test regular function for status"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STATUS_REGULAR":"value1"}`, "default")
 
 	// Read test function binary
@@ -165,8 +165,8 @@ func TestStatus_RegularFunction_E2E(t *testing.T) {
 	}
 }
 
-// TestStatus_LongRunningProcess_E2E tests status retrieval with long-running processes
-func TestStatus_LongRunningProcess_E2E(t *testing.T) {
+// TestStatus_LongRunningProcess_API tests status retrieval with long-running processes
+func TestStatus_LongRunningProcess_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -178,8 +178,8 @@ func TestStatus_LongRunningProcess_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as a long-running process
-	name := fmt.Sprintf("test-e2e-status-process-%d", time.Now().UnixNano())
-	description := "E2E test process for status"
+	name := fmt.Sprintf("test-api-status-process-%d", time.Now().UnixNano())
+	description := "API test process for status"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_STATUS_PROCESS":"value1"}`, "process")
 
 	// Read test function binary
@@ -276,8 +276,8 @@ func TestStatus_LongRunningProcess_E2E(t *testing.T) {
 	}
 }
 
-// TestStatus_MixedFunctionsAndProcesses_E2E tests status retrieval with mixed functions and processes
-func TestStatus_MixedFunctionsAndProcesses_E2E(t *testing.T) {
+// TestStatus_MixedFunctionsAndProcesses_API tests status retrieval with mixed functions and processes
+func TestStatus_MixedFunctionsAndProcesses_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -289,9 +289,9 @@ func TestStatus_MixedFunctionsAndProcesses_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy both regular function and process
-	regularName := fmt.Sprintf("test-e2e-status-mixed-regular-%d", time.Now().UnixNano())
-	processName := fmt.Sprintf("test-e2e-status-mixed-process-%d", time.Now().UnixNano())
-	description := "E2E test for mixed status"
+	regularName := fmt.Sprintf("test-api-status-mixed-regular-%d", time.Now().UnixNano())
+	processName := fmt.Sprintf("test-api-status-mixed-process-%d", time.Now().UnixNano())
+	description := "API test for mixed status"
 	regularEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_MIXED_REGULAR":"value1"}`, "default")
 	processEnvJSON := addMetaTypeToEnvJSON(t, `{"TEST_MIXED_PROCESS":"value1"}`, "process")
 
@@ -411,8 +411,8 @@ func TestStatus_MixedFunctionsAndProcesses_E2E(t *testing.T) {
 	}
 }
 
-// TestStatus_Unauthorized_E2E tests authentication requirement
-func TestStatus_Unauthorized_E2E(t *testing.T) {
+// TestStatus_Unauthorized_API tests authentication requirement
+func TestStatus_Unauthorized_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -455,4 +455,3 @@ func TestStatus_Unauthorized_E2E(t *testing.T) {
 		t.Errorf("Expected error field in response, got: %v", errorResp)
 	}
 }
-

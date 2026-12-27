@@ -110,9 +110,9 @@ main() {
     export FUNK_DB_NAME=test_db
     export DISABLE_AUTH=true
     
-    # Run Go tests (excluding e2e-tests directory)
+    # Run Go tests (excluding api-tests directory)
     cd "$PROJECT_ROOT"
-    PACKAGES=$(go list ./... | grep -v /e2e-tests)
+    PACKAGES=$(go list ./... | grep -v /api-tests)
     if [ -n "$TEST_NAME" ]; then
         # Run specific test (must match TestInt* pattern)
         if go test $PACKAGES -run "^TestInt${TEST_NAME}$" -v; then

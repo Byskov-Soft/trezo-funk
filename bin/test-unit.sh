@@ -33,9 +33,9 @@ main() {
     # Set environment variables for tests (if needed)
     export DISABLE_AUTH=true
     
-    # Run Go tests (excluding e2e-tests directory)
+    # Run Go tests (excluding api-tests directory)
     cd "$PROJECT_ROOT"
-    PACKAGES=$(go list ./... | grep -v /e2e-tests)
+    PACKAGES=$(go list ./... | grep -v /api-tests)
     if [ -n "$TEST_NAME" ]; then
         # Run specific test (must match TestUnit* pattern)
         if go test $PACKAGES -run "^TestUnit${TEST_NAME}$" -v; then

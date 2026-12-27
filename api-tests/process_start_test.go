@@ -1,8 +1,8 @@
-// E2E tests for process start endpoint
+// API tests for process start endpoint
 // These tests make real HTTP requests to a running server instance
 // and verify the complete flow for starting long-running processes
 
-package e2e
+package apitests
 
 import (
 	"context"
@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-// TestProcessStart_Success_E2E tests successful process start
-func TestProcessStart_Success_E2E(t *testing.T) {
+// TestProcessStart_Success_API tests successful process start
+func TestProcessStart_Success_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -27,8 +27,8 @@ func TestProcessStart_Success_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as a long-running process
-	name := fmt.Sprintf("test-e2e-process-start-%d", time.Now().UnixNano())
-	description := "E2E test process for start"
+	name := fmt.Sprintf("test-api-process-start-%d", time.Now().UnixNano())
+	description := "API test process for start"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_START":"value1"}`, "process")
 
 	// Read test function binary
@@ -109,8 +109,8 @@ func TestProcessStart_Success_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessStart_AlreadyRunning_E2E tests starting an already running process
-func TestProcessStart_AlreadyRunning_E2E(t *testing.T) {
+// TestProcessStart_AlreadyRunning_API tests starting an already running process
+func TestProcessStart_AlreadyRunning_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -122,8 +122,8 @@ func TestProcessStart_AlreadyRunning_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as a long-running process
-	name := fmt.Sprintf("test-e2e-process-start-running-%d", time.Now().UnixNano())
-	description := "E2E test process for start already running"
+	name := fmt.Sprintf("test-api-process-start-running-%d", time.Now().UnixNano())
+	description := "API test process for start already running"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_START_RUNNING":"value1"}`, "process")
 
 	// Read test function binary
@@ -180,7 +180,7 @@ func TestProcessStart_AlreadyRunning_E2E(t *testing.T) {
 	if startResp.Header.Get("Content-Type") != "application/json" {
 		t.Errorf("Expected Content-Type application/json, got %s", startResp.Header.Get("Content-Type"))
 	}
-	
+
 	// Verify success response
 	var responseData map[string]interface{}
 	if err := json.NewDecoder(startResp.Body).Decode(&responseData); err != nil {
@@ -192,13 +192,13 @@ func TestProcessStart_AlreadyRunning_E2E(t *testing.T) {
 	if started, ok := responseData["Started"].(bool); !ok || !started {
 		t.Errorf("Expected Started=true, got %v", responseData["Started"])
 	}
-	
+
 	// Note: This test verifies that starting a process that has exited succeeds
 	// To test 409 Conflict, we would need a long-running process that stays alive
 }
 
-// TestProcessStart_NotFound_E2E tests starting a non-existent function
-func TestProcessStart_NotFound_E2E(t *testing.T) {
+// TestProcessStart_NotFound_API tests starting a non-existent function
+func TestProcessStart_NotFound_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -244,8 +244,8 @@ func TestProcessStart_NotFound_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessStart_NonProcessFunction_E2E tests starting a non-process function
-func TestProcessStart_NonProcessFunction_E2E(t *testing.T) {
+// TestProcessStart_NonProcessFunction_API tests starting a non-process function
+func TestProcessStart_NonProcessFunction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -257,8 +257,8 @@ func TestProcessStart_NonProcessFunction_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as regular function (not a process)
-	name := fmt.Sprintf("test-e2e-process-start-nonprocess-%d", time.Now().UnixNano())
-	description := "E2E test regular function"
+	name := fmt.Sprintf("test-api-process-start-nonprocess-%d", time.Now().UnixNano())
+	description := "API test regular function"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_NONPROCESS":"value1"}`, "default")
 
 	// Read test function binary
@@ -313,7 +313,7 @@ func TestProcessStart_NonProcessFunction_E2E(t *testing.T) {
 	if startResp.Header.Get("Content-Type") != "application/json" {
 		t.Errorf("Expected Content-Type application/json, got %s", startResp.Header.Get("Content-Type"))
 	}
-	
+
 	// Verify success response
 	var responseData map[string]interface{}
 	if err := json.NewDecoder(startResp.Body).Decode(&responseData); err != nil {
@@ -325,14 +325,14 @@ func TestProcessStart_NonProcessFunction_E2E(t *testing.T) {
 	if started, ok := responseData["Started"].(bool); !ok || !started {
 		t.Errorf("Expected Started=true, got %v", responseData["Started"])
 	}
-	
+
 	// Note: This test verifies that the current implementation allows starting
 	// any function as a process. The spec says it should return 400, but
 	// the current implementation sets the enabled flag and starts it.
 }
 
-// TestProcessStart_Unauthorized_E2E tests authentication requirement
-func TestProcessStart_Unauthorized_E2E(t *testing.T) {
+// TestProcessStart_Unauthorized_API tests authentication requirement
+func TestProcessStart_Unauthorized_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -377,4 +377,3 @@ func TestProcessStart_Unauthorized_E2E(t *testing.T) {
 		t.Errorf("Expected error field in response, got: %v", errorResp)
 	}
 }
-

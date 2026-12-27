@@ -1,4 +1,4 @@
-package e2e
+package apitests
 
 import (
 	"bytes"
@@ -24,20 +24,20 @@ func getUploadHandlerBinary(t *testing.T) []byte {
 	return binary
 }
 
-func TestFilePersistListDownload_E2E(t *testing.T) {
+func TestFilePersistListDownload_API(t *testing.T) {
 	serverURL := getServerURL()
 	waitForServerReady(t, serverURL, 30*time.Second)
 
 	db := setupTestDB(t)
 	defer db.Close()
 
-	handlerName := fmt.Sprintf("e2e-upload-handler-%d", time.Now().UnixNano())
+	handlerName := fmt.Sprintf("api-upload-handler-%d", time.Now().UnixNano())
 	envJSON := addMetaTypeToEnvJSON(t, `{"META_RUN_METHOD":"sync"}`, "upload-handler")
 	deployReq := createMultipartFormRequest(
 		t,
 		fmt.Sprintf("%s/api/deploy", serverURL),
 		handlerName,
-		"E2E upload handler",
+		"API upload handler",
 		envJSON,
 		getUploadHandlerBinary(t),
 	)
@@ -55,12 +55,12 @@ func TestFilePersistListDownload_E2E(t *testing.T) {
 		_, _ = db.Pool.Exec(context.Background(), `DELETE FROM function WHERE name = $1`, handlerName)
 	}()
 
-	content := fmt.Sprintf("e2e-file-%d-%s", time.Now().UnixNano(), string(make([]byte, 2048)))
+	content := fmt.Sprintf("api-file-%d-%s", time.Now().UnixNano(), string(make([]byte, 2048)))
 	uploadBody := &bytes.Buffer{}
 	writer := multipart.NewWriter(uploadBody)
 	_ = writer.WriteField("handler", handlerName)
-	_ = writer.WriteField("description", "E2E stored file")
-	_ = writer.WriteField("short_name", "e2efile")
+	_ = writer.WriteField("description", "API stored file")
+	_ = writer.WriteField("short_name", "apifile")
 	fw, err := writer.CreateFormFile("file", "payload.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestFilePersistListDownload_E2E(t *testing.T) {
 	}
 	found := false
 	for _, item := range listed.Files {
-		if item.ID == uploaded.ID && item.Description == "E2E stored file" {
+		if item.ID == uploaded.ID && item.Description == "API stored file" {
 			if item.CreatedAt.IsZero() {
 				t.Fatalf("expected created_at on list item: %s", listBytes)
 			}
@@ -170,7 +170,7 @@ func TestFilePersistListDownload_E2E(t *testing.T) {
 	}
 }
 
-func TestFileDownload_OtherTenantReturns404_E2E(t *testing.T) {
+func TestFileDownload_OtherTenantReturns404_API(t *testing.T) {
 	serverURL := getServerURL()
 	waitForServerReady(t, serverURL, 30*time.Second)
 
@@ -221,7 +221,7 @@ func TestFileDownload_OtherTenantReturns404_E2E(t *testing.T) {
 	}
 }
 
-func TestFileDownload_MissingID_E2E(t *testing.T) {
+func TestFileDownload_MissingID_API(t *testing.T) {
 	serverURL := getServerURL()
 	waitForServerReady(t, serverURL, 30*time.Second)
 

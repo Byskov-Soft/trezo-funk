@@ -70,7 +70,7 @@ func TestUnitLogin_Success(t *testing.T) {
 
 	// Note: This test would require mocking the runner, which is complex
 	// For now, we test the handler structure and error cases
-	// Full integration testing should be done in e2e tests
+	// Full integration testing should be done in API tests
 
 	handler(w, req)
 

@@ -1,8 +1,8 @@
-// E2E tests for funk execution endpoint
+// API tests for funk execution endpoint
 // These tests make real HTTP requests to a running server instance
 // and verify the complete flow from HTTP request through function execution to HTTP response
 
-package e2e
+package apitests
 
 import (
 	"bytes"
@@ -18,8 +18,8 @@ import (
 	"time"
 )
 
-// TestFunkExecution_Success_E2E tests successful function execution with env vars and payload
-func TestFunkExecution_Success_E2E(t *testing.T) {
+// TestFunkExecution_Success_API tests successful function execution with env vars and payload
+func TestFunkExecution_Success_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -31,8 +31,8 @@ func TestFunkExecution_Success_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-funk-exec-%d", time.Now().UnixNano())
-	description := "E2E test function for execution"
+	name := fmt.Sprintf("test-api-funk-exec-%d", time.Now().UnixNano())
+	description := "API test function for execution"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY1":"value1","TEST_KEY2":"value2"}`, "default")
 
 	// Read test function binary
@@ -61,7 +61,7 @@ func TestFunkExecution_Success_E2E(t *testing.T) {
 	funkURL := fmt.Sprintf("%s/api/funk/%s", serverURL, name)
 	requestBody := map[string]interface{}{
 		"data": map[string]interface{}{
-			"message": "hello from e2e test",
+			"message": "hello from API test",
 			"value":   42,
 		},
 	}
@@ -117,8 +117,8 @@ func TestFunkExecution_Success_E2E(t *testing.T) {
 	if !ok {
 		t.Fatalf("Expected input in response, got: %v", responseData)
 	}
-	if input["message"] != "hello from e2e test" {
-		t.Errorf("Expected message='hello from e2e test', got %v", input["message"])
+	if input["message"] != "hello from API test" {
+		t.Errorf("Expected message='hello from API test', got %v", input["message"])
 	}
 	if input["value"] != float64(42) { // JSON numbers are float64
 		t.Errorf("Expected value=42, got %v", input["value"])
@@ -130,8 +130,8 @@ func TestFunkExecution_Success_E2E(t *testing.T) {
 	}
 }
 
-// TestFunkExecution_NotFound_E2E tests executing a non-existent function
-func TestFunkExecution_NotFound_E2E(t *testing.T) {
+// TestFunkExecution_NotFound_API tests executing a non-existent function
+func TestFunkExecution_NotFound_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -186,8 +186,8 @@ func TestFunkExecution_NotFound_E2E(t *testing.T) {
 	}
 }
 
-// TestFunkExecution_MissingDataField_E2E tests executing function with missing "data" field
-func TestFunkExecution_MissingDataField_E2E(t *testing.T) {
+// TestFunkExecution_MissingDataField_API tests executing function with missing "data" field
+func TestFunkExecution_MissingDataField_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -199,8 +199,8 @@ func TestFunkExecution_MissingDataField_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-funk-missing-data-%d", time.Now().UnixNano())
-	description := "E2E test function for missing data field"
+	name := fmt.Sprintf("test-api-funk-missing-data-%d", time.Now().UnixNano())
+	description := "API test function for missing data field"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Read test function binary
@@ -272,8 +272,8 @@ func TestFunkExecution_MissingDataField_E2E(t *testing.T) {
 	}
 }
 
-// TestFunkExecution_InvalidJSON_E2E tests executing function with invalid JSON
-func TestFunkExecution_InvalidJSON_E2E(t *testing.T) {
+// TestFunkExecution_InvalidJSON_API tests executing function with invalid JSON
+func TestFunkExecution_InvalidJSON_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -285,8 +285,8 @@ func TestFunkExecution_InvalidJSON_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-funk-invalid-json-%d", time.Now().UnixNano())
-	description := "E2E test function for invalid JSON"
+	name := fmt.Sprintf("test-api-funk-invalid-json-%d", time.Now().UnixNano())
+	description := "API test function for invalid JSON"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Read test function binary
@@ -351,8 +351,8 @@ func TestFunkExecution_InvalidJSON_E2E(t *testing.T) {
 	}
 }
 
-// TestFunkExecution_BinaryCaching_E2E tests binary caching behavior
-func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
+// TestFunkExecution_BinaryCaching_API tests binary caching behavior
+func TestFunkExecution_BinaryCaching_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -364,8 +364,8 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-funk-caching-%d", time.Now().UnixNano())
-	description := "E2E test function for binary caching"
+	name := fmt.Sprintf("test-api-funk-caching-%d", time.Now().UnixNano())
+	description := "API test function for binary caching"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_CACHE":"enabled"}`, "default")
 
 	// Read test function binary
@@ -500,8 +500,8 @@ func TestFunkExecution_BinaryCaching_E2E(t *testing.T) {
 	}
 }
 
-// TestFunkExecution_INTERNAL_KEY_E2E tests that INTERNAL_KEY is automatically injected
-func TestFunkExecution_INTERNAL_KEY_E2E(t *testing.T) {
+// TestFunkExecution_INTERNAL_KEY_API tests that INTERNAL_KEY is automatically injected
+func TestFunkExecution_INTERNAL_KEY_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -513,8 +513,8 @@ func TestFunkExecution_INTERNAL_KEY_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-funk-internal-key-%d", time.Now().UnixNano())
-	description := "E2E test function for INTERNAL_KEY injection"
+	name := fmt.Sprintf("test-api-funk-internal-key-%d", time.Now().UnixNano())
+	description := "API test function for INTERNAL_KEY injection"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Read test function binary
@@ -616,8 +616,8 @@ func TestFunkExecution_INTERNAL_KEY_E2E(t *testing.T) {
 	}
 }
 
-// TestFunkExecution_FunctionToFunction_E2E tests function-to-function calls using INTERNAL_KEY
-func TestFunkExecution_FunctionToFunction_E2E(t *testing.T) {
+// TestFunkExecution_FunctionToFunction_API tests function-to-function calls using INTERNAL_KEY
+func TestFunkExecution_FunctionToFunction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -629,9 +629,9 @@ func TestFunkExecution_FunctionToFunction_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - create two functions: callee and caller
-	calleeName := fmt.Sprintf("test-e2e-callee-%d", time.Now().UnixNano())
-	callerName := fmt.Sprintf("test-e2e-caller-%d", time.Now().UnixNano())
-	description := "E2E test function for function-to-function calls"
+	calleeName := fmt.Sprintf("test-api-callee-%d", time.Now().UnixNano())
+	callerName := fmt.Sprintf("test-api-caller-%d", time.Now().UnixNano())
+	description := "API test function for function-to-function calls"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_KEY":"value"}`, "default")
 
 	// Read test function binaries
@@ -658,7 +658,7 @@ func TestFunkExecution_FunctionToFunction_E2E(t *testing.T) {
 		t.Fatalf("Expected status code 201 for callee deploy, got %d", calleeResp.StatusCode)
 	}
 
-		// Deploy caller function (the function that will call the callee)
+	// Deploy caller function (the function that will call the callee)
 	// Note: Functions run inside the Docker container, so use internal port 8080, not external 8081
 	// Caller function will use INTERNAL_KEY from environment for function-to-function calls
 	containerServerURL := "http://localhost:8080" // Internal container URL
@@ -764,9 +764,9 @@ func getCallerFunctionBinary(t *testing.T) []byte {
 
 	// Try multiple possible paths
 	possiblePaths := []string{
-		"e2e-tests/testdata/caller-function",
+		"api-tests/testdata/caller-function",
 		"testdata/caller-function",
-		"../e2e-tests/testdata/caller-function",
+		"../api-tests/testdata/caller-function",
 	}
 
 	for _, path := range possiblePaths {
@@ -780,8 +780,8 @@ func getCallerFunctionBinary(t *testing.T) []byte {
 	return nil
 }
 
-// TestInternalFunction_ValidInternalKey_E2E tests calling an internal function with a valid internal key
-func TestInternalFunction_ValidInternalKey_E2E(t *testing.T) {
+// TestInternalFunction_ValidInternalKey_API tests calling an internal function with a valid internal key
+func TestInternalFunction_ValidInternalKey_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -795,7 +795,7 @@ func TestInternalFunction_ValidInternalKey_E2E(t *testing.T) {
 	// Test data
 	internalFunctionName := fmt.Sprintf("test-internal-funk-%d", time.Now().UnixNano())
 	callerFunctionName := fmt.Sprintf("test-caller-funk-%d", time.Now().UnixNano())
-	description := "E2E test internal function"
+	description := "API test internal function"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "internal")
 
 	// Read test function binary
@@ -823,7 +823,7 @@ func TestInternalFunction_ValidInternalKey_E2E(t *testing.T) {
 	// Deploy caller function (uses process-caller-function that can call other functions)
 	callerBinary := getCallerFunctionBinary(t)
 	callerEnvJSON := addMetaTypeToEnvJSON(t, `{}`, "default")
-	callerReq := createMultipartFormRequest(t, deployURL, callerFunctionName, "E2E test caller function", callerEnvJSON, callerBinary)
+	callerReq := createMultipartFormRequest(t, deployURL, callerFunctionName, "API test caller function", callerEnvJSON, callerBinary)
 	callerResp, err := client.Do(callerReq)
 	if err != nil {
 		t.Fatalf("Failed to deploy caller function: %v", err)
@@ -897,8 +897,8 @@ func TestInternalFunction_ValidInternalKey_E2E(t *testing.T) {
 	}
 }
 
-// TestInternalFunction_APIKey_E2E tests calling an internal function with an API key (should fail)
-func TestInternalFunction_APIKey_E2E(t *testing.T) {
+// TestInternalFunction_APIKey_API tests calling an internal function with an API key (should fail)
+func TestInternalFunction_APIKey_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -911,7 +911,7 @@ func TestInternalFunction_APIKey_E2E(t *testing.T) {
 
 	// Test data
 	internalFunctionName := fmt.Sprintf("test-internal-funk-api-key-%d", time.Now().UnixNano())
-	description := "E2E test internal function"
+	description := "API test internal function"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "internal")
 
 	// Read test function binary
@@ -969,8 +969,8 @@ func TestInternalFunction_APIKey_E2E(t *testing.T) {
 	}
 }
 
-// TestInternalFunction_NoKey_E2E tests calling an internal function without any key (should fail)
-func TestInternalFunction_NoKey_E2E(t *testing.T) {
+// TestInternalFunction_NoKey_API tests calling an internal function without any key (should fail)
+func TestInternalFunction_NoKey_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -983,7 +983,7 @@ func TestInternalFunction_NoKey_E2E(t *testing.T) {
 
 	// Test data
 	internalFunctionName := fmt.Sprintf("test-internal-funk-no-key-%d", time.Now().UnixNano())
-	description := "E2E test internal function"
+	description := "API test internal function"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "internal")
 
 	// Read test function binary
@@ -1041,8 +1041,8 @@ func TestInternalFunction_NoKey_E2E(t *testing.T) {
 	}
 }
 
-// TestNonInternalFunction_JWT_E2E tests calling a non-internal function with JWT token (should work)
-func TestNonInternalFunction_JWT_E2E(t *testing.T) {
+// TestNonInternalFunction_JWT_API tests calling a non-internal function with JWT token (should work)
+func TestNonInternalFunction_JWT_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -1055,7 +1055,7 @@ func TestNonInternalFunction_JWT_E2E(t *testing.T) {
 
 	// Test data
 	functionName := fmt.Sprintf("test-non-internal-funk-%d", time.Now().UnixNano())
-	description := "E2E test non-internal function"
+	description := "API test non-internal function"
 	envJSON := addMetaTypeToEnvJSON(t, `{}`, "default") // No INTERNAL flag
 
 	// Read test function binary
@@ -1112,4 +1112,3 @@ func TestNonInternalFunction_JWT_E2E(t *testing.T) {
 		t.Fatalf("Expected status code 200, got %d. Response: %s", funkResp.StatusCode, string(body))
 	}
 }
-

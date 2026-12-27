@@ -1,7 +1,7 @@
-// E2E tests for JWT authentication
+// API tests for JWT authentication
 // These tests verify the complete JWT authentication flow including login, token validation, and expiration
 
-package e2e
+package apitests
 
 import (
 	"bytes"
@@ -27,8 +27,8 @@ func getLoginFunctionBinary(t *testing.T) []byte {
 	return binary
 }
 
-// TestLoginFlow_E2E tests the complete login flow
-func TestLoginFlow_E2E(t *testing.T) {
+// TestLoginFlow_API tests the complete login flow
+func TestLoginFlow_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 	loginURL := fmt.Sprintf("%s/api/auth/login", serverURL)
@@ -165,8 +165,8 @@ func TestLoginFlow_E2E(t *testing.T) {
 	}
 }
 
-// TestLoginFailure_E2E tests login with invalid credentials
-func TestLoginFailure_E2E(t *testing.T) {
+// TestLoginFailure_API tests login with invalid credentials
+func TestLoginFailure_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 	loginURL := fmt.Sprintf("%s/api/auth/login", serverURL)
@@ -199,7 +199,7 @@ func TestLoginFailure_E2E(t *testing.T) {
 	// Clean up: restore login function to normal (without failure flag) after test
 	defer func() {
 		normalEnvJSON := addMetaTypeToEnvJSON(t, `{}`, "default")
-		restoreReq := createMultipartFormRequest(t, deployURL, loginFunctionName, "Login function for E2E tests", normalEnvJSON, binary)
+		restoreReq := createMultipartFormRequest(t, deployURL, loginFunctionName, "Login function for API tests", normalEnvJSON, binary)
 		restoreResp, _ := client.Do(restoreReq)
 		if restoreResp != nil {
 			restoreResp.Body.Close()
@@ -250,8 +250,8 @@ func TestLoginFailure_E2E(t *testing.T) {
 	}
 }
 
-// TestBlockedFunkLoginRoute_E2E tests that /api/funk/login returns 404
-func TestBlockedFunkLoginRoute_E2E(t *testing.T) {
+// TestBlockedFunkLoginRoute_API tests that /api/funk/login returns 404
+func TestBlockedFunkLoginRoute_API(t *testing.T) {
 	serverURL := getServerURL()
 	blockedURL := fmt.Sprintf("%s/api/funk/login", serverURL)
 
@@ -290,8 +290,8 @@ func TestBlockedFunkLoginRoute_E2E(t *testing.T) {
 	}
 }
 
-// TestLoginFunctionDeploymentRestriction_E2E tests that login function cannot be deployed with PROCESS=true
-func TestLoginFunctionDeploymentRestriction_E2E(t *testing.T) {
+// TestLoginFunctionDeploymentRestriction_API tests that login function cannot be deployed with PROCESS=true
+func TestLoginFunctionDeploymentRestriction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -355,8 +355,8 @@ func getSignUpFunctionBinary(t *testing.T) []byte {
 	return binary
 }
 
-// TestSignUpFlow_E2E tests the complete sign-up flow
-func TestSignUpFlow_E2E(t *testing.T) {
+// TestSignUpFlow_API tests the complete sign-up flow
+func TestSignUpFlow_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 	signUpURL := fmt.Sprintf("%s/api/auth/sign-up", serverURL)
@@ -440,8 +440,8 @@ func TestSignUpFlow_E2E(t *testing.T) {
 	}
 }
 
-// TestBlockedFunkSignUpRoute_E2E tests that /api/funk/auth-sign-up returns 404
-func TestBlockedFunkSignUpRoute_E2E(t *testing.T) {
+// TestBlockedFunkSignUpRoute_API tests that /api/funk/auth-sign-up returns 404
+func TestBlockedFunkSignUpRoute_API(t *testing.T) {
 	serverURL := getServerURL()
 	blockedURL := fmt.Sprintf("%s/api/funk/auth-sign-up", serverURL)
 
@@ -480,8 +480,8 @@ func TestBlockedFunkSignUpRoute_E2E(t *testing.T) {
 	}
 }
 
-// TestSignUpFunctionDeploymentRestriction_E2E tests that sign-up function cannot be deployed with PROCESS=true
-func TestSignUpFunctionDeploymentRestriction_E2E(t *testing.T) {
+// TestSignUpFunctionDeploymentRestriction_API tests that sign-up function cannot be deployed with PROCESS=true
+func TestSignUpFunctionDeploymentRestriction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -523,4 +523,3 @@ func TestSignUpFunctionDeploymentRestriction_E2E(t *testing.T) {
 		t.Errorf("Expected error about sign-up function restriction, got: %s", errorResponse.Error)
 	}
 }
-

@@ -1,4 +1,4 @@
-// Test function for e2e tests
+// Test function for API tests
 // This function reads environment variables and a JSON input file,
 // then outputs JSON containing both the env vars and the input data.
 package main
@@ -11,11 +11,11 @@ import (
 
 // Output represents the JSON structure output by the test function
 type Output struct {
-	EnvVars    map[string]string `json:"env_vars"`
-	Input      interface{}       `json:"input"`
-	Status     string            `json:"status"`
-	InternalKey string           `json:"internal_key"` // Removed omitempty to always show if INTERNAL_KEY is injected
-	InternalKeyLength int        `json:"internal_key_length"`
+	EnvVars           map[string]string `json:"env_vars"`
+	Input             interface{}       `json:"input"`
+	Status            string            `json:"status"`
+	InternalKey       string            `json:"internal_key"` // Removed omitempty to always show if INTERNAL_KEY is injected
+	InternalKeyLength int               `json:"internal_key_length"`
 }
 
 func main() {
@@ -73,9 +73,9 @@ func main() {
 	// Note: InternalKey uses omitempty, so it will be omitted if empty
 	// This is intentional - we want to see if INTERNAL_KEY is actually injected
 	output := Output{
-		EnvVars:          envVars,
-		Input:            input,
-		Status:           "success",
+		EnvVars:           envVars,
+		Input:             input,
+		Status:            "success",
 		InternalKey:       internalKey,
 		InternalKeyLength: internalKeyLength,
 	}
@@ -99,4 +99,3 @@ func main() {
 		os.Exit(1)
 	}
 }
-

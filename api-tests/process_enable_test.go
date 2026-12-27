@@ -1,8 +1,8 @@
-// E2E tests for process enable endpoint
+// API tests for process enable endpoint
 // These tests make real HTTP requests to a running server instance
 // and verify the complete flow for enabling disabled long-running processes
 
-package e2e
+package apitests
 
 import (
 	"context"
@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-// TestProcessEnable_Success_E2E tests successful process enable
-func TestProcessEnable_Success_E2E(t *testing.T) {
+// TestProcessEnable_Success_API tests successful process enable
+func TestProcessEnable_Success_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -27,8 +27,8 @@ func TestProcessEnable_Success_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as a long-running process
-	name := fmt.Sprintf("test-e2e-process-enable-%d", time.Now().UnixNano())
-	description := "E2E test process for enable"
+	name := fmt.Sprintf("test-api-process-enable-%d", time.Now().UnixNano())
+	description := "API test process for enable"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_ENABLE":"value1"}`, "process")
 
 	// Read test function binary
@@ -186,8 +186,8 @@ func TestProcessEnable_Success_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessEnable_NotFound_E2E tests enabling a non-existent function
-func TestProcessEnable_NotFound_E2E(t *testing.T) {
+// TestProcessEnable_NotFound_API tests enabling a non-existent function
+func TestProcessEnable_NotFound_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -233,8 +233,8 @@ func TestProcessEnable_NotFound_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessEnable_NonProcessFunction_E2E tests enabling a non-process function
-func TestProcessEnable_NonProcessFunction_E2E(t *testing.T) {
+// TestProcessEnable_NonProcessFunction_API tests enabling a non-process function
+func TestProcessEnable_NonProcessFunction_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -246,8 +246,8 @@ func TestProcessEnable_NonProcessFunction_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as regular function (not a process)
-	name := fmt.Sprintf("test-e2e-process-enable-nonprocess-%d", time.Now().UnixNano())
-	description := "E2E test regular function"
+	name := fmt.Sprintf("test-api-process-enable-nonprocess-%d", time.Now().UnixNano())
+	description := "API test regular function"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_NONPROCESS":"value1"}`, "default")
 
 	// Read test function binary
@@ -310,8 +310,8 @@ func TestProcessEnable_NonProcessFunction_E2E(t *testing.T) {
 	}
 }
 
-// TestProcessEnable_Unauthorized_E2E tests authentication requirement
-func TestProcessEnable_Unauthorized_E2E(t *testing.T) {
+// TestProcessEnable_Unauthorized_API tests authentication requirement
+func TestProcessEnable_Unauthorized_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -356,4 +356,3 @@ func TestProcessEnable_Unauthorized_E2E(t *testing.T) {
 		t.Errorf("Expected error field in response, got: %v", errorResp)
 	}
 }
-

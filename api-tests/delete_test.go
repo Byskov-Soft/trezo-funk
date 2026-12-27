@@ -1,8 +1,8 @@
-// E2E tests for function deletion endpoint
+// API tests for function deletion endpoint
 // These tests make real HTTP requests to a running server instance
 // and verify the complete deletion flow including database and filesystem cleanup
 
-package e2e
+package apitests
 
 import (
 	"bytes"
@@ -15,8 +15,8 @@ import (
 	"time"
 )
 
-// TestDelete_Success_E2E tests successful function deletion with complete cleanup
-func TestDelete_Success_E2E(t *testing.T) {
+// TestDelete_Success_API tests successful function deletion with complete cleanup
+func TestDelete_Success_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -28,8 +28,8 @@ func TestDelete_Success_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-delete-%d", time.Now().UnixNano())
-	description := "E2E test function for deletion"
+	name := fmt.Sprintf("test-api-delete-%d", time.Now().UnixNano())
+	description := "API test function for deletion"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_DELETE_KEY1":"value1","TEST_DELETE_KEY2":"value2"}`, "default")
 
 	// Read test function binary
@@ -92,7 +92,7 @@ func TestDelete_Success_E2E(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to list cache files: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
-	
+
 	// Count non-empty lines
 	fileCount := 0
 	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
@@ -100,7 +100,7 @@ func TestDelete_Success_E2E(t *testing.T) {
 			fileCount++
 		}
 	}
-	
+
 	if fileCount == 0 {
 		t.Fatalf("Expected cached files to exist, found none matching pattern: %s", pattern)
 	}
@@ -166,7 +166,7 @@ func TestDelete_Success_E2E(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to list cache files after deletion: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
-	
+
 	// Count non-empty lines
 	fileCountAfter := 0
 	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
@@ -174,14 +174,14 @@ func TestDelete_Success_E2E(t *testing.T) {
 			fileCountAfter++
 		}
 	}
-	
+
 	if fileCountAfter != 0 {
 		t.Errorf("Expected all cached files to be deleted, found %d files: %s", fileCountAfter, stdout)
 	}
 }
 
-// TestDelete_Idempotent_E2E tests idempotent deletion (deleting non-existent function)
-func TestDelete_Idempotent_E2E(t *testing.T) {
+// TestDelete_Idempotent_API tests idempotent deletion (deleting non-existent function)
+func TestDelete_Idempotent_API(t *testing.T) {
 	serverURL := getServerURL()
 
 	// Wait for server to be ready
@@ -220,8 +220,8 @@ func TestDelete_Idempotent_E2E(t *testing.T) {
 	}
 }
 
-// TestDelete_MultipleCachedFiles_E2E tests deletion with multiple cached files
-func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
+// TestDelete_MultipleCachedFiles_API tests deletion with multiple cached files
+func TestDelete_MultipleCachedFiles_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -233,8 +233,8 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data
-	name := fmt.Sprintf("test-e2e-delete-multi-%d", time.Now().UnixNano())
-	description := "E2E test function for deletion with multiple cached files"
+	name := fmt.Sprintf("test-api-delete-multi-%d", time.Now().UnixNano())
+	description := "API test function for deletion with multiple cached files"
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_MULTI":"value"}`, "default")
 
 	// Read test function binary
@@ -263,7 +263,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 
 	// Create multiple cached files manually inside the container
 	cacheDir := "/tmp/trezo-funk"
-	
+
 	// Ensure cache directory exists in container
 	_, _, err = execInContainer(t, "mkdir", "-p", cacheDir)
 	if err != nil {
@@ -281,13 +281,13 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create test binary file %s: %v (stdout: %s, stderr: %s)", binaryPath, err, stdout, stderr)
 		}
-		
+
 		// Set executable permission
 		_, _, err = execInContainer(t, "chmod", "755", binaryPath)
 		if err != nil {
 			t.Fatalf("Failed to set permissions on binary file %s: %v", binaryPath, err)
 		}
-		
+
 		// Create JSON file
 		stdout, stderr, err = execInContainer(t, "sh", "-c", fmt.Sprintf("echo -n '{}' > %s", jsonPath))
 		if err != nil {
@@ -299,7 +299,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	otherFunctionID := functionID + 1000
 	otherBinaryPath := fmt.Sprintf("%s/%d-1234567890", cacheDir, otherFunctionID)
 	otherJSONPath := fmt.Sprintf("%s/%d-1234567890.json", cacheDir, otherFunctionID)
-	
+
 	stdout, stderr, err := execInContainer(t, "sh", "-c", fmt.Sprintf("echo -n 'other binary' > %s", otherBinaryPath))
 	if err != nil {
 		t.Fatalf("Failed to create other binary file: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
@@ -308,7 +308,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to set permissions on other binary file: %v", err)
 	}
-	
+
 	stdout, stderr, err = execInContainer(t, "sh", "-c", fmt.Sprintf("echo -n '{}' > %s", otherJSONPath))
 	if err != nil {
 		t.Fatalf("Failed to create other JSON file: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
@@ -320,7 +320,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to list cache files: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
-	
+
 	// Count non-empty lines (each file is one line)
 	fileCount := 0
 	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
@@ -328,7 +328,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 			fileCount++
 		}
 	}
-	
+
 	if fileCount != 6 { // 3 binaries + 3 JSON files
 		t.Errorf("Expected 6 cached files before deletion, found %d. Files: %s", fileCount, stdout)
 	}
@@ -358,7 +358,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to list cache files after deletion: %v (stdout: %s, stderr: %s)", err, stdout, stderr)
 	}
-	
+
 	// Count non-empty lines
 	fileCountAfter := 0
 	for _, line := range bytes.Split([]byte(stdout), []byte("\n")) {
@@ -366,7 +366,7 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 			fileCountAfter++
 		}
 	}
-	
+
 	if fileCountAfter != 0 {
 		t.Errorf("Expected all cached files to be deleted, found %d files: %s", fileCountAfter, stdout)
 	}
@@ -385,9 +385,9 @@ func TestDelete_MultipleCachedFiles_E2E(t *testing.T) {
 	execInContainer(t, "rm", "-f", otherBinaryPath, otherJSONPath)
 }
 
-// TestDelete_RunningProcess_E2E tests deletion of a long-running process
+// TestDelete_RunningProcess_API tests deletion of a long-running process
 // This verifies that deletion stops running processes before removing them
-func TestDelete_RunningProcess_E2E(t *testing.T) {
+func TestDelete_RunningProcess_API(t *testing.T) {
 	serverURL := getServerURL()
 	deployURL := fmt.Sprintf("%s/api/deploy", serverURL)
 
@@ -399,8 +399,8 @@ func TestDelete_RunningProcess_E2E(t *testing.T) {
 	defer db.Close()
 
 	// Test data - deploy as a long-running process
-	name := fmt.Sprintf("test-e2e-delete-process-%d", time.Now().UnixNano())
-	description := "E2E test process for deletion"
+	name := fmt.Sprintf("test-api-delete-process-%d", time.Now().UnixNano())
+	description := "API test process for deletion"
 	// Include META_TYPE=process to mark as long-running process
 	envJSON := addMetaTypeToEnvJSON(t, `{"TEST_DELETE_PROCESS":"value1"}`, "process")
 
@@ -558,4 +558,3 @@ func TestDelete_RunningProcess_E2E(t *testing.T) {
 		}
 	}
 }
-

@@ -31,11 +31,11 @@ This project uses shell scripts to orchestrate test environments. To run tests:
 # Run integrations tests - uses docker-compose-test.yml (database only)
 ./bin/test-integration.sh
 
-# Run end-to-end tests - uses docker-compose-test.yml
-./bin/test-e2e.sh
+# Run API tests - uses docker-compose-test.yml
+./bin/test-api.sh
 ```
 
-Integration/e2e test lifecycle:
+Integration/API test lifecycle:
 
 - Starting test database and/or services via docker-compose-test.yml
 - Waiting for services to be ready
